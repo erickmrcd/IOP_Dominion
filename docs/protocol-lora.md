@@ -85,3 +85,9 @@ Se reserva `node_id = 4` y `role = ADMIN` para:
 
 La base actual no lo hace autoritativo sobre los nodos de punto.
 
+## TODO tecnico
+
+- decidir si `STATE_SNAPSHOT` y `HEARTBEAT` seguiran compartiendo payload o si se separaran
+- definir ACK y reintentos cuando se mida la calidad real del enlace
+- concretar politica de deduplicacion y orden de paquetes usando `logical_tick`
+- valorar firma o CRC mas robusto si el entorno RF resulta ruidoso

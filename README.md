@@ -149,6 +149,14 @@ La base está preparada para usar el mismo código en todos los maletines y vari
 - Modelo de tokens: esta base implementa una primera interpretación configurable, pero la regla exacta de victoria debe cerrarse.
 - Dos LCD 16x2 limitan bastante la densidad de información; se documenta pantalla única mayor como mejora futura, no como dependencia actual.
 
+## TODO tecnico
+
+- Confirmar si el SX1278 concreto integra regulacion y adaptacion de niveles o si requiere interfaz 3.3V dedicada.
+- Validar direcciones I2C reales de los dos LCD del lote de hardware.
+- Cerrar la semantica exacta de `token_count`: countdown de dominio, puntuacion o condicion de victoria.
+- Revisar si el buzzer de 12V es pasivo o activo para ajustar la estrategia de control y la etapa de potencia.
+- Sustituir el pinout provisional por uno validado en esquematico cuando exista hardware definitivo.
+
 ## Estado actual de la base
 
 Funcional ya:
@@ -167,4 +175,3 @@ Pendiente o stub controlado:
 - persistencia
 - test automatizado
 - reglas finales de puntuación y victoria
-

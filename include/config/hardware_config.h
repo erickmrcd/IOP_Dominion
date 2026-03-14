@@ -5,7 +5,8 @@
 
 namespace iop::config::hardware {
 
-// Pinout provisional. Debe validarse con el hardware final.
+// Pinout provisional. TODO tecnico: validar con el hardware final,
+// el modulo LoRa exacto y la etapa de potencia de 12V.
 constexpr uint8_t kBlueButtonPin = 2;
 constexpr uint8_t kRedButtonPin = 3;
 constexpr uint8_t kBlueButtonLightPin = 4;
@@ -27,4 +28,3 @@ constexpr bool kInputsActiveLow = true;
 constexpr bool kOutputsActiveHigh = true;
 
 }  // namespace iop::config::hardware
-

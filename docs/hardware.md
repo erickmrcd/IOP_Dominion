@@ -74,3 +74,9 @@ Si conviven 5V y 12V:
 - consumo y tipo del zumbador 12V
 - estrategia de alimentación: buck dedicado a 5V frente a uso de `VIN`
 
+## TODO tecnico
+
+- Confirmar si la version concreta del SX1278 usada en prototipo acepta SPI a 5V.
+- Dimensionar MOSFETs o transistores segun corriente real de tiras LED, luces de pulsadores y buzzer.
+- Definir si la alimentacion del Nano ira por buck a 5V regulados o por otra topologia validada termicamente.
+- Revisar desacoplos y distribucion de masa para que LoRa y LCD no sufran ruido de conmutacion.

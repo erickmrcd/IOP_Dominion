@@ -48,3 +48,8 @@ Antes de fabricar o cablear de forma definitiva:
 3. medir consumo real de cada carga a 12V
 4. cerrar esquemático eléctrico y mapa de conectores del maletín
 
+## TODO tecnico
+
+- validar si `A0` es el mejor pin para `DIO0` segun el uso de interrupciones real
+- confirmar si las luces de pulsadores comparten negativo o positivo con la instalacion del maletin
+- decidir tipo exacto de conectorado interno para mantenimiento y sustitucion rapida
