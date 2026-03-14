@@ -17,6 +17,7 @@ namespace iop::config::node {
 constexpr uint8_t kNodeId = IOP_NODE_ID;
 constexpr NodeRole kNodeRole = static_cast<NodeRole>(IOP_NODE_ROLE);
 constexpr uint8_t kPrimaryPointCount = 3;
+constexpr uint8_t kAdminNodeId = 4;
 
 inline const char* label() {
   switch (kNodeId) {
@@ -34,4 +35,3 @@ inline const char* label() {
 }
 
 }  // namespace iop::config::node
-

@@ -1,84 +1,108 @@
 # Arquitectura del sistema
 
-## Objetivo de diseño
+## Objetivo de diseno
 
-La base del proyecto se separa en capas para que el mismo firmware pueda reutilizarse en varios maletines cambiando solo configuración y, a futuro, escalar a un nodo de administración.
+Separar el firmware en capas pequenas y estables para que:
 
-## Módulos
+- el mismo codigo sirva para todos los nodos
+- la maquina de estados no dependa del hardware
+- el uso de RAM siga siendo razonable para Arduino Nano
+- el SPI compartido entre display y LoRa quede encapsulado en el HAL
+
+## Modulos
 
 ### `app`
 
-Coordina el ciclo principal:
+Responsable de:
 
-- inicializa módulos
-- ejecuta el `update()` periódico
-- recibe paquetes LoRa
-- dispara publicación del estado local
+- ordenar la secuencia de arranque
+- ejecutar el `loop()` principal
+- conectar `Scheduler`, `GameLogic` y HAL
 
 ### `core`
 
-Contiene la lógica de dominio sin acceso directo a hardware:
+Responsable de:
 
-- `StateMachine`: estados y transiciones del punto local
-- `GameLogic`: integración de estado local, remotos, tokens y eventos derivados
-- `TokenSystem`: decremento configurable del contador de tokens
+- `StateMachine`: reglas formales de captura, neutralizacion y dominio
+- `GameLogic`: estado local, remotos, banderas de broadcast y salud del nodo
+- `TokenSystem`: decremento de tokens segun tiempo
+- `Scheduler`: ticks moderados para entradas, logica, pantalla y heartbeat
 
 ### `hal`
 
-Abstrae hardware y librerías:
+Responsable de:
 
-- `Buttons`: entradas con anti-rebote
-- `Outputs`: luces de botones y tiras LED
-- `Buzzer`: control no bloqueante de zumbador
-- `DisplayManager`: gestión de dos LCD I2C
-- `LoRaManager`: acceso al SX1278, serialización y recepción
+- `Buttons`: lectura con anti-rebote
+- `Outputs`: salidas digitales para drivers de 12V
+- `Buzzer`: patron de zumbador sin bloqueo
+- `DisplayManager`: ST7565R sobre SPI compartido en modo de texto `U8x8`
+- `LoRaManager`: SX1278 sobre el mismo SPI
+- `PowerManager`: arranque seguro de `CS`, `RST` y salidas
 
 ### `ui`
 
-Renderiza vistas sobre LCD:
+Responsable de:
 
-- `screen_main`: estado local, progreso y tokens
-- `screen_remote_status`: resumen de otros puntos
+- `screen_main`: cabecera, propietario, progreso y tokens
+- `screen_status`: resumen remoto y estado degradado
 
 ### `include/config`
 
-Configuración centralizada:
+Responsable de:
 
-- parámetros de tiempos
+- tiempos y parametros de juego
+- supuestos de hardware
 - pinout provisional
 - identidad del nodo
 
-## Flujo principal
+## Dependencias internas
+
+```text
+main.cpp
+  -> App
+      -> Scheduler
+      -> GameLogic
+          -> StateMachine
+          -> TokenSystem
+      -> Buttons
+      -> Outputs
+      -> Buzzer
+      -> DisplayManager
+          -> screen_main
+          -> screen_status
+      -> LoRaManager
+      -> PowerManager
+```
+
+`core/` no depende de librerias de display ni de LoRa.
+
+## Flujo principal del firmware
 
 ```text
 setup()
-  -> App::begin()
-      -> HAL init
-      -> GameLogic init
-      -> primer render
+  -> PowerManager::begin()
+  -> Buttons/Outputs/Buzzer::begin()
+  -> Scheduler::begin()
+  -> GameLogic::begin()
+  -> DisplayManager::begin()
+  -> LoRaManager::begin()
+  -> primer render
 
 loop()
-  -> Buttons::update()
-  -> LoRaManager::pollReceive()
-  -> GameLogic::applyIncomingPacket()
-  -> GameLogic::update()
-  -> Outputs::apply()
-  -> Buzzer::update()
-  -> DisplayManager::update()
+  -> LoRaManager::pollReceive() si radio disponible
+  -> Scheduler::update()
+  -> Buttons::update() en tick de entradas
+  -> GameLogic::update() en tick de logica
+  -> Outputs::apply() cada vuelta para blink estable
+  -> Buzzer::update() cada vuelta
+  -> DisplayManager::update() en tick de pantalla
   -> LoRaManager::sendState() si hay cambios o heartbeat
 ```
 
-## Relación entre lógica local, UI y LoRa
+## Criterios de contencion
 
-- La lógica local es autoritativa para el estado del propio punto.
-- LoRa distribuye snapshots periódicos del estado local a los demás nodos.
-- La UI local se alimenta del estado local y de una tabla de nodos remotos recibidos por LoRa.
-- Cada nodo mantiene una visión parcial pero consistente de la red basada en el último snapshot válido recibido.
-
-## Principios de escalabilidad
-
-- Tipos y `structs` preparados para hasta 4 nodos.
-- Separación explícita entre estado local y estado remoto.
-- Protocolo con `message_type`, `logical_tick` y `checksum`.
-- Entornos PlatformIO independientes por nodo.
-
+- una sola pantalla
+- modo de texto `U8x8` para no reservar un framebuffer completo
+- estructuras pequenas y fijas para remotos
+- sin `String` dinamicos
+- refresco de UI moderado

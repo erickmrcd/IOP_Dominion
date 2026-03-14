@@ -1,49 +1,54 @@
 # IOP Dominion
 
-Base de repositorio para un sistema distribuido de captura de puntos estilo airsoft/milsim, montado en maletines tipo Pelican y basado en Arduino Nano + red LoRa.
+Base de firmware para un sistema distribuido de captura de puntos estilo airsoft/milsim, desplegado en maletines y construido alrededor de un escenario deliberadamente restrictivo:
 
-## Objetivo
+- Arduino Nano 3.0 compatible a 5V
+- una sola pantalla LCD12864-06D 128x64 con controlador ST7565R por SPI a 3.3V
+- un modulo SX1278 LoRa por SPI a 3.3V
+- mismo bus SPI hardware del Nano compartido entre display y radio
+- salidas visuales y sonoras de 12V gobernadas mediante MOSFETs o drivers equivalentes
 
-Construir un firmware común para varios nodos de juego capaces de:
+## Descripcion del proyecto
 
-- gestionar su estado local mediante una máquina de estados formal
-- mostrar su estado y progreso en display principal
-- mostrar el estado resumido de otros puntos en display secundario
-- intercambiar estado entre nodos mediante LoRa
-- escalar desde 3 nodos de punto hasta un cuarto nodo de organización
-- centralizar la configuración por tiempos, tokens y `node_id`
+Cada maletin representa un punto capturable dentro de una red LoRa. Cada nodo ejecuta el mismo firmware base y resuelve:
 
-## Alcance de esta base
+- logica local de captura, neutralizacion y dominio
+- representacion sobria en una LCD 128x64 monocroma
+- resumen del estado remoto del resto de nodos
+- difusion del estado local por LoRa
+- configuracion centralizada de tiempos, tokens, rol y `node_id`
 
-Este repositorio inicializa una base real de proyecto, no una demo aislada. Incluye:
+## Limitaciones de hardware asumidas
 
-- estructura profesional para PlatformIO
-- documentación técnica inicial
-- configuración por nodo
-- primera versión de máquina de estados
-- abstracción de hardware para botones, salidas, buzzer, displays y LoRa
-- esqueleto de protocolo LoRa extensible
-- flujo principal de aplicación desacoplado de `main.cpp`
+Este repositorio no intenta escapar de las restricciones. La base se ha construido asumiendo explicitamente:
+
+- el Nano trabaja a 5V
+- el ST7565R y el SX1278 trabajan a 3.3V
+- el Nano no debe atacar directamente las lineas SPI de 3.3V sin tratamiento de nivel
+- las cargas de 12V no deben ir directas a los pines del Nano
+- el display y LoRa comparten `MOSI`, `MISO` y `SCK`, con `CS` independiente para cada periferico
+- la UI debe ser contenida en RAM y por eso se usa modo de texto directo sobre la pantalla, no una interfaz pesada
 
 ## Arquitectura general
 
-Capas principales:
+Capas del firmware:
 
-- `src/app/`: orquestación de ciclo principal y ensamblado de módulos
-- `src/core/`: lógica de dominio, máquina de estados y sistema de tokens
-- `src/hal/`: acceso a hardware y librerías de Arduino
-- `src/ui/`: composición de pantallas para LCD 16x2
-- `include/config/`: configuración centralizada de juego, hardware y nodo
-- `include/core/`: tipos, eventos y constantes compartidas
-- `docs/`: decisiones, riesgos y contratos técnicos
+- `src/app/`: ensamblado del sistema y ciclo principal
+- `src/core/`: logica de juego, scheduler, maquina de estados y tokens
+- `src/hal/`: botones, salidas, buzzer, display, LoRa y arranque seguro
+- `src/ui/`: layout textual 128x64
+- `include/config/`: parametros de juego, hardware, nodo y pinout
+- `include/core/`: tipos, eventos, constantes y contrato del protocolo
+- `docs/`: decisiones de arquitectura, riesgos electricos y TODOs tecnicos
 
 Flujo resumido:
 
-1. `Buttons` lee entradas con anti-rebote.
-2. `GameLogic` actualiza estado local usando `StateMachine` y `TokenSystem`.
-3. `Outputs` y `Buzzer` aplican la señalización derivada del estado.
-4. `DisplayManager` refresca display principal y display secundario.
-5. `LoRaManager` publica snapshots locales y recibe estado remoto.
+1. `Scheduler` marca ticks de entrada, logica, pantalla y heartbeat.
+2. `Buttons` actualiza el anti-rebote.
+3. `GameLogic` aplica la maquina de estados y el sistema de tokens.
+4. `Outputs` y `Buzzer` reflejan la senalizacion local.
+5. `DisplayManager` dibuja una vista 16x8 en la LCD12864.
+6. `LoRaManager` publica snapshots y recibe estado remoto usando el SPI compartido.
 
 ## Estructura del repositorio
 
@@ -54,6 +59,15 @@ project-root/
   .gitignore
   platformio.ini
   docs/
+    architecture.md
+    hardware.md
+    power-domains.md
+    level-shifting.md
+    protocol-lora.md
+    state-machine.md
+    ui-layout.md
+    wiring.md
+    backlog.md
   include/
     config/
     core/
@@ -67,28 +81,34 @@ project-root/
   examples/
 ```
 
-## Dependencias
+## Requisitos electricos clave
 
-Dependencias base configuradas en `platformio.ini`:
+- tres dominios electricos: `12V`, `5V`, `3.3V`
+- masa comun obligatoria entre logica, radio, display y etapa de potencia
+- adaptacion de nivel obligatoria o al menos validada para `MOSI`, `SCK`, `CS`, `RST`, `DC` y cualquier otra salida del Nano que llegue a perifericos de 3.3V
+- fuente de `3.3V` externa y suficiente para display y SX1278; no asumir que el Nano cubre el peor caso de TX del radio
+- tiras LED, iluminacion de pulsadores y buzzer de `12V` gobernados con MOSFETs o drivers equivalentes
 
-- `marcoschwartz/LiquidCrystal_I2C`
+## Riesgos tecnicos
+
+- el perfil de inicializacion exacto del LCD12864-06D puede variar aunque el controlador sea ST7565R
+- algunos level shifters degradan la senal SPI a frecuencias altas; por eso la base usa frecuencias conservadoras
+- muchos breakouts SX1278 no toleran 5V logicos y tampoco deben alimentarse desde una salida 3.3V debil
+- la pantalla y LoRa comparten bus SPI, por lo que cualquier error de `CS` o tiempos puede provocar colisiones
+
+## Dependencias de PlatformIO
+
+Definidas en [platformio.ini](/c:/Users/erick/Documents/IOP_Dominion/platformio.ini):
+
+- `olikraus/U8g2`
 - `sandeepmistry/LoRa`
 
-Motivo:
+Suposiciones de esta base:
 
-- `LiquidCrystal_I2C` permite soporte directo para LCD 16x2 con backpack I2C.
-- `LoRa` ofrece una base simple y ampliamente usada para módulos SX127x.
+- `U8g2` se usa en modo `U8x8`, que escribe directamente a pantalla y evita un framebuffer completo en RAM.
+- el LCD12864-06D se mapea provisionalmente a un perfil ST7565 soportado por U8g2. Si el modulo real requiere otro perfil, el ajuste queda encapsulado en [display_manager.cpp](/c:/Users/erick/Documents/IOP_Dominion/src/hal/display_manager.cpp).
 
-## Requisitos de entorno
-
-- VS Code
-- extensión PlatformIO IDE
-- toolchain AVR instalado por PlatformIO
-- hardware objetivo inicial: `Arduino Nano ATmega328P`
-
-## Cómo compilar con PlatformIO
-
-Ejemplos:
+## Como compilar
 
 ```bash
 pio run -e node1
@@ -97,81 +117,59 @@ pio run -e node3
 pio run -e admin
 ```
 
-Subir firmware:
+Subida:
 
 ```bash
 pio run -e node1 -t upload
 ```
 
-Monitor serie:
+Monitor:
 
 ```bash
 pio device monitor -b 115200
 ```
 
-## Cómo configurar cada nodo
+## Como configurar `node_id`
 
-La base está preparada para usar el mismo código en todos los maletines y variar solo la configuración:
+La base esta preparada para usar el mismo firmware en todos los nodos:
 
-- `platformio.ini` define entornos `node1`, `node2`, `node3` y `admin`
-- cada entorno inyecta `IOP_NODE_ID` y `IOP_NODE_ROLE`
-- `include/config/node_config.h` resuelve la identidad del nodo
-- `include/config/game_config.h` centraliza tiempos, tokens y cadencias
-- `include/config/hardware_config.h` contiene el pinout provisional y parámetros físicos
+- `platformio.ini` inyecta `IOP_NODE_ID` y `IOP_NODE_ROLE` por entorno
+- [node_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/node_config.h) expone la identidad del nodo
+- [game_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/game_config.h) centraliza tiempos y tokens
+- [pinout_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/pinout_config.h) contiene el pinout provisional
+- [hardware_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/hardware_config.h) contiene restricciones y supuestos fisicos
 
-## Mapa de archivos
+## Que es funcional ya
 
-- [`platformio.ini`](/c:/Users/erick/Documents/IOP_Dominion/platformio.ini): configuración de build y entornos por nodo
-- [`include/config/game_config.h`](/c:/Users/erick/Documents/IOP_Dominion/include/config/game_config.h): tiempos y parámetros de juego
-- [`include/config/hardware_config.h`](/c:/Users/erick/Documents/IOP_Dominion/include/config/hardware_config.h): pinout provisional y parámetros de hardware
-- [`include/config/node_config.h`](/c:/Users/erick/Documents/IOP_Dominion/include/config/node_config.h): identificación y rol del nodo
-- [`src/app/app.cpp`](/c:/Users/erick/Documents/IOP_Dominion/src/app/app.cpp): orquestación principal
-- [`src/core/state_machine.cpp`](/c:/Users/erick/Documents/IOP_Dominion/src/core/state_machine.cpp): transición de estados local
-- [`src/core/game_logic.cpp`](/c:/Users/erick/Documents/IOP_Dominion/src/core/game_logic.cpp): integración de estado local, remotos y tokens
-- [`src/hal/lora_manager.cpp`](/c:/Users/erick/Documents/IOP_Dominion/src/hal/lora_manager.cpp): serialización y E/S LoRa
-- [`docs/state-machine.md`](/c:/Users/erick/Documents/IOP_Dominion/docs/state-machine.md): definición de estados y transiciones
-- [`docs/protocol-lora.md`](/c:/Users/erick/Documents/IOP_Dominion/docs/protocol-lora.md): contrato del protocolo LoRa
+- estructura completa para VS Code + PlatformIO
+- maquina de estados minima con captura, neutralizacion y senal de captura completada
+- scheduler por ticks
+- botones con anti-rebote simple
+- control abstracto de salidas y buzzer
+- display manager para una sola pantalla 128x64 monocroma sobre SPI
+- esqueleto LoRa con protocolo binario, `node_id`, `logical_tick` y checksum
+- documentacion tecnica de buses, dominios de potencia y adaptacion de niveles
 
-## Roadmap técnico
+## Que queda como stub o pendiente
 
-1. Validar cableado real y compatibilidad eléctrica Nano/SX1278/cargas a 12V.
-2. Verificar librería y direccionamiento de ambos LCD I2C en hardware final.
-3. Implementar renderizado más rico para barras y layout final de las pantallas.
-4. Añadir confirmación de entrega LoRa, reintentos y control de nodos offline.
-5. Añadir persistencia de estado y configuración en EEPROM.
-6. Incorporar tests de lógica de dominio desacoplados del HAL.
+- validacion del perfil exacto del LCD12864-06D en hardware real
+- verificacion de la etapa de level shifting elegida
+- confirmacion de consumo y dimensionado de la fuente 3.3V
+- ACK, reintentos y gestion avanzada de obsolescencia de paquetes
+- persistencia, watchdog, tests de integracion y nodo de organizacion con funciones activas
 
-## Riesgos y dudas abiertas
+## Roadmap por fases
 
-- Compatibilidad eléctrica Nano 5V con el módulo SX1278: muchos módulos LoRa son de lógica 3.3V.
-- Cargas a 12V: tiras LED, zumbador y luces de pulsadores no deben ser accionadas directamente desde el Nano.
-- Pinout provisional: debe validarse con el maletín final, el tipo de botón iluminado y el módulo LoRa exacto.
-- Modelo de tokens: esta base implementa una primera interpretación configurable, pero la regla exacta de victoria debe cerrarse.
-- Dos LCD 16x2 limitan bastante la densidad de información; se documenta pantalla única mayor como mejora futura, no como dependencia actual.
+1. Fase de banco: validar pinout, fuente 3.3V, stage MOSFET y coexistencia SPI display + SX1278.
+2. Fase de bring-up: arrancar display, botones, salidas y radio por separado.
+3. Fase de red: comprobar snapshots LoRa y timeouts remotos.
+4. Fase de juego: ajustar tiempos, tokens, senalizacion y UI final.
+5. Fase de robustez: persistencia, watchdog, telemetria y pruebas de fallos.
 
-## TODO tecnico
+## TODO tecnico critico
 
-- Confirmar si el SX1278 concreto integra regulacion y adaptacion de niveles o si requiere interfaz 3.3V dedicada.
-- Validar direcciones I2C reales de los dos LCD del lote de hardware.
-- Cerrar la semantica exacta de `token_count`: countdown de dominio, puntuacion o condicion de victoria.
-- Revisar si el buzzer de 12V es pasivo o activo para ajustar la estrategia de control y la etapa de potencia.
-- Sustituir el pinout provisional por uno validado en esquematico cuando exista hardware definitivo.
-
-## Estado actual de la base
-
-Funcional ya:
-
-- estructura y configuración de proyecto
-- máquina de estados inicial
-- lectura de botones con anti-rebote básico
-- control de salidas y buzzer no bloqueante
-- render básico de pantallas
-- serialización y esqueleto de envío/recepción LoRa
-
-Pendiente o stub controlado:
-
-- validación de hardware real
-- protocolo con ACK/reintentos
-- persistencia
-- test automatizado
-- reglas finales de puntuación y victoria
+- confirmar el perfil U8g2 exacto para el LCD12864-06D del lote final
+- validar si la adaptacion de nivel elegida soporta SPI compartido a la frecuencia configurada
+- cerrar el esquema de alimentacion 12V -> 5V y 12V -> 3.3V
+- medir corriente real del SX1278 en TX y del conjunto de cargas de 12V
+- decidir semantica final de `token_count` en reglas de juego

@@ -19,4 +19,3 @@ class Buzzer {
 };
 
 }  // namespace iop
-

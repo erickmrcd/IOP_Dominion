@@ -1,41 +1,53 @@
 #include "hal/display_manager.h"
 
+#include <Arduino.h>
+
+#include "config/game_config.h"
 #include "config/hardware_config.h"
+#include "config/pinout_config.h"
 #include "core/constants.h"
 #include "ui/screen_main.h"
-#include "ui/screen_remote_status.h"
+#include "ui/screen_status.h"
 
 namespace iop {
 
 DisplayManager::DisplayManager()
-    : primary_display_(config::hardware::kPrimaryDisplayAddress, constants::kDisplayCols,
-                       constants::kDisplayRows),
-      secondary_display_(config::hardware::kSecondaryDisplayAddress, constants::kDisplayCols,
-                         constants::kDisplayRows) {}
+    : display_(config::pinout::kDisplayCsPin, config::pinout::kDisplayDcPin,
+               config::pinout::kDisplayResetPin) {}
 
-void DisplayManager::begin() {
-  primary_display_.init();
-  primary_display_.backlight();
-  primary_display_.clear();
-
-  secondary_display_.init();
-  secondary_display_.backlight();
-  secondary_display_.clear();
+bool DisplayManager::begin() {
+  digitalWrite(config::pinout::kLoRaCsPin, HIGH);
+  display_.setBusClock(config::hardware::kDisplaySpiHz);
+  display_.begin();
+  display_.setPowerSave(0);
+  display_.setFont(u8x8_font_chroma48medium8_r);
+  display_.setContrast(config::hardware::kDisplayContrast);
+  display_.setFlipMode(config::hardware::kDisplayFlipMode ? 1 : 0);
+  display_.clearDisplay();
+  available_ = true;
+  return available_;
 }
 
 void DisplayManager::update(const LocalNodeStatus& local_status,
                             const RemoteNodeStatus* remote_statuses, const size_t remote_count,
-                            const uint32_t now_ms) {
-  if (last_refresh_ms_ != 0 &&
-      (now_ms - last_refresh_ms_) < constants::kDisplayRefreshMs) {
+                            const uint32_t now_ms, const bool force) {
+  if (!available_) {
     return;
   }
 
-  renderMainScreen(primary_display_, local_status);
-  renderRemoteStatusScreen(secondary_display_, remote_statuses, remote_count,
-                           local_status.node_id);
+  if (!force && last_refresh_ms_ != 0 &&
+      (now_ms - last_refresh_ms_) < config::game::kDisplayRefreshMs) {
+    return;
+  }
 
+  digitalWrite(config::pinout::kLoRaCsPin, HIGH);
+  renderMainScreen(display_, local_status);
+  renderStatusScreen(display_, local_status, remote_statuses, remote_count);
   last_refresh_ms_ = now_ms;
+}
+
+bool DisplayManager::available() const {
+  return available_;
 }
 
 }  // namespace iop

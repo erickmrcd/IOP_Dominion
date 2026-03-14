@@ -3,11 +3,13 @@
 #include <stdint.h>
 
 #include "core/game_logic.h"
+#include "core/scheduler.h"
 #include "hal/buttons.h"
 #include "hal/buzzer.h"
 #include "hal/display_manager.h"
 #include "hal/lora_manager.h"
 #include "hal/outputs.h"
+#include "hal/power_manager.h"
 
 namespace iop {
 
@@ -22,10 +24,9 @@ class App {
   Buzzer buzzer_;
   DisplayManager display_manager_;
   LoRaManager lora_manager_;
+  PowerManager power_manager_;
   GameLogic game_logic_;
-  bool lora_ready_ = false;
-  uint32_t last_heartbeat_ms_ = 0;
+  Scheduler scheduler_;
 };
 
 }  // namespace iop
-

@@ -1,55 +1,72 @@
-# Propuesta inicial de cableado lógico
+# Cableado logico provisional
 
-## Estado de este documento
+## Estado del documento
 
-Esta propuesta es intencionadamente provisional. El objetivo es fijar una base coherente para software y documentación sin presentar el pinout como definitivo.
+Este documento no pretende sustituir un esquematico electrico. Su objetivo es fijar un cableado logico coherente con el firmware.
 
-## Buses reservados
+## SPI compartido del Nano
 
-- I2C: `A4 = SDA`, `A5 = SCL`
-- SPI LoRa: `D11 = MOSI`, `D12 = MISO`, `D13 = SCK`
-
-## Propuesta provisional de pines
+Lineas comunes:
 
 ```text
-D2   -> entrada botón azul
-D3   -> entrada botón rojo
-D4   -> salida luz botón azul (a driver)
-D5   -> salida luz botón rojo (a driver)
-D6   -> salida tira LED azul (a driver)
-D7   -> salida tira LED rojo (a driver)
-D8   -> salida buzzer 12V (a driver)
-D9   -> SX1278 NSS / CS
-D10  -> SX1278 RESET
-A0   -> SX1278 DIO0
-A4   -> LCD1 + LCD2 SDA
-A5   -> LCD1 + LCD2 SCL
+D11 -> MOSI compartido a display + SX1278
+D12 -> MISO compartido desde display? y SX1278
+D13 -> SCK compartido a display + SX1278
 ```
 
-## Suposiciones adoptadas
+Nota:
 
-- entradas de pulsador cableadas como contacto seco a GND con `INPUT_PULLUP`
-- luces y cargas de 12V conmutadas mediante driver externo
-- LCD primario y secundario en direcciones I2C distintas
+- algunos modulos ST7565R SPI pueden no usar `MISO` de forma util
+- aunque el display no responda por `MISO`, la linea fisica del bus sigue reservada
 
-## Validaciones pendientes
+## Lineas exclusivas propuestas
 
-- direcciones I2C reales de ambos LCD
-- pin `DIO0` requerido por el módulo LoRa exacto
-- necesidad de adaptación de nivel entre Nano y SX1278
-- corriente total y distribución de alimentación
+```text
+D2  -> SX1278 DIO0
+D3  -> boton azul
+D4  -> boton rojo
+D5  -> luz pulsador azul -> driver 12V
+D6  -> SX1278 RESET
+D7  -> display RESET
+D8  -> display DC
+D9  -> SX1278 CS
+D10 -> display CS
+A0  -> tira LED azul -> driver 12V
+A1  -> tira LED roja -> driver 12V
+A2  -> buzzer 12V -> driver
+A3  -> luz pulsador rojo -> driver 12V
+```
 
-## Recomendación práctica
+## Que comparte el SPI y que no
 
-Antes de fabricar o cablear de forma definitiva:
+Compartido:
 
-1. validar cada subsistema por separado
-2. confirmar el módulo SX1278 concreto
-3. medir consumo real de cada carga a 12V
-4. cerrar esquemático eléctrico y mapa de conectores del maletín
+- `MOSI`
+- `MISO`
+- `SCK`
+
+Exclusivo del display:
+
+- `CS`
+- `DC`
+- `RST`
+
+Exclusivo del SX1278:
+
+- `CS`
+- `RST`
+- `DIO0`
+
+## Validaciones fisicas obligatorias
+
+- comprobar que el LCD12864-06D real encaja con el perfil de inicializacion elegido
+- validar la direccion de flujo y topologia exacta del level shifting
+- confirmar si el display necesita solo `MOSI/SCK/CS/DC/RST` o expone alguna senal adicional
+- medir el efecto de la etapa de adaptacion de nivel sobre el SPI compartido
+- revisar que los drivers de 12V no introducen ruido que afecte a LoRa o al display
 
 ## TODO tecnico
 
-- validar si `A0` es el mejor pin para `DIO0` segun el uso de interrupciones real
-- confirmar si las luces de pulsadores comparten negativo o positivo con la instalacion del maletin
-- decidir tipo exacto de conectorado interno para mantenimiento y sustitucion rapida
+- cerrar conectorado interno del maletin
+- validar masa y retorno de corriente para evitar ruido sobre el bus SPI
+- revisar si el pin seleccionado para `DIO0` es el definitivo tras la fase de pruebas

@@ -4,19 +4,20 @@
 
 #include "config/game_config.h"
 #include "config/hardware_config.h"
+#include "config/pinout_config.h"
 
 namespace iop {
 
 void Outputs::begin() {
-  pinMode(config::hardware::kBlueButtonLightPin, OUTPUT);
-  pinMode(config::hardware::kRedButtonLightPin, OUTPUT);
-  pinMode(config::hardware::kBlueStripPin, OUTPUT);
-  pinMode(config::hardware::kRedStripPin, OUTPUT);
+  pinMode(config::pinout::kBlueButtonLightPin, OUTPUT);
+  pinMode(config::pinout::kRedButtonLightPin, OUTPUT);
+  pinMode(config::pinout::kBlueStripPin, OUTPUT);
+  pinMode(config::pinout::kRedStripPin, OUTPUT);
 
-  writePin(config::hardware::kBlueButtonLightPin, false);
-  writePin(config::hardware::kRedButtonLightPin, false);
-  writePin(config::hardware::kBlueStripPin, false);
-  writePin(config::hardware::kRedStripPin, false);
+  writePin(config::pinout::kBlueButtonLightPin, false);
+  writePin(config::pinout::kRedButtonLightPin, false);
+  writePin(config::pinout::kBlueStripPin, false);
+  writePin(config::pinout::kRedStripPin, false);
 }
 
 void Outputs::apply(const OutputFrame& frame, const uint32_t now_ms) {
@@ -24,10 +25,10 @@ void Outputs::apply(const OutputFrame& frame, const uint32_t now_ms) {
   const bool blue_strip = frame.blue_strip || (frame.blue_strip_blink && blink_on);
   const bool red_strip = frame.red_strip || (frame.red_strip_blink && blink_on);
 
-  writePin(config::hardware::kBlueButtonLightPin, frame.blue_button_light);
-  writePin(config::hardware::kRedButtonLightPin, frame.red_button_light);
-  writePin(config::hardware::kBlueStripPin, blue_strip);
-  writePin(config::hardware::kRedStripPin, red_strip);
+  writePin(config::pinout::kBlueButtonLightPin, frame.blue_button_light);
+  writePin(config::pinout::kRedButtonLightPin, frame.red_button_light);
+  writePin(config::pinout::kBlueStripPin, blue_strip);
+  writePin(config::pinout::kRedStripPin, red_strip);
 }
 
 bool Outputs::blinkPhase(const uint32_t now_ms) const {
@@ -40,4 +41,3 @@ void Outputs::writePin(const uint8_t pin, const bool enabled) const {
 }
 
 }  // namespace iop
-

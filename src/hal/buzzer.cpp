@@ -4,11 +4,12 @@
 
 #include "config/game_config.h"
 #include "config/hardware_config.h"
+#include "config/pinout_config.h"
 
 namespace iop {
 
 void Buzzer::begin() {
-  pinMode(config::hardware::kBuzzerPin, OUTPUT);
+  pinMode(config::pinout::kBuzzerPin, OUTPUT);
   write(false);
 }
 
@@ -34,8 +35,7 @@ void Buzzer::update(const uint32_t now_ms) {
 
 void Buzzer::write(const bool enabled) const {
   const uint8_t level = (config::hardware::kOutputsActiveHigh == enabled) ? HIGH : LOW;
-  digitalWrite(config::hardware::kBuzzerPin, level);
+  digitalWrite(config::pinout::kBuzzerPin, level);
 }
 
 }  // namespace iop
-

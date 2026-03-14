@@ -1,86 +1,102 @@
-# Máquina de estados
+# Maquina de estados
 
 ## Estados principales
 
 - `NEUTRAL_IDLE`
 - `BLUE_CAPTURING`
 - `RED_CAPTURING`
-- `BLUE_OWNED`
-- `RED_OWNED`
 - `BLUE_NEUTRALIZING`
 - `RED_NEUTRALIZING`
+- `CAPTURE_COMPLETE_SIGNAL`
+- `BLUE_OWNED`
+- `RED_OWNED`
 
-## Convención
+`ERROR_OR_DEGRADED_MODE` no se modela como estado de juego en esta primera base. Se trata como condicion ortogonal del nodo.
 
-- `BLUE_CAPTURING`: el punto era neutral y el equipo azul está completando la captura inicial
-- `RED_CAPTURING`: el punto era neutral y el equipo rojo está completando la captura inicial
-- `BLUE_NEUTRALIZING`: azul está neutralizando un punto que poseía rojo
-- `RED_NEUTRALIZING`: rojo está neutralizando un punto que poseía azul
+## Semantica
 
-El buzzer prolongado al completar dominio se modela como evento/ventana temporal derivada, no como estado principal independiente.
+- `BLUE_CAPTURING`: azul intenta conquistar un punto neutral
+- `RED_CAPTURING`: rojo intenta conquistar un punto neutral
+- `BLUE_NEUTRALIZING`: azul intenta neutralizar un punto rojo
+- `RED_NEUTRALIZING`: rojo intenta neutralizar un punto azul
+- `CAPTURE_COMPLETE_SIGNAL`: ventana temporal de aviso tras dominar un punto
 
 ## Diagrama textual
 
 ```text
 NEUTRAL_IDLE
-  -> BLUE_CAPTURING         si azul mantiene pulsado
-  -> RED_CAPTURING          si rojo mantiene pulsado
+  -> BLUE_CAPTURING            si boton azul permanece pulsado
+  -> RED_CAPTURING             si boton rojo permanece pulsado
 
 BLUE_CAPTURING
-  -> NEUTRAL_IDLE           si azul suelta antes del tiempo requerido
-  -> BLUE_OWNED             si azul completa tiempo de captura
+  -> NEUTRAL_IDLE              si azul suelta antes del tiempo
+  -> CAPTURE_COMPLETE_SIGNAL   si azul completa captura
 
 RED_CAPTURING
-  -> NEUTRAL_IDLE           si rojo suelta antes del tiempo requerido
-  -> RED_OWNED              si rojo completa tiempo de captura
+  -> NEUTRAL_IDLE              si rojo suelta antes del tiempo
+  -> CAPTURE_COMPLETE_SIGNAL   si rojo completa captura
+
+CAPTURE_COMPLETE_SIGNAL
+  -> BLUE_OWNED                si el propietario retenido es azul y vence el temporizador
+  -> RED_OWNED                 si el propietario retenido es rojo y vence el temporizador
 
 BLUE_OWNED
-  -> RED_NEUTRALIZING       si rojo mantiene pulsado
+  -> RED_NEUTRALIZING          si rojo mantiene pulsado
 
 RED_OWNED
-  -> BLUE_NEUTRALIZING      si azul mantiene pulsado
-
-RED_NEUTRALIZING
-  -> BLUE_OWNED             si rojo suelta antes del tiempo requerido
-  -> NEUTRAL_IDLE           si rojo completa neutralización
+  -> BLUE_NEUTRALIZING         si azul mantiene pulsado
 
 BLUE_NEUTRALIZING
-  -> RED_OWNED              si azul suelta antes del tiempo requerido
-  -> NEUTRAL_IDLE           si azul completa neutralización
+  -> RED_OWNED                 si azul suelta antes del tiempo
+  -> NEUTRAL_IDLE              si azul completa neutralizacion
+
+RED_NEUTRALIZING
+  -> BLUE_OWNED                si rojo suelta antes del tiempo
+  -> NEUTRAL_IDLE              si rojo completa neutralizacion
 ```
 
-## Arquitectura de la reconquista en dos fases
+## Temporizadores
 
-La reconquista total queda modelada como dos fases distintas:
+- captura inicial: `10 s` por defecto
+- neutralizacion: `10 s` por defecto
+- senal de captura completada: `10 s` por defecto
+- token: `9 s` por defecto
 
-1. neutralización del punto enemigo
-2. captura desde neutral
+Todos quedan centralizados en `include/config/game_config.h`.
 
-Con ello:
+## Reconquista en dos fases
 
-- una reconquista completa son 20 segundos si ambos tiempos se configuran a 10 segundos
-- la arquitectura no acopla ambas fases en una sola transición implícita
-- los tiempos pueden variar sin romper el modelo
+La reconquista completa queda expresada como:
 
-## Salidas derivadas por estado
+1. neutralizacion del punto enemigo
+2. nueva captura desde neutral
+
+No se colapsa en una sola accion de 20 s. Esa decision queda reflejada tanto en documentacion como en codigo.
+
+## Salidas derivadas
 
 ### `NEUTRAL_IDLE`
 
-- botón azul iluminado
-- botón rojo iluminado
-- tiras LED apagadas
+- luz pulsador azul encendida
+- luz pulsador rojo encendida
+- tiras apagadas
 - buzzer apagado
 
-### Estados de captura o neutralización
+### estados de captura o neutralizacion
 
 - la tira del color activo parpadea
-- el buzzer funciona en modo intermitente
-- la luz del botón activo se apaga
-- permanece iluminado el botón contrario
+- el buzzer va a pulsos
+- la luz del pulsador activo se apaga
+- se mantiene iluminado solo el pulsador contrario
 
-### Estados dominados
+### `CAPTURE_COMPLETE_SIGNAL`
+
+- tira del color propietario fija
+- luces de pulsadores apagadas
+- buzzer fijo
+
+### `BLUE_OWNED` / `RED_OWNED`
 
 - tira del color dominador fija
-- luces de botones apagadas
-- buzzer continuo durante la ventana configurada al entrar en el estado
-
+- luces de pulsadores apagadas
+- buzzer apagado

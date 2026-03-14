@@ -17,4 +17,3 @@ class Outputs {
 };
 
 }  // namespace iop
-

@@ -3,10 +3,9 @@
 #include <Arduino.h>
 #include <stdint.h>
 
-namespace iop {
+#include "core/constants.h"
 
-constexpr uint8_t kInvalidNodeId = 0;
-constexpr uint8_t kMaxNetworkNodes = 4;
+namespace iop {
 
 enum class Team : uint8_t {
   None = 0,
@@ -27,15 +26,7 @@ enum class ControlState : uint8_t {
   RED_OWNED = 4,
   BLUE_NEUTRALIZING = 5,
   RED_NEUTRALIZING = 6,
-};
-
-enum class MessageType : uint8_t {
-  HELLO = 1,
-  HEARTBEAT = 2,
-  STATE_SNAPSHOT = 3,
-  ACK = 4,
-  CONFIG_SYNC = 5,
-  ADMIN_COMMAND = 6,
+  CAPTURE_COMPLETE_SIGNAL = 7,
 };
 
 enum class BuzzerMode : uint8_t {
@@ -75,11 +66,15 @@ struct LocalNodeStatus {
   uint32_t state_since_ms = 0;
   uint32_t last_update_ms = 0;
   uint32_t logical_tick = 0;
+  bool display_ready = false;
+  bool lora_ready = false;
+  bool degraded_mode = false;
 };
 
 struct RemoteNodeStatus {
   uint8_t node_id = 0;
   bool online = false;
+  bool degraded_mode = false;
   Team owner = Team::None;
   ControlState state = ControlState::NEUTRAL_IDLE;
   uint8_t capture_progress_percent = 0;
@@ -88,39 +83,17 @@ struct RemoteNodeStatus {
   uint32_t last_seen_ms = 0;
 };
 
-struct LoRaPacket {
-  uint8_t protocol_version;
-  uint8_t node_id;
-  uint8_t role;
-  uint8_t message_type;
-  uint8_t owner_state;
-  uint8_t control_state;
-  uint8_t active_team;
-  uint8_t capture_progress;
-  uint16_t token_count;
-  uint32_t logical_tick;
-  uint32_t uptime_ms;
-  uint8_t checksum;
-} __attribute__((packed));
-
 constexpr bool isOwnedState(const ControlState state) {
   return state == ControlState::BLUE_OWNED || state == ControlState::RED_OWNED;
+}
+
+constexpr bool isTokenDrainState(const ControlState state) {
+  return isOwnedState(state) || state == ControlState::CAPTURE_COMPLETE_SIGNAL;
 }
 
 constexpr bool isProgressState(const ControlState state) {
   return state == ControlState::BLUE_CAPTURING || state == ControlState::RED_CAPTURING ||
          state == ControlState::BLUE_NEUTRALIZING || state == ControlState::RED_NEUTRALIZING;
-}
-
-constexpr Team ownerFromState(const ControlState state) {
-  switch (state) {
-    case ControlState::BLUE_OWNED:
-      return Team::Blue;
-    case ControlState::RED_OWNED:
-      return Team::Red;
-    default:
-      return Team::None;
-  }
 }
 
 constexpr Team activeTeamFromState(const ControlState state) {
@@ -143,47 +116,46 @@ constexpr uint8_t remoteIndexFromNodeId(const uint8_t node_id) {
 inline const char* teamShortName(const Team team) {
   switch (team) {
     case Team::Blue:
-      return "AZ";
+      return "B";
     case Team::Red:
-      return "RO";
+      return "R";
     default:
-      return "--";
+      return "-";
   }
 }
 
 inline const char* teamLongName(const Team team) {
   switch (team) {
     case Team::Blue:
-      return "AZUL";
+      return "BLUE";
     case Team::Red:
-      return "ROJO";
+      return "RED";
     default:
-      return "NEUTRAL";
+      return "NONE";
   }
 }
 
-inline const char* controlStateName(const ControlState state) {
+inline const char* controlStateShortName(const ControlState state) {
   switch (state) {
     case ControlState::NEUTRAL_IDLE:
-      return "NEUTRAL_IDLE";
+      return "NTRL";
     case ControlState::BLUE_CAPTURING:
-      return "BLUE_CAPTURING";
+      return "BCAP";
     case ControlState::RED_CAPTURING:
-      return "RED_CAPTURING";
+      return "RCAP";
     case ControlState::BLUE_OWNED:
-      return "BLUE_OWNED";
+      return "BOWN";
     case ControlState::RED_OWNED:
-      return "RED_OWNED";
+      return "ROWN";
     case ControlState::BLUE_NEUTRALIZING:
-      return "BLUE_NEUTRALIZING";
+      return "BNEU";
     case ControlState::RED_NEUTRALIZING:
-      return "RED_NEUTRALIZING";
+      return "RNEU";
+    case ControlState::CAPTURE_COMPLETE_SIGNAL:
+      return "SIGN";
     default:
-      return "UNKNOWN";
+      return "UNKN";
   }
 }
 
 }  // namespace iop
-
-static_assert(sizeof(iop::LoRaPacket) == 19, "LoRaPacket size must stay stable");
-

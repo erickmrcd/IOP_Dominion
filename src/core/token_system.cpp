@@ -14,19 +14,19 @@ void TokenSystem::reset(LocalNodeStatus& status, const uint32_t now_ms) {
 }
 
 bool TokenSystem::update(const uint32_t now_ms, LocalNodeStatus& status) {
-  if (!isOwnedState(status.state)) {
+  if (!isTokenDrainState(status.state) || status.owner == Team::None) {
     last_token_tick_ms_ = now_ms;
     return false;
   }
 
-  if (status.token_count == 0) {
+  if (status.token_count == 0U) {
     last_token_tick_ms_ = now_ms;
     return false;
   }
 
   bool changed = false;
   while ((now_ms - last_token_tick_ms_) >= config::game::kTokenDurationMs &&
-         status.token_count > 0) {
+         status.token_count > 0U) {
     --status.token_count;
     last_token_tick_ms_ += config::game::kTokenDurationMs;
     changed = true;
@@ -36,4 +36,3 @@ bool TokenSystem::update(const uint32_t now_ms, LocalNodeStatus& status) {
 }
 
 }  // namespace iop
-

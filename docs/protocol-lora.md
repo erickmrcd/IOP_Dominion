@@ -2,27 +2,33 @@
 
 ## Objetivo
 
-Mantener una sincronización simple y extensible entre nodos de punto, permitiendo más adelante un nodo de organización.
+Difundir el estado de cada punto con un payload corto y estable, sin meter capas pesadas que no encajan bien con el Nano.
 
-## Estrategia general
+## Principios
 
-- cada nodo es autoritativo sobre su propio estado local
-- cada nodo emite snapshots periódicos y también al detectar cambios relevantes
-- los demás nodos almacenan el último snapshot válido por `node_id`
-- la resolución de vigencia se apoya en `logical_tick` y en tiempo local de recepción
+- cada nodo es autoritativo sobre su propio estado
+- el medio radio no aporta direccionamiento de aplicacion, asi que el payload incluye `node_id`
+- se transmiten snapshots completos y no diffs
+- el receptor conserva el ultimo snapshot valido por nodo
 
-## Mensajes base
+## Tipos de mensaje
 
-### `STATE_SNAPSHOT`
+- `HELLO`
+- `HEARTBEAT`
+- `STATE_SNAPSHOT`
+- `ACK` reservado
+- `ADMIN_COMMAND` reservado
 
-Snapshot completo del nodo emisor.
+En esta base se usan `HEARTBEAT` y `STATE_SNAPSHOT`.
 
-Campos:
+## Payload base
+
+Campos del paquete binario:
 
 - `protocol_version`
-- `node_id`
-- `role`
 - `message_type`
+- `node_id`
+- `node_role`
 - `owner_state`
 - `control_state`
 - `active_team`
@@ -30,64 +36,55 @@ Campos:
 - `token_count`
 - `logical_tick`
 - `uptime_ms`
+- `flags`
 - `checksum`
 
-### `HEARTBEAT`
+## Flags propuestos
 
-Puede reutilizar el mismo payload que `STATE_SNAPSHOT` con distinto `message_type`, para simplificar parser y evolución.
+Bits reservados:
 
-### Futuro
+- bit 0: `degraded_mode`
+- bit 1: `display_ready`
+- bit 2: `lora_ready`
 
-- `ACK`
-- `PING`
-- `CONFIG_SYNC`
-- `ADMIN_COMMAND`
-
-## Ejemplo de payload lógico
+## Ejemplo de snapshot
 
 ```text
-protocol_version: 1
-node_id: 2
-role: POINT
-message_type: STATE_SNAPSHOT
-owner_state: BLUE
-control_state: BLUE_OWNED
-active_team: NONE
-capture_progress: 100
-token_count: 73
-logical_tick: 41
-uptime_ms: 182340
-checksum: 0x7A
+protocol_version = 1
+message_type     = STATE_SNAPSHOT
+node_id          = 2
+node_role        = POINT
+owner_state      = BLUE
+control_state    = BLUE_OWNED
+active_team      = NONE
+capture_progress = 100
+token_count      = 73
+logical_tick     = 41
+uptime_ms        = 182340
+flags            = 0b00000110
+checksum         = 0x7A
 ```
 
-## Checksum
+## Sincronizacion
 
-La base implementa un checksum XOR simple sobre todos los bytes del paquete excepto el propio campo `checksum`.
+Estrategia base:
 
-No sustituye a una estrategia robusta de integridad, pero sirve como defensa ligera adicional y es fácil de depurar.
+1. enviar `STATE_SNAPSHOT` al cambiar de estado o tokens
+2. enviar `HEARTBEAT` periodico aunque no haya cambios
+3. descartar paquetes con checksum invalido
+4. descartar snapshots obsoletos si `logical_tick` es menor al ultimo conocido del mismo nodo
+5. marcar un remoto como offline si supera timeout local de recepcion
 
-## Sincronización entre nodos
+## Manejo basico de conflicto
 
-Estrategia inicial:
+Esta base no intenta resolver conflictos distribuidos complejos:
 
-1. emitir snapshot periódico cada intervalo fijo
-2. emitir snapshot inmediato al cambiar de estado o variar tokens
-3. aceptar el último paquete válido por nodo
-4. marcar un nodo como `offline` si supera el timeout de recepción
-
-## Nodo de organización futuro
-
-Se reserva `node_id = 4` y `role = ADMIN` para:
-
-- monitorización del estado global
-- recogida de telemetría
-- inyección futura de configuración o comandos
-
-La base actual no lo hace autoritativo sobre los nodos de punto.
+- cada nodo manda solo sobre su propio punto
+- no existe consenso global
+- si llegan snapshots fuera de orden, gana el `logical_tick` mas reciente de ese `node_id`
 
 ## TODO tecnico
 
-- decidir si `STATE_SNAPSHOT` y `HEARTBEAT` seguiran compartiendo payload o si se separaran
-- definir ACK y reintentos cuando se mida la calidad real del enlace
-- concretar politica de deduplicacion y orden de paquetes usando `logical_tick`
-- valorar firma o CRC mas robusto si el entorno RF resulta ruidoso
+- decidir si `HELLO` y `HEARTBEAT` tendran tratamiento propio
+- medir si hace falta bajar aun mas frecuencia SPI o parametros de radio
+- anadir ACK y reintentos si las pruebas de campo lo justifican

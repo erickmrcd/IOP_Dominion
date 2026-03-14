@@ -9,11 +9,10 @@ namespace iop {
 enum class SystemEventType : uint8_t {
   None = 0,
   StateChanged = 1,
-  CaptureCompleted = 2,
-  NeutralizationCompleted = 3,
-  OwnershipEstablished = 4,
-  BuzzerWindowStarted = 5,
-  RemotePacketReceived = 6,
+  OwnershipEstablished = 2,
+  Neutralized = 3,
+  TokenChanged = 4,
+  RemotePacketAccepted = 5,
 };
 
 struct SystemEvent {
@@ -24,4 +23,3 @@ struct SystemEvent {
 };
 
 }  // namespace iop
-

@@ -8,10 +8,13 @@ namespace iop {
 
 struct StateTransitionResult {
   bool state_changed = false;
-  bool entered_owned_state = false;
-  bool neutralization_completed = false;
+  bool owner_changed = false;
+  bool entered_capture_signal = false;
+  bool returned_to_neutral = false;
   ControlState previous_state = ControlState::NEUTRAL_IDLE;
   ControlState current_state = ControlState::NEUTRAL_IDLE;
+  Team previous_owner = Team::None;
+  Team current_owner = Team::None;
 };
 
 class StateMachine {
@@ -26,4 +29,3 @@ class StateMachine {
 };
 
 }  // namespace iop
-
