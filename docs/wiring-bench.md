@@ -8,7 +8,9 @@ Cableado minimo y seguro para validar por fases el nodo antes del montaje final.
 
 ### Paso 1: ESP32 solo
 
-- alimentar ESP32 por USB-C
+- para primer encendido serio, validar antes el buck de 3.3V alimentado desde la LiPo 3S
+- no conectar la LiPo 3S directamente al ESP32 sin validacion
+- alimentar ESP32 por USB-C o por rail 3.3V ya validado segun la fase de prueba
 - abrir monitor serie
 - no conectar aun salidas de 12V ni drivers finales
 

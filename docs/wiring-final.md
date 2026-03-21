@@ -8,6 +8,7 @@
 - LCD12864-06D
 - RA-02
 - botones
+- rail derivado desde buck converter
 
 ### Señalizacion y potencia
 
@@ -19,12 +20,14 @@ Estas salidas quedan previstas para gobernar drivers o MOSFETs externos, no como
 
 ## Conexion prevista
 
+- entrada principal desde LiPo 3S
+- buck converter para generar el rail logico de 3.3V
 - un bus SPI comun entre LCD y LoRa
 - `CS` independiente por dispositivo
 - `RST` independiente por dispositivo
 - masa comun entre logica, radio, display y drivers
 - alimentacion 3.3V robusta para logica y radio
-- alimentacion 12V separada para cargas de campo cuando se definan
+- cargas de campo alimentadas desde el rail principal o uno derivado, segun cierre final
 
 ## Reglas de montaje final
 

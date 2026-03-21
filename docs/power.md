@@ -1,30 +1,77 @@
 # Power
 
-## Dominios previstos
+## Fuente principal decidida
 
-### 3.3V logica
+La alimentacion principal del nodo se asume como bateria LiPo 3S.
 
-Alimenta:
+Valores de diseño:
+
+- nominal: `11.1V`
+- maxima en carga completa: `12.6V`
+- el sistema debe dimensionarse contra `12.6V`, no contra una fuente fija de `11.1V`
+
+## Dominios de alimentacion
+
+### Principal LiPo 3S
+
+Rail de entrada bruto:
+
+- `11.1V` nominal
+- `12.6V` maximo real
+- tension variable durante descarga
+
+### Rail logico 3.3V
+
+Debe obtenerse mediante buck converter / step-down validado antes de alimentar:
 
 - ESP32
 - LCD12864-06D
 - RA-02
 - logica de control
 
-### 12V campo
+No se debe asumir conexion directa de la bateria al ESP32 sin validacion electrica expresa.
 
-Reservado para:
+### Rail de potencia / cargas
 
-- tiras LED
-- iluminacion de pulsadores
-- buzzer de mayor potencia si aplica
+Las cargas futuras pueden depender:
 
-## Reglas
+- del rail principal LiPo 3S
+- o de un rail derivado segun el diseño final
 
-- masa comun obligatoria entre 3.3V y 12V
-- no alimentar el RA-02 desde una fuente 3.3V debil
+En ambos casos, su conmutacion se plantea mediante MOSFET o driver externo.
+
+## Reglas de diseño
+
+- masa comun obligatoria entre rail principal, rail logico y etapa de potencia
+- no alimentar el RA-02 desde un rail 3.3V debil o ruidoso
 - no sacar cargas de campo directas desde GPIO del ESP32
-- usar driver o MOSFET para cualquier carga final
+- usar buck converter para el rail logico
+- usar driver o MOSFET para cualquier salida final
+
+## Riesgos de undervoltage
+
+La LiPo 3S no entrega un voltaje fijo:
+
+- en descarga puede caer lo suficiente para provocar brownout si el buck o el cableado no tienen margen
+- el RA-02 puede acentuar caidas por sus picos de corriente en TX
+- una bateria baja puede dar errores intermitentes antes de un fallo total visible
+
+## Proteccion basica necesaria
+
+- proteccion de polaridad
+- fusible o limitacion equivalente en la entrada principal
+- interruptor general o punto de corte accesible
+- desacoplo correcto en rail logico y radio
+
+## Primer encendido
+
+Antes de alimentar el nodo completo:
+
+- ajustar y medir el buck converter sin la placa conectada
+- verificar polaridad
+- verificar que el rail logico es estable y esta dentro de 3.3V
+- conectar primero la logica base
+- conectar display y LoRa solo despues de confirmar el rail logico
 
 ## RA-02
 
@@ -38,8 +85,8 @@ Puntos criticos:
 
 - medir 3.3V durante `LoRa.begin()`
 - medir 3.3V durante TX repetido
-- validar temperatura y estabilidad del regulador
+- validar temperatura y estabilidad del buck/regulador
 
 ## Nota sobre level shifting
 
-Entre ESP32, LCD y RA-02 no se espera traduccion de niveles SPI porque todo el dominio logico es 3.3V. La separacion relevante aqui es entre la logica de 3.3V y las cargas futuras de 12V.
+Entre ESP32, LCD y RA-02 no se espera traduccion de niveles SPI porque todo el dominio logico es 3.3V. La separacion relevante aqui es entre la logica de 3.3V y las cargas futuras alimentadas desde la LiPo 3S o un rail derivado.

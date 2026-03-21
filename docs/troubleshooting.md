@@ -49,9 +49,12 @@ Sintomas:
 
 - reset del ESP32 al transmitir
 - corrupcion en pantalla al arrancar LoRa
+- no arranca tras conectar la LiPo 3S
 
 Comprobar:
 
+- salida real del buck converter
+- polaridad
 - regulador 3.3V
 - masa comun
 - caida de tension en cableado

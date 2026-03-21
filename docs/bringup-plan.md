@@ -1,22 +1,34 @@
 # Bring-up Plan
 
-## Fase 0: boot base
+## Fase 0: primer encendido y rail logico
 
 ### Accion
 
-- alimentar solo ESP32
+- dejar desconectados ESP32, display y LoRa del rail final
+- conectar la LiPo 3S solo a la etapa de entrada y buck converter
+- ajustar y validar la salida del buck converter con multimetro antes de conectar la placa
+- validar polaridad de entrada y salida
+- validar que el rail logico se mantiene estable en 3.3V
+- solo despues conectar ESP32
+- solo despues de confirmar boot basico conectar display y LoRa
 - compilar `node1_selftest` o `node1`
 - abrir monitor serie
 
 ### Esperado
 
+- buck ajustado y estable antes de tocar la placa
+- polaridad confirmada
+- rail logico correcto
 - boot estable
 - logs serie a 115200
 - si la pantalla esta conectada, banner de arranque
 
 ### Fallos tipicos
 
+- buck mal ajustado
+- polaridad invertida
 - reinicios por alimentacion
+- brownout por rail logico inestable
 - pinout mal definido
 - puerto serie incorrecto
 
@@ -24,6 +36,7 @@
 
 ### Accion
 
+- mantener la LiPo 3S y el buck ya validados
 - conectar LCD
 - conectar botones
 - conectar LEDs/buzzer de prueba
@@ -41,6 +54,7 @@
 - LCD sin inicializar
 - botones invertidos o sin masa
 - salidas en pin incorrecto
+- rail 3.3V insuficiente con perifericos ya conectados
 
 ## Fase 2: LoRa minimo
 

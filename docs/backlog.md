@@ -6,6 +6,9 @@
 - nodo de organizacion con funciones activas
 - persistencia minima de estado
 - telemetria de salud y debug
+- monitorizacion de voltaje de bateria
+- aviso de bateria baja
+- proteccion frente a descarga profunda
 - ajuste fino de tiempos de radio
 - ACK/reintentos si el escenario lo exige
 - medicion de RSSI/SNR por nodo remoto

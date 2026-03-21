@@ -7,6 +7,7 @@ Hardware fijado para todos los nodos:
 - ESP32 DevKit clasico con USB-C y CP2102
 - LCD12864-06D monocroma 128x64 SPI con controlador ST7565R
 - LoRa Ai-Thinker RA-02 con SX1278 a 433 MHz
+- bateria LiPo 3S como alimentacion principal del nodo
 - un unico bus SPI compartido entre pantalla y LoRa
 - salidas de campo previstas mediante MOSFET o driver externo, no directas desde el ESP32
 
@@ -120,6 +121,7 @@ Pendiente de validacion fisica:
 - validar el pinout provisional con el DevKit y el lote real
 - confirmar el comportamiento de los pines reservados con funcion de strapping del ESP32
 - medir estabilidad de la alimentacion 3.3V bajo TX del RA-02
+- validar el buck converter y la secuencia de primer encendido con LiPo 3S
 - cerrar la etapa definitiva de MOSFET/drivers para cargas a 12V
 
 Pendiente de implementacion funcional completa:
@@ -133,7 +135,7 @@ Pendiente de implementacion funcional completa:
 
 - El wrapper de pantalla usa por defecto `U8X8_ST7565_ERC12864_4W_HW_SPI`, documentado como perfil provisional.
 - Las salidas reservadas futuras usan pines que deben validarse en bancada antes de conectarlas a etapas definitivas.
-- El RA-02 y la LCD trabajan a 3.3V; la etapa de 12V va siempre por driver/MOSFET externo.
+- El nodo se alimenta desde LiPo 3S; la logica va por buck a 3.3V y la etapa de potencia queda separada.
 
 ## Documentacion clave
 

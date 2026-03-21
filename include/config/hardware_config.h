@@ -8,12 +8,19 @@ constexpr bool kEsp32LogicIs3V3 = true;
 constexpr bool kDisplayIs3V3 = true;
 constexpr bool kLoRaIs3V3 = true;
 constexpr bool kSharedHardwareSpiBus = true;
+constexpr bool kMainPowerIsLipo3S = true;
+constexpr bool kRequireBuckConverterForLogicRail = true;
 constexpr bool kRequireExternal3V3Supply = true;
 constexpr bool kRequireExternalMosfetDrivers = true;
+constexpr bool kDirectBatteryToEsp32AllowedWithoutValidation = false;
 
 constexpr bool kInputsUsePullups = true;
 constexpr bool kInputsActiveLow = true;
 constexpr bool kOutputsActiveHigh = true;
+
+constexpr uint32_t kMainBatteryNominalMv = 11100UL;
+constexpr uint32_t kMainBatteryMaxChargedMv = 12600UL;
+constexpr uint32_t kLogicRailTargetMv = 3300UL;
 
 constexpr uint32_t kDisplaySpiHz = 2000000UL;
 constexpr uint32_t kLoRaSpiHz = 4000000UL;
