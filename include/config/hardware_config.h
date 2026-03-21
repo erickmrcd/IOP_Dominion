@@ -4,26 +4,29 @@
 
 namespace iop::config::hardware {
 
-constexpr bool kNanoLogicIs5V = true;
-constexpr bool kPeripheralsAre3V3 = true;
+constexpr bool kEsp32LogicIs3V3 = true;
+constexpr bool kDisplayIs3V3 = true;
+constexpr bool kLoRaIs3V3 = true;
 constexpr bool kSharedHardwareSpiBus = true;
-constexpr bool kRequireExternalLevelShifting = true;
 constexpr bool kRequireExternal3V3Supply = true;
-constexpr bool kRequireMosfetDriversFor12VOutputs = true;
+constexpr bool kRequireExternalMosfetDrivers = true;
 
 constexpr bool kInputsUsePullups = true;
 constexpr bool kInputsActiveLow = true;
 constexpr bool kOutputsActiveHigh = true;
 
-constexpr uint32_t kLoRaFrequencyHz = 433000000UL;
-constexpr uint32_t kDisplaySpiHz = 1000000UL;
-constexpr uint32_t kLoRaSpiHz = 1000000UL;
+constexpr uint32_t kDisplaySpiHz = 2000000UL;
+constexpr uint32_t kLoRaSpiHz = 4000000UL;
 
 constexpr uint8_t kDisplayContrast = 180;
 constexpr bool kDisplayFlipMode = false;
 constexpr bool kUseU8x8TextMode = true;
 
-// TODO tecnico: validar que el LCD12864-06D real usa el perfil ST7565 elegido.
-constexpr const char* kDisplayProfileName = "ST7565_64128N";
+constexpr uint32_t kLoRaSignalBandwidthHz = 125000UL;
+constexpr uint8_t kLoRaSpreadingFactor = 9;
+constexpr uint8_t kLoRaCodingRateDenominator = 5;
+
+// TODO: validar en banco si el LCD12864-06D necesita otro perfil U8g2 del ST7565R.
+constexpr const char* kPreferredDisplayProfile = "ST7565_ERC12864";
 
 }  // namespace iop::config::hardware

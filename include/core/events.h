@@ -8,11 +8,14 @@ namespace iop {
 
 enum class SystemEventType : uint8_t {
   None = 0,
-  StateChanged = 1,
-  OwnershipEstablished = 2,
-  Neutralized = 3,
-  TokenChanged = 4,
-  RemotePacketAccepted = 5,
+  ButtonPressed = 1,
+  ButtonReleased = 2,
+  HoldThresholdReached = 3,
+  CaptureCompleted = 4,
+  NeutralizationCompleted = 5,
+  RemoteStateReceived = 6,
+  CommTimeout = 7,
+  SelfTestModeRequested = 8,
 };
 
 struct SystemEvent {
@@ -20,6 +23,7 @@ struct SystemEvent {
   Team team = Team::None;
   uint8_t source_node_id = 0;
   uint32_t timestamp_ms = 0;
+  uint32_t value = 0;
 };
 
 }  // namespace iop

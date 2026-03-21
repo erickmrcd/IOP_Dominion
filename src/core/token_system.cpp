@@ -1,6 +1,6 @@
 #include "core/token_system.h"
 
-#include "config/game_config.h"
+#include "config/node_config.h"
 
 namespace iop {
 
@@ -9,7 +9,7 @@ void TokenSystem::begin(LocalNodeStatus& status, const uint32_t now_ms) {
 }
 
 void TokenSystem::reset(LocalNodeStatus& status, const uint32_t now_ms) {
-  status.token_count = config::game::kDefaultTotalTokens;
+  status.token_count = config::node::current().total_tokens;
   last_token_tick_ms_ = now_ms;
 }
 
@@ -25,10 +25,10 @@ bool TokenSystem::update(const uint32_t now_ms, LocalNodeStatus& status) {
   }
 
   bool changed = false;
-  while ((now_ms - last_token_tick_ms_) >= config::game::kTokenDurationMs &&
+  while ((now_ms - last_token_tick_ms_) >= config::node::current().token_duration_ms &&
          status.token_count > 0U) {
     --status.token_count;
-    last_token_tick_ms_ += config::game::kTokenDurationMs;
+    last_token_tick_ms_ += config::node::current().token_duration_ms;
     changed = true;
   }
 

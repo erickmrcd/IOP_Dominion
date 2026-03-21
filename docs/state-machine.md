@@ -1,102 +1,71 @@
-# Maquina de estados
+# State Machine
 
-## Estados principales
+## Estados
 
 - `NEUTRAL_IDLE`
 - `BLUE_CAPTURING`
 - `RED_CAPTURING`
-- `BLUE_NEUTRALIZING`
-- `RED_NEUTRALIZING`
-- `CAPTURE_COMPLETE_SIGNAL`
 - `BLUE_OWNED`
 - `RED_OWNED`
+- `BLUE_NEUTRALIZING`
+- `RED_NEUTRALIZING`
+- `SIGNALING_CAPTURE_COMPLETE`
+- `ERROR_OR_DEGRADED_MODE`
 
-`ERROR_OR_DEGRADED_MODE` no se modela como estado de juego en esta primera base. Se trata como condicion ortogonal del nodo.
+## Eventos
 
-## Semantica
+- `ButtonPressed`
+- `ButtonReleased`
+- `HoldThresholdReached`
+- `CaptureCompleted`
+- `NeutralizationCompleted`
+- `RemoteStateReceived`
+- `CommTimeout`
+- `SelfTestModeRequested`
 
-- `BLUE_CAPTURING`: azul intenta conquistar un punto neutral
-- `RED_CAPTURING`: rojo intenta conquistar un punto neutral
-- `BLUE_NEUTRALIZING`: azul intenta neutralizar un punto rojo
-- `RED_NEUTRALIZING`: rojo intenta neutralizar un punto azul
-- `CAPTURE_COMPLETE_SIGNAL`: ventana temporal de aviso tras dominar un punto
+## Transiciones principales
 
-## Diagrama textual
+### Desde neutral
 
-```text
-NEUTRAL_IDLE
-  -> BLUE_CAPTURING            si boton azul permanece pulsado
-  -> RED_CAPTURING             si boton rojo permanece pulsado
+- `ButtonPressed(Blue)` -> `BLUE_CAPTURING`
+- `ButtonPressed(Red)` -> `RED_CAPTURING`
 
-BLUE_CAPTURING
-  -> NEUTRAL_IDLE              si azul suelta antes del tiempo
-  -> CAPTURE_COMPLETE_SIGNAL   si azul completa captura
+### Captura
 
-RED_CAPTURING
-  -> NEUTRAL_IDLE              si rojo suelta antes del tiempo
-  -> CAPTURE_COMPLETE_SIGNAL   si rojo completa captura
+- `ButtonReleased(team activo)` -> `NEUTRAL_IDLE`
+- `HoldThresholdReached(team activo)` -> `SIGNALING_CAPTURE_COMPLETE`
 
-CAPTURE_COMPLETE_SIGNAL
-  -> BLUE_OWNED                si el propietario retenido es azul y vence el temporizador
-  -> RED_OWNED                 si el propietario retenido es rojo y vence el temporizador
+### Señal de captura completa
 
-BLUE_OWNED
-  -> RED_NEUTRALIZING          si rojo mantiene pulsado
+- tras `kCaptureCompleteSignalMs`
+  - owner azul -> `BLUE_OWNED`
+  - owner rojo -> `RED_OWNED`
 
-RED_OWNED
-  -> BLUE_NEUTRALIZING         si azul mantiene pulsado
+### Punto dominado
 
-BLUE_NEUTRALIZING
-  -> RED_OWNED                 si azul suelta antes del tiempo
-  -> NEUTRAL_IDLE              si azul completa neutralizacion
+- `BLUE_OWNED` + `ButtonPressed(Red)` -> `RED_NEUTRALIZING`
+- `RED_OWNED` + `ButtonPressed(Blue)` -> `BLUE_NEUTRALIZING`
 
-RED_NEUTRALIZING
-  -> BLUE_OWNED                si rojo suelta antes del tiempo
-  -> NEUTRAL_IDLE              si rojo completa neutralizacion
-```
+### Neutralizacion
+
+- `ButtonReleased(team activo)` -> vuelve al estado dominado previo
+- `HoldThresholdReached(team activo)` -> `NEUTRAL_IDLE`
+
+### Degradado
+
+- si display o LoRa quedan no disponibles en runtime, el estado local entra en `ERROR_OR_DEGRADED_MODE`
+- al recuperar salud local, el runtime vuelve a inicializar el estado desde neutral
 
 ## Temporizadores
 
-- captura inicial: `10 s` por defecto
-- neutralizacion: `10 s` por defecto
-- senal de captura completada: `10 s` por defecto
-- token: `9 s` por defecto
+- debounce botones: `game_config.h`
+- tiempo de captura: `node_config.h`
+- tiempo de neutralizacion: `node_config.h`
+- señal de captura completada: `game_config.h`
+- timeout remoto: `game_config.h`
 
-Todos quedan centralizados en `include/config/game_config.h`.
+## Relacion con remoto
 
-## Reconquista en dos fases
-
-La reconquista completa queda expresada como:
-
-1. neutralizacion del punto enemigo
-2. nueva captura desde neutral
-
-No se colapsa en una sola accion de 20 s. Esa decision queda reflejada tanto en documentacion como en codigo.
-
-## Salidas derivadas
-
-### `NEUTRAL_IDLE`
-
-- luz pulsador azul encendida
-- luz pulsador rojo encendida
-- tiras apagadas
-- buzzer apagado
-
-### estados de captura o neutralizacion
-
-- la tira del color activo parpadea
-- el buzzer va a pulsos
-- la luz del pulsador activo se apaga
-- se mantiene iluminado solo el pulsador contrario
-
-### `CAPTURE_COMPLETE_SIGNAL`
-
-- tira del color propietario fija
-- luces de pulsadores apagadas
-- buzzer fijo
-
-### `BLUE_OWNED` / `RED_OWNED`
-
-- tira del color dominador fija
-- luces de pulsadores apagadas
-- buzzer apagado
+- los snapshots remotos no fuerzan transiciones locales de captura
+- el remoto sirve para UI y coherencia distribuida
+- el timeout de remoto degrada la vista remota, no la propiedad local del punto

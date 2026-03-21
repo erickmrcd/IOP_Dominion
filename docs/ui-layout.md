@@ -1,56 +1,57 @@
-# Layout de UI para LCD12864
+# UI Layout
 
-## Restriccion de partida
+## Restriccion de pantalla
 
-Solo existe una pantalla 128x64 monocroma. La UI debe ser sobria, funcional y contenida en RAM.
+- 128x64
+- monocroma
+- texto sobrio
+- 16 columnas x 8 filas en modo `U8x8`
 
-## Decision de implementacion
+## Reparto de filas
 
-La base usa modo de texto `U8x8` sobre una rejilla de 16 columnas x 8 filas.
+- fila 0: nodo y estado corto
+- fila 1: owner y equipo activo
+- fila 2: tokens y salud display/LoRa
+- fila 3: barra de progreso
+- fila 4: mensaje principal del modo actual
+- filas 5-7: resumen de nodos remotos
 
-Motivos:
+## Pantallas previstas
 
-- cero framebuffer completo en RAM
-- refresco simple
-- bajo acoplamiento con el resto del firmware
-- suficiente para estado, progreso, tokens y remotos
+### Arranque
 
-## Distribucion propuesta
+- nombre del sistema
+- nombre del nodo
+- fase actual de bring-up o self-test
 
-```text
-fila 0 -> cabecera: nodo + estado corto + degradado/ok
-fila 1 -> propietario y equipo activo
-fila 2 -> progreso + tokens
-fila 3 -> barra textual de progreso
-fila 4 -> remoto 1
-fila 5 -> remoto 2
-fila 6 -> remoto 3
-fila 7 -> salud local resumida
-```
+### Principal
 
-## Prioridades de informacion
+- estado local compacto
+- owner
+- tokens
+- salud de subsistemas
+
+### Captura/progreso
+
+- barra horizontal ASCII
+- mensaje contextual: `READY`, `BLUE 037%`, `RED CONTROLS`, `DEGRADED MODE`
+
+### Resumen remoto
+
+- hasta 3 nodos visibles
+- estado corto por fila
+- indicacion de `SELFTEST` u `OFFLINE`
+
+## Prioridades visuales
 
 1. estado local
-2. progreso de captura o neutralizacion
-3. tokens
-4. resumen de remotos
-5. salud degradada del nodo
+2. progreso o error actual
+3. estado remoto resumido
 
-## Frecuencia de refresco
+## Degradacion
 
-Refresco moderado:
+Si falta espacio:
 
-- alrededor de `200 ms` por defecto
-- suficiente para lectura humana
-- reduce carga en CPU y bus SPI compartido
-
-## Degradacion si falta espacio
-
-- se usan abreviaturas de 2 a 4 caracteres para equipos y estados
-- el resumen remoto es de una linea por nodo
-- si en el futuro hay mas nodos visibles que filas, se priorizan los de punto frente a telemetria secundaria
-
-## TODO tecnico
-
-- ajustar abreviaturas y contraste cuando exista hardware real
-- validar legibilidad del layout con la pantalla concreta y su backlight
+- priorizar texto corto sobre detalle
+- truncar nombres visibles
+- no usar graficos ni bitmap grandes

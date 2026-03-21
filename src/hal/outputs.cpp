@@ -9,30 +9,33 @@
 namespace iop {
 
 void Outputs::begin() {
-  pinMode(config::pinout::kBlueButtonLightPin, OUTPUT);
-  pinMode(config::pinout::kRedButtonLightPin, OUTPUT);
-  pinMode(config::pinout::kBlueStripPin, OUTPUT);
-  pinMode(config::pinout::kRedStripPin, OUTPUT);
+  pinMode(config::pinout::kOutputReservedBlueButtonPin, OUTPUT);
+  pinMode(config::pinout::kOutputReservedRedButtonPin, OUTPUT);
+  pinMode(config::pinout::kOutputReservedBlueAreaPin, OUTPUT);
+  pinMode(config::pinout::kOutputReservedRedAreaPin, OUTPUT);
 
-  writePin(config::pinout::kBlueButtonLightPin, false);
-  writePin(config::pinout::kRedButtonLightPin, false);
-  writePin(config::pinout::kBlueStripPin, false);
-  writePin(config::pinout::kRedStripPin, false);
+  writePin(config::pinout::kOutputReservedBlueButtonPin, false);
+  writePin(config::pinout::kOutputReservedRedButtonPin, false);
+  writePin(config::pinout::kOutputReservedBlueAreaPin, false);
+  writePin(config::pinout::kOutputReservedRedAreaPin, false);
 }
 
 void Outputs::apply(const OutputFrame& frame, const uint32_t now_ms) {
   const bool blink_on = blinkPhase(now_ms);
-  const bool blue_strip = frame.blue_strip || (frame.blue_strip_blink && blink_on);
-  const bool red_strip = frame.red_strip || (frame.red_strip_blink && blink_on);
+  const bool blue_button =
+      frame.blue_button_light_on || (frame.blue_button_light_blink && blink_on);
+  const bool red_button = frame.red_button_light_on || (frame.red_button_light_blink && blink_on);
+  const bool blue_area = frame.blue_area_light_on || (frame.blue_area_light_blink && blink_on);
+  const bool red_area = frame.red_area_light_on || (frame.red_area_light_blink && blink_on);
 
-  writePin(config::pinout::kBlueButtonLightPin, frame.blue_button_light);
-  writePin(config::pinout::kRedButtonLightPin, frame.red_button_light);
-  writePin(config::pinout::kBlueStripPin, blue_strip);
-  writePin(config::pinout::kRedStripPin, red_strip);
+  writePin(config::pinout::kOutputReservedBlueButtonPin, blue_button);
+  writePin(config::pinout::kOutputReservedRedButtonPin, red_button);
+  writePin(config::pinout::kOutputReservedBlueAreaPin, blue_area);
+  writePin(config::pinout::kOutputReservedRedAreaPin, red_area);
 }
 
 bool Outputs::blinkPhase(const uint32_t now_ms) const {
-  return ((now_ms / config::game::kLedBlinkIntervalMs) % 2U) == 0U;
+  return ((now_ms / config::game::kAuxOutputBlinkIntervalMs) % 2U) == 0U;
 }
 
 void Outputs::writePin(const uint8_t pin, const bool enabled) const {

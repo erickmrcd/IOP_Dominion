@@ -11,6 +11,7 @@ class Buttons {
   void begin();
   void update(uint32_t now_ms);
   const ButtonSnapshot& snapshot() const;
+  bool bothPressed() const;
 
  private:
   struct DebouncedInput {

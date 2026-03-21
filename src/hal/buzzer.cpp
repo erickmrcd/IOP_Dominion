@@ -9,7 +9,7 @@
 namespace iop {
 
 void Buzzer::begin() {
-  pinMode(config::pinout::kBuzzerPin, OUTPUT);
+  pinMode(config::pinout::kOutputBuzzerPin, OUTPUT);
   write(false);
 }
 
@@ -35,7 +35,7 @@ void Buzzer::update(const uint32_t now_ms) {
 
 void Buzzer::write(const bool enabled) const {
   const uint8_t level = (config::hardware::kOutputsActiveHigh == enabled) ? HIGH : LOW;
-  digitalWrite(config::pinout::kBuzzerPin, level);
+  digitalWrite(config::pinout::kOutputBuzzerPin, level);
 }
 
 }  // namespace iop

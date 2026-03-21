@@ -32,6 +32,10 @@ const ButtonSnapshot& Buttons::snapshot() const {
   return snapshot_;
 }
 
+bool Buttons::bothPressed() const {
+  return snapshot_.blue_pressed && snapshot_.red_pressed;
+}
+
 void Buttons::configureInput(DebouncedInput& input, const uint8_t pin) {
   input.pin = pin;
   pinMode(pin, config::hardware::kInputsUsePullups ? INPUT_PULLUP : INPUT);

@@ -1,108 +1,102 @@
-# Arquitectura del sistema
+# Architecture
 
-## Objetivo de diseno
+## Vision global
 
-Separar el firmware en capas pequenas y estables para que:
+El repositorio queda organizado para un nodo ESP32 que comparte una sola base de firmware entre varios puntos de juego. Cada build cambia solo configuracion de nodo, nunca la arquitectura.
 
-- el mismo codigo sirva para todos los nodos
-- la maquina de estados no dependa del hardware
-- el uso de RAM siga siendo razonable para Arduino Nano
-- el SPI compartido entre display y LoRa quede encapsulado en el HAL
+Objetivos de la arquitectura:
 
-## Modulos
+- pinout y tiempos centralizados
+- SPI compartido controlado desde un solo punto
+- juego desacoplado del hardware
+- UI sobria para 128x64 monocroma
+- bring-up incremental por fases
+- minima necesidad de refactor cuando llegue el material
 
-### `app`
+## Capas
 
-Responsable de:
+### `include/config/`
 
-- ordenar la secuencia de arranque
-- ejecutar el `loop()` principal
-- conectar `Scheduler`, `GameLogic` y HAL
+Punto de verdad para:
 
-### `core`
-
-Responsable de:
-
-- `StateMachine`: reglas formales de captura, neutralizacion y dominio
-- `GameLogic`: estado local, remotos, banderas de broadcast y salud del nodo
-- `TokenSystem`: decremento de tokens segun tiempo
-- `Scheduler`: ticks moderados para entradas, logica, pantalla y heartbeat
-
-### `hal`
-
-Responsable de:
-
-- `Buttons`: lectura con anti-rebote
-- `Outputs`: salidas digitales para drivers de 12V
-- `Buzzer`: patron de zumbador sin bloqueo
-- `DisplayManager`: ST7565R sobre SPI compartido en modo de texto `U8x8`
-- `LoRaManager`: SX1278 sobre el mismo SPI
-- `PowerManager`: arranque seguro de `CS`, `RST` y salidas
-
-### `ui`
-
-Responsable de:
-
-- `screen_main`: cabecera, propietario, progreso y tokens
-- `screen_status`: resumen remoto y estado degradado
-
-### `include/config`
-
-Responsable de:
-
-- tiempos y parametros de juego
+- pinout ESP32 provisional
+- perfil de nodo
+- tiempos globales
+- flags de compilacion
 - supuestos de hardware
-- pinout provisional
-- identidad del nodo
 
-## Dependencias internas
+### `include/core/`
 
-```text
-main.cpp
-  -> App
-      -> Scheduler
-      -> GameLogic
-          -> StateMachine
-          -> TokenSystem
-      -> Buttons
-      -> Outputs
-      -> Buzzer
-      -> DisplayManager
-          -> screen_main
-          -> screen_status
-      -> LoRaManager
-      -> PowerManager
-```
+Contratos del dominio:
 
-`core/` no depende de librerias de display ni de LoRa.
+- tipos de estado
+- eventos
+- protocolo LoRa
+- constantes compartidas
 
-## Flujo principal del firmware
+### `src/core/`
 
-```text
-setup()
-  -> PowerManager::begin()
-  -> Buttons/Outputs/Buzzer::begin()
-  -> Scheduler::begin()
-  -> GameLogic::begin()
-  -> DisplayManager::begin()
-  -> LoRaManager::begin()
-  -> primer render
+Nucleo de negocio:
 
-loop()
-  -> LoRaManager::pollReceive() si radio disponible
-  -> Scheduler::update()
-  -> Buttons::update() en tick de entradas
-  -> GameLogic::update() en tick de logica
-  -> Outputs::apply() cada vuelta para blink estable
-  -> Buzzer::update() cada vuelta
-  -> DisplayManager::update() en tick de pantalla
-  -> LoRaManager::sendState() si hay cambios o heartbeat
-```
+- `state_machine`: estados y transiciones explicitas
+- `game_logic`: coordinacion local, eventos, remoto y broadcast
+- `token_system`: drenado y reinicio de tokens
+- `scheduler`: ticks de entrada, logica, pantalla y heartbeat
 
-## Criterios de contencion
+Esta capa no debe hablar con pines, SPI ni librerias concretas.
 
-- una sola pantalla
-- modo de texto `U8x8` para no reservar un framebuffer completo
-- estructuras pequenas y fijas para remotos
-- sin `String` dinamicos
-- refresco de UI moderado
+### `src/hal/`
+
+Adaptacion al hardware:
+
+- `spi_bus`: arbitraje del bus SPI compartido
+- `display_manager`: wrapper del LCD12864-06D con U8g2/U8x8
+- `lora_manager`: wrapper del RA-02/SX1278
+- `buttons`, `status_led`, `outputs`, `buzzer`
+
+La HAL encapsula librerias de terceros y detalles electricos.
+
+### `src/ui/`
+
+Layouts para la pantalla 128x64:
+
+- arranque
+- estado principal
+- progreso/captura
+- resumen remoto
+
+### `src/board/`
+
+Flujo de integracion fisica:
+
+- `board_init`: estado seguro y bring-up del nodo
+- `self_test`: rutina guiada de bancada
+
+### `src/app/`
+
+Orquestacion del firmware:
+
+- secuencia de arranque
+- deteccion de self-test
+- paso a runtime normal
+- coordinacion de scheduler, HAL y core
+
+## Dependencias permitidas
+
+Direccion de dependencias:
+
+`app -> board -> hal -> core contracts`
+
+`app -> core`
+
+`ui -> core contracts`
+
+`core` no depende de `hal`.
+
+## Decisiones clave
+
+- Un unico `SpiBus` conoce el bus compartido entre display y LoRa.
+- `DisplayManager` y `LoRaManager` dependen de `SpiBus`, no se gestionan por libre.
+- La capa de protocolo esta en `include/core/protocol.h`; `lora_manager` solo transporta bytes.
+- La configuracion por nodo vive en `node_config.h`; no se dispersa por `cpp`.
+- El modo self-test es parte del firmware, no un sketch separado.

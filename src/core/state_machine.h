@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "core/events.h"
 #include "core/types.h"
 
 namespace iop {
@@ -20,8 +21,9 @@ struct StateTransitionResult {
 class StateMachine {
  public:
   void begin(LocalNodeStatus& status, uint32_t now_ms);
-  StateTransitionResult update(uint32_t now_ms, const ButtonSnapshot& buttons,
-                               LocalNodeStatus& status);
+  StateTransitionResult handleEvent(const SystemEvent& event, uint32_t now_ms,
+                                    LocalNodeStatus& status);
+  StateTransitionResult tick(uint32_t now_ms, LocalNodeStatus& status);
 
  private:
   void enterState(ControlState next_state, uint32_t now_ms, LocalNodeStatus& status);

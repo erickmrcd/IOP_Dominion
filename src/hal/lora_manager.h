@@ -7,16 +7,18 @@
 
 namespace iop {
 
+class SpiBus;
+
 class LoRaManager {
  public:
-  bool begin();
+  bool begin(SpiBus& spi_bus);
   bool sendState(const LocalNodeStatus& status, MessageType message_type, uint32_t now_ms);
+  bool sendSelfTestPing(uint32_t now_ms);
   bool pollReceive(StatePacket& packet);
   bool available() const;
 
  private:
-  StatePacket buildPacket(const LocalNodeStatus& status, MessageType message_type,
-                          uint32_t now_ms) const;
+  SpiBus* spi_bus_ = nullptr;
   bool available_ = false;
 };
 

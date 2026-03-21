@@ -1,13 +1,14 @@
 #include "hal/display_manager.h"
 
-#include <Arduino.h>
-
+#include "config/feature_flags.h"
 #include "config/game_config.h"
 #include "config/hardware_config.h"
 #include "config/pinout_config.h"
-#include "core/constants.h"
+#include "hal/spi_bus.h"
+#include "ui/screen_boot.h"
+#include "ui/screen_capture.h"
 #include "ui/screen_main.h"
-#include "ui/screen_status.h"
+#include "ui/screen_remote_status.h"
 
 namespace iop {
 
@@ -15,8 +16,15 @@ DisplayManager::DisplayManager()
     : display_(config::pinout::kDisplayCsPin, config::pinout::kDisplayDcPin,
                config::pinout::kDisplayResetPin) {}
 
-bool DisplayManager::begin() {
-  digitalWrite(config::pinout::kLoRaCsPin, HIGH);
+bool DisplayManager::begin(SpiBus& spi_bus) {
+  spi_bus_ = &spi_bus;
+
+  if (!config::flags::kEnableDisplay) {
+    available_ = false;
+    return false;
+  }
+
+  spi_bus_->prepare(SpiDevice::Display);
   display_.setBusClock(config::hardware::kDisplaySpiHz);
   display_.begin();
   display_.setPowerSave(0);
@@ -24,14 +32,34 @@ bool DisplayManager::begin() {
   display_.setContrast(config::hardware::kDisplayContrast);
   display_.setFlipMode(config::hardware::kDisplayFlipMode ? 1 : 0);
   display_.clearDisplay();
+  spi_bus_->release();
+
   available_ = true;
+  return true;
+}
+
+bool DisplayManager::available() const {
   return available_;
+}
+
+void DisplayManager::showBootBanner(const char* title, const char* line1, const char* line2) {
+  if (!available_ || spi_bus_ == nullptr) {
+    return;
+  }
+
+  spi_bus_->prepare(SpiDevice::Display);
+  renderBootScreen(display_, title, line1, line2);
+  spi_bus_->release();
+}
+
+void DisplayManager::showSelfTestStep(const char* title, const char* line1, const char* line2) {
+  showBootBanner(title, line1, line2);
 }
 
 void DisplayManager::update(const LocalNodeStatus& local_status,
                             const RemoteNodeStatus* remote_statuses, const size_t remote_count,
                             const uint32_t now_ms, const bool force) {
-  if (!available_) {
+  if (!available_ || spi_bus_ == nullptr) {
     return;
   }
 
@@ -40,14 +68,13 @@ void DisplayManager::update(const LocalNodeStatus& local_status,
     return;
   }
 
-  digitalWrite(config::pinout::kLoRaCsPin, HIGH);
+  spi_bus_->prepare(SpiDevice::Display);
+  display_.clearDisplay();
   renderMainScreen(display_, local_status);
-  renderStatusScreen(display_, local_status, remote_statuses, remote_count);
+  renderCaptureScreen(display_, local_status);
+  renderRemoteStatusScreen(display_, local_status, remote_statuses, remote_count);
+  spi_bus_->release();
   last_refresh_ms_ = now_ms;
-}
-
-bool DisplayManager::available() const {
-  return available_;
 }
 
 }  // namespace iop
