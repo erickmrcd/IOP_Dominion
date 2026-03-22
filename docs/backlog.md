@@ -1,23 +1,38 @@
 # Backlog
 
-## Mejoras futuras
+## Modos de juego
 
-- watchdog
-- nodo de organizacion con funciones activas
-- persistencia minima de estado
-- telemetria de salud y debug
-- monitorizacion de voltaje de bateria
+- cerrar logica completa de `KING_OF_THE_HILL`
+- cerrar logica completa de `RUSH_OR_SECTOR`
+- permitir nodos especiales multiples en `KOTH`
+- soportar reglas por sector mas ricas
+
+## Configuracion y organizacion
+
+- sincronizacion real de `MatchConfig` desde nodo organizador
+- `MATCH_CONFIG_REQUEST` funcional
+- lock de configuracion remoto
+- inicio de partida sincronizado
+- persistencia opcional y limpia de configuracion local
+
+## Red y robustez
+
+- ACK o `PONG` selectivo
+- CRC mas fuerte
+- logs de config mismatch y superioridad por Serial
+- telemetria de RSSI/SNR
+- control de wraparound de `sequence`
+
+## UI y operacion
+
+- acceso a selector local por patron de arranque adicional, no solo por autostart
+- pantallas adicionales para tickets y calidad global
+- paginacion para mas de 3 nodos visibles
+
+## Potencia y hardware
+
+- validar selector local y announce de configuracion en bancada real
+- monitorizacion de LiPo 3S
 - aviso de bateria baja
 - proteccion frente a descarga profunda
-- ajuste fino de tiempos de radio
-- ACK/reintentos si el escenario lo exige
-- medicion de RSSI/SNR por nodo remoto
-- test bench automatizado con fixture
-- desacople de perfiles de display por build flag dedicado
-
-## No implementado aun
-
-- logica de administrador distribuido
-- durabilidad ante brownout real de campo
-- CRC mas fuerte y estrategia de versionado de payload
-- integracion de etapas definitivas de potencia
+- cierre definitivo de MOSFET/driver para cargas externas

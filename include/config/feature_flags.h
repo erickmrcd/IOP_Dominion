@@ -26,6 +26,26 @@
 #define IOP_ENABLE_LORA 1
 #endif
 
+#ifndef IOP_ENABLE_DISTRIBUTED_STATE
+#define IOP_ENABLE_DISTRIBUTED_STATE 1
+#endif
+
+#ifndef IOP_ENABLE_LOCAL_MODE_SELECTOR
+#define IOP_ENABLE_LOCAL_MODE_SELECTOR 1
+#endif
+
+#ifndef IOP_LOCAL_MODE_SELECTOR_AUTOSTART
+#define IOP_LOCAL_MODE_SELECTOR_AUTOSTART 0
+#endif
+
+#ifndef IOP_ENABLE_ORGANIZER_MESSAGES
+#define IOP_ENABLE_ORGANIZER_MESSAGES 1
+#endif
+
+#ifndef IOP_ENABLE_CONQUEST_SUPERIORITY
+#define IOP_ENABLE_CONQUEST_SUPERIORITY 1
+#endif
+
 #ifndef IOP_DISPLAY_DRIVER_ST7565_ERC12864
 #define IOP_DISPLAY_DRIVER_ST7565_ERC12864 1
 #endif
@@ -46,6 +66,11 @@ constexpr bool kSelfTestAutostart = (IOP_SELF_TEST_AUTOSTART != 0);
 constexpr bool kSelfTestBootHoldEnabled = (IOP_SELF_TEST_BOOT_HOLD != 0);
 constexpr bool kEnableDisplay = (IOP_ENABLE_DISPLAY != 0);
 constexpr bool kEnableLoRa = (IOP_ENABLE_LORA != 0);
+constexpr bool kEnableDistributedState = (IOP_ENABLE_DISTRIBUTED_STATE != 0);
+constexpr bool kEnableLocalModeSelector = (IOP_ENABLE_LOCAL_MODE_SELECTOR != 0);
+constexpr bool kLocalModeSelectorAutostart = (IOP_LOCAL_MODE_SELECTOR_AUTOSTART != 0);
+constexpr bool kEnableOrganizerMessages = (IOP_ENABLE_ORGANIZER_MESSAGES != 0);
+constexpr bool kEnableConquestSuperiorityMode = (IOP_ENABLE_CONQUEST_SUPERIORITY != 0);
 
 constexpr bool kDisplayDriverSt7565Erc12864 = (IOP_DISPLAY_DRIVER_ST7565_ERC12864 != 0);
 constexpr bool kDisplayDriverSt7565_64128n = (IOP_DISPLAY_DRIVER_ST7565_64128N != 0);

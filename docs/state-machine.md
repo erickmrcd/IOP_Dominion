@@ -1,6 +1,26 @@
 # State Machine
 
-## Estados
+## Que sigue siendo local
+
+`state_machine` sigue gobernando solo el comportamiento fisico del punto:
+
+- entrar en captura
+- cancelar captura
+- completar captura
+- neutralizar
+- reflejar propiedad local del punto
+
+## Que NO vive aqui
+
+- reglas de superioridad global
+- topologia de partida
+- activacion o no de sectores
+- tickets globales
+- sincronizacion de configuracion
+
+Todo eso vive en `game_mode_engine` y `match_config`.
+
+## Estados locales
 
 - `NEUTRAL_IDLE`
 - `BLUE_CAPTURING`
@@ -12,60 +32,39 @@
 - `SIGNALING_CAPTURE_COMPLETE`
 - `ERROR_OR_DEGRADED_MODE`
 
-## Eventos
+## Eventos locales
 
 - `ButtonPressed`
 - `ButtonReleased`
 - `HoldThresholdReached`
 - `CaptureCompleted`
 - `NeutralizationCompleted`
-- `RemoteStateReceived`
-- `CommTimeout`
 - `SelfTestModeRequested`
 
-## Transiciones principales
+## Eventos remotos separados
 
-### Desde neutral
+La capa distribuida publica aparte:
 
-- `ButtonPressed(Blue)` -> `BLUE_CAPTURING`
-- `ButtonPressed(Red)` -> `RED_CAPTURING`
+- `HeartbeatReceived`
+- `SnapshotReceived`
+- `StateChanged`
+- `NodeStale`
+- `NodeOffline`
+- `CommRecovered`
+- `ErrorStatusReceived`
+- `MatchConfigReceived`
 
-### Captura
+No se inyectan en `state_machine`.
 
-- `ButtonReleased(team activo)` -> `NEUTRAL_IDLE`
-- `HoldThresholdReached(team activo)` -> `SIGNALING_CAPTURE_COMPLETE`
+## Relacion con modos globales
 
-### Señal de captura completa
+- `game_mode_engine` puede exponer `local_node_capturable`
+- hoy esa capturabilidad queda reflejada en estado global y UI
+- la state machine local no bloquea aun los botones segun topologia compleja
+- eso evita mezclar logica global con la fisica local del punto
 
-- tras `kCaptureCompleteSignalMs`
-  - owner azul -> `BLUE_OWNED`
-  - owner rojo -> `RED_OWNED`
+## Degradacion
 
-### Punto dominado
-
-- `BLUE_OWNED` + `ButtonPressed(Red)` -> `RED_NEUTRALIZING`
-- `RED_OWNED` + `ButtonPressed(Blue)` -> `BLUE_NEUTRALIZING`
-
-### Neutralizacion
-
-- `ButtonReleased(team activo)` -> vuelve al estado dominado previo
-- `HoldThresholdReached(team activo)` -> `NEUTRAL_IDLE`
-
-### Degradado
-
-- si display o LoRa quedan no disponibles en runtime, el estado local entra en `ERROR_OR_DEGRADED_MODE`
-- al recuperar salud local, el runtime vuelve a inicializar el estado desde neutral
-
-## Temporizadores
-
-- debounce botones: `game_config.h`
-- tiempo de captura: `node_config.h`
-- tiempo de neutralizacion: `node_config.h`
-- señal de captura completada: `game_config.h`
-- timeout remoto: `game_config.h`
-
-## Relacion con remoto
-
-- los snapshots remotos no fuerzan transiciones locales de captura
-- el remoto sirve para UI y coherencia distribuida
-- el timeout de remoto degrada la vista remota, no la propiedad local del punto
+- una caida de LoRa no debe impedir la jugabilidad local del punto
+- la degradacion de red se refleja en `distributed_state`, `game_mode_engine` y UI
+- `ERROR_OR_DEGRADED_MODE` queda reservado para fallos locales serios o endurecimiento futuro

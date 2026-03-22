@@ -39,13 +39,10 @@ bool LoRaManager::begin(SpiBus& spi_bus) {
   return available_;
 }
 
-bool LoRaManager::sendState(const LocalNodeStatus& status, const MessageType message_type,
-                            const uint32_t now_ms) {
+bool LoRaManager::sendPacket(const StatePacket& packet) {
   if (!available_ || spi_bus_ == nullptr) {
     return false;
   }
-
-  const StatePacket packet = makeStatePacket(status, message_type, now_ms);
 
   spi_bus_->prepare(SpiDevice::LoRa);
   LoRa.beginPacket();
@@ -54,17 +51,6 @@ bool LoRaManager::sendState(const LocalNodeStatus& status, const MessageType mes
   LoRa.receive();
   spi_bus_->release();
   return sent;
-}
-
-bool LoRaManager::sendSelfTestPing(const uint32_t now_ms) {
-  LocalNodeStatus status{};
-  status.node_id = config::node::current().node_id;
-  status.role = config::node::current().role;
-  status.state = ControlState::NEUTRAL_IDLE;
-  status.logical_tick = 1;
-  status.lora_ready = available_;
-  status.self_test_active = true;
-  return sendState(status, MessageType::SELF_TEST_PING, now_ms);
 }
 
 bool LoRaManager::pollReceive(StatePacket& packet) {

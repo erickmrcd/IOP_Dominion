@@ -1,66 +1,120 @@
 # LoRa Protocol
 
-## Capa
+## Principio de autoridad
 
-El protocolo de estado vive en `include/core/protocol.h`. `src/hal/lora_manager.*` solo se encarga del transporte sobre SX1278.
+- cada nodo publica solo su estado local
+- el estado global de partida se deriva localmente a partir de snapshots replicados
+- LoRa no gobierna la maquina de estados local
+
+## Capas
+
+- `src/hal/lora_manager.*`: transporte del SX1278
+- `include/core/protocol.h`: layout del payload
+- `src/core/distributed_state.*`: validacion y registro remoto
 
 ## Tipos de mensaje
 
-- `HELLO`: anuncio basico de presencia
-- `HEARTBEAT`: presencia periodica sin cambio funcional relevante
-- `STATE_SNAPSHOT`: snapshot completo del estado local
-- `SELF_TEST_PING`: trama minima usada en bring-up/self-test
-- `ADMIN_COMMAND`: reservado
+- `HELLO`
+- `HEARTBEAT`
+- `STATE_SNAPSHOT`
+- `STATE_CHANGED`
+- `CAPTURE_STARTED`
+- `CAPTURE_PROGRESS`
+- `CAPTURE_COMPLETED`
+- `NEUTRALIZED`
+- `ERROR_STATUS`
+- `PING`
+- `PONG`
+- `SELF_TEST_PING`
+- `ADMIN_COMMAND`
+- `MATCH_CONFIG_ANNOUNCE`
+- `MATCH_CONFIG_REQUEST`
 
 ## Payload base
 
-Campos actuales:
+`StatePacket` actual: `26 bytes`.
 
-- version de protocolo
-- tipo de mensaje
-- `node_id`
-- `node_role`
-- `owner_state`
-- `control_state`
-- `active_team`
-- progreso de captura
-- `token_count`
-- `logical_tick`
-- `uptime_ms`
-- `flags`
-- `checksum`
+```text
+protocol_version     : 1 byte
+message_type         : 1 byte
+node_id              : 1 byte
+node_role            : 1 byte
+sequence             : 2 bytes
+owner_state          : 1 byte
+control_state        : 1 byte
+active_team          : 1 byte
+capture_progress     : 1 byte
+token_count          : 2 bytes
+logical_tick         : 4 bytes
+uptime_ms            : 4 bytes
+flags                : 1 byte
+match_game_mode      : 1 byte
+match_active_nodes   : 1 byte
+match_config_rev     : 2 bytes
+match_flags          : 1 byte
+checksum             : 1 byte
+```
+
+## Que resume el payload
+
+Estado local del nodo:
+
+- owner local
+- control state local
+- progreso
+- tokens locales
+
+Resumen de configuracion de partida:
+
+- modo de juego anunciado
+- numero de nodos activos
+- revision de configuracion
+- flags de selector local, config lock, organizador presente y nodo activo/habilitado
 
 ## Flags
+
+`flags`:
 
 - `degraded_mode`
 - `display_ready`
 - `lora_ready`
 - `self_test_active`
 
+`match_flags`:
+
+- selector local habilitado
+- config bloqueada
+- organizador presente
+- nodo local activo en la partida
+- nodo local habilitado para el modo
+
+## Registro remoto
+
+Cada nodo guarda por remoto:
+
+- conectividad `Fresh/Stale/Offline/Unknown`
+- estado local anunciado por ese nodo
+- resumen de configuracion anunciada por ese nodo
+- `role`
+- si ese nodo es activo o habilitado segun la configuracion local
+
 ## Validacion
 
-- checksum XOR simple sobre el payload
-- version de protocolo fija
-- hooks claros para evolucionar a CRC mas fuerte o ACK si hace falta
+- version fija de protocolo
+- checksum XOR simple
+- tipo de mensaje conocido
+- `game_mode` conocido
+- orden por `logical_tick`, con desempate por `sequence`
 
-## Sincronizacion basica
+## Uso actual de configuracion por radio
 
-- cada nodo incrementa `logical_tick` cuando cambia su estado local relevante
-- el receptor descarta snapshots mas antiguos del mismo nodo
-- los nodos remotos expiran por timeout local si dejan de recibirse heartbeats/snapshots
+- `MATCH_CONFIG_ANNOUNCE` publica un resumen de configuracion local
+- hoy no existe adopcion obligatoria automatica de esa configuracion
+- el sistema detecta mismatch, pero no entra en consenso fuerte
 
-## Parametros radio
+## Futuro previsto
 
-Base actual:
-
-- 433 MHz
-- `sync word` comun
-- potencia TX configurable por nodo
-- bandwidth, spreading factor y coding rate fijados en `hardware_config.h`
-
-## Futuro no implementado aun
-
-- ACK/reintentos
-- antireplay mas fuerte
-- compresion de payloads
-- mensajes dedicados para organizacion
+- sincronizacion de config desde nodo organizador
+- request/response de config
+- CRC mas fuerte
+- ACK selectivo

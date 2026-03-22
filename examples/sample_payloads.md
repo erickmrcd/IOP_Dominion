@@ -3,44 +3,69 @@
 Payload binario base definido en `include/core/protocol.h`:
 
 ```text
-protocol_version : 1 byte
-message_type     : 1 byte
-node_id          : 1 byte
-node_role        : 1 byte
-owner_state      : 1 byte
-control_state    : 1 byte
-active_team      : 1 byte
-capture_progress : 1 byte
-token_count      : 2 bytes
-logical_tick     : 4 bytes
-uptime_ms        : 4 bytes
-flags            : 1 byte
-checksum         : 1 byte
+protocol_version     : 1 byte
+message_type         : 1 byte
+node_id              : 1 byte
+node_role            : 1 byte
+sequence             : 2 bytes
+owner_state          : 1 byte
+control_state        : 1 byte
+active_team          : 1 byte
+capture_progress     : 1 byte
+token_count          : 2 bytes
+logical_tick         : 4 bytes
+uptime_ms            : 4 bytes
+flags                : 1 byte
+match_game_mode      : 1 byte
+match_active_nodes   : 1 byte
+match_config_rev     : 2 bytes
+match_flags          : 1 byte
+checksum             : 1 byte
 ```
 
-Ejemplo conceptual de `STATE_SNAPSHOT`:
+Ejemplo conceptual de `HEARTBEAT`:
 
 ```text
-protocol_version = 1
-message_type     = STATE_SNAPSHOT
-node_id          = 2
-node_role        = Point
-owner_state      = Blue
-control_state    = BLUE_OWNED
-active_team      = None
-capture_progress = 100
-token_count      = 87
-logical_tick     = 42
-uptime_ms        = 123456
-flags            = display_ready | lora_ready
-checksum         = xor(bytes[0..18])
+message_type       = HEARTBEAT
+node_id            = 1
+node_role          = Point
+sequence           = 18
+owner_state        = None
+control_state      = NEUTRAL_IDLE
+capture_progress   = 0
+token_count        = 100
+logical_tick       = 7
+uptime_ms          = 53210
+flags              = display_ready | lora_ready
+match_game_mode    = DOMINATION_SIMPLE
+match_active_nodes = 3
+match_config_rev   = 1
+match_flags        = local_selection_enabled | local_node_active | local_node_enabled
 ```
 
-Ejemplo conceptual de `SELF_TEST_PING`:
+Ejemplo conceptual de `MATCH_CONFIG_ANNOUNCE`:
 
 ```text
-message_type     = SELF_TEST_PING
-node_id          = 1
-control_state    = NEUTRAL_IDLE
-flags            = lora_ready | self_test_active
+message_type       = MATCH_CONFIG_ANNOUNCE
+node_id            = 2
+node_role          = Point
+sequence           = 31
+control_state      = NEUTRAL_IDLE
+match_game_mode    = CONQUEST_SUPERIORITY
+match_active_nodes = 3
+match_config_rev   = 2
+match_flags        = local_selection_enabled | local_node_active | local_node_enabled
+```
+
+Ejemplo conceptual de `CAPTURE_STARTED`:
+
+```text
+message_type       = CAPTURE_STARTED
+node_id            = 3
+sequence           = 44
+owner_state        = None
+control_state      = BLUE_CAPTURING
+active_team        = Blue
+capture_progress   = 0
+match_game_mode    = CONQUEST_SUPERIORITY
 ```

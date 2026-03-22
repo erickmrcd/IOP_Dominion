@@ -21,5 +21,8 @@ constexpr uint32_t kDefaultCaptureHoldMs = 8000;
 constexpr uint32_t kDefaultNeutralizeHoldMs = 8000;
 constexpr uint32_t kDefaultTokenDurationMs = 9000;
 constexpr uint16_t kDefaultTotalTokens = 100;
+constexpr uint16_t kDefaultTeamTickets = 100;
+constexpr uint8_t kDefaultSuperiorityDrainStep = 1;
+constexpr uint32_t kDefaultSuperiorityDrainIntervalMs = 5000;
 
 }  // namespace iop::config::game

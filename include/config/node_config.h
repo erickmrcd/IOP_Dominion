@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "core/constants.h"
 #include "config/game_config.h"
 #include "core/types.h"
 
@@ -15,6 +16,15 @@
 
 namespace iop::config::node {
 
+struct DistributedRuntimeConfig {
+  uint8_t protocol_version;
+  uint8_t max_known_nodes;
+  uint32_t heartbeat_interval_ms;
+  uint32_t remote_stale_threshold_ms;
+  uint32_t remote_timeout_ms;
+  bool organizer_listener_reserved;
+};
+
 struct NodeRuntimeConfig {
   uint8_t node_id;
   NodeRole role;
@@ -27,12 +37,18 @@ struct NodeRuntimeConfig {
   uint32_t neutralize_hold_ms;
   uint32_t token_duration_ms;
   uint16_t total_tokens;
+  GameModeType default_game_mode;
+  uint8_t default_active_node_count;
+  uint16_t initial_team_tickets;
+  uint8_t superiority_drain_step;
+  uint32_t superiority_drain_interval_ms;
+  DistributedRuntimeConfig distributed;
 };
 
 constexpr uint8_t kNodeId = IOP_NODE_ID;
 constexpr NodeRole kNodeRole = static_cast<NodeRole>(IOP_NODE_ROLE);
 constexpr uint8_t kPrimaryPointCount = 3;
-constexpr uint8_t kAdminNodeId = 4;
+constexpr uint8_t kOrganizerNodeId = 4;
 
 inline NodeRuntimeConfig makeCurrentNodeConfig() {
   NodeRuntimeConfig config{};
@@ -45,6 +61,17 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.neutralize_hold_ms = game::kDefaultNeutralizeHoldMs;
   config.token_duration_ms = game::kDefaultTokenDurationMs;
   config.total_tokens = game::kDefaultTotalTokens;
+  config.default_game_mode = GameModeType::DOMINATION_SIMPLE;
+  config.default_active_node_count = constants::kDefaultActiveMatchNodes;
+  config.initial_team_tickets = game::kDefaultTeamTickets;
+  config.superiority_drain_step = game::kDefaultSuperiorityDrainStep;
+  config.superiority_drain_interval_ms = game::kDefaultSuperiorityDrainIntervalMs;
+  config.distributed.protocol_version = constants::kProtocolVersion;
+  config.distributed.max_known_nodes = constants::kMaxNetworkNodes;
+  config.distributed.heartbeat_interval_ms = game::kHeartbeatIntervalMs;
+  config.distributed.remote_stale_threshold_ms = 2500;
+  config.distributed.remote_timeout_ms = game::kRemoteTimeoutMs;
+  config.distributed.organizer_listener_reserved = true;
 
   switch (kNodeId) {
     case 1:
@@ -62,7 +89,7 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
     case 4:
       config.build_label = "organizer";
       config.visible_name = "ORGANIZER";
-      config.role = NodeRole::Admin;
+      config.role = NodeRole::Organizer;
       break;
     default:
       config.build_label = "node-unknown";

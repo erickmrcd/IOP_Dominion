@@ -4,7 +4,11 @@
 
 #include "board/board_init.h"
 #include "board/self_test.h"
+#include "core/distributed_state.h"
 #include "core/game_logic.h"
+#include "core/game_mode_engine.h"
+#include "core/local_mode_selector.h"
+#include "core/match_config.h"
 #include "core/scheduler.h"
 #include "hal/buttons.h"
 #include "hal/buzzer.h"
@@ -24,6 +28,7 @@ class App {
  private:
   bool shouldEnterSelfTest(uint32_t now_ms);
   void initializeRuntime(uint32_t now_ms, bool self_test_active);
+  void runModeSelectorLoop(uint32_t now_ms);
   void runNormalLoop(uint32_t now_ms);
 
   BoardInit board_init_;
@@ -37,9 +42,15 @@ class App {
   DisplayManager display_manager_;
   LoRaManager lora_manager_;
   GameLogic game_logic_;
+  DistributedState distributed_state_;
+  GameModeEngine game_mode_engine_;
+  LocalModeSelector local_mode_selector_;
+  MatchConfig match_config_;
   Scheduler scheduler_;
   bool self_test_requested_ = false;
   bool self_test_finished_ = true;
+  bool match_config_broadcast_pending_ = false;
+  bool mode_selector_gesture_latched_ = false;
 };
 
 }  // namespace iop

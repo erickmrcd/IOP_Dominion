@@ -6,6 +6,8 @@
 
 namespace iop {
 
-void renderMainScreen(U8X8& display, const LocalNodeStatus& status);
+void renderMainScreen(U8X8& display, const LocalNodeStatus& status,
+                      const NetworkHealthSummary& network_summary,
+                      const MatchConfig& match_config, const GlobalMatchState& global_match_state);
 
 }  // namespace iop

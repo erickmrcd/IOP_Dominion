@@ -2,101 +2,93 @@
 
 ## Vision global
 
-El repositorio queda organizado para un nodo ESP32 que comparte una sola base de firmware entre varios puntos de juego. Cada build cambia solo configuracion de nodo, nunca la arquitectura.
+Cada nodo ejecuta el mismo firmware base sobre ESP32, pero conserva autoridad exclusiva sobre su estado fisico local. El sistema distribuido replica snapshots y deriva estado global de partida, sin meter consenso fuerte ni control remoto directo del punto.
 
-Objetivos de la arquitectura:
+Objetivos:
 
-- pinout y tiempos centralizados
-- SPI compartido controlado desde un solo punto
-- juego desacoplado del hardware
-- UI sobria para 128x64 monocroma
-- bring-up incremental por fases
-- minima necesidad de refactor cuando llegue el material
+- separar logica local, capa distribuida, motor de modos, HAL y UI
+- soportar varios modos en el mismo firmware
+- soportar topologia y numero de nodos activos configurables
+- permitir seleccion local del modo si no existe nodo organizador
+- dejar preparado el futuro soporte de organizacion sin volverlo obligatorio
 
 ## Capas
 
 ### `include/config/`
 
-Punto de verdad para:
-
-- pinout ESP32 provisional
-- perfil de nodo
-- tiempos globales
+- pinout
+- hardware fijo
+- tiempos locales y distribuidos
 - flags de compilacion
-- supuestos de hardware
+- defaults por nodo
 
 ### `include/core/`
 
-Contratos del dominio:
-
-- tipos de estado
-- eventos
-- protocolo LoRa
-- constantes compartidas
+- `types.h`: estados locales, remotos, `MatchConfig`, topologia y estado global
+- `events.h`: eventos locales y remotos separados
+- `protocol.h`: payload binario y tipos de mensaje
+- `constants.h`: limites y dimensiones fijas
 
 ### `src/core/`
 
-Nucleo de negocio:
-
-- `state_machine`: estados y transiciones explicitas
-- `game_logic`: coordinacion local, eventos, remoto y broadcast
-- `token_system`: drenado y reinicio de tokens
-- `scheduler`: ticks de entrada, logica, pantalla y heartbeat
-
-Esta capa no debe hablar con pines, SPI ni librerias concretas.
+- `state_machine`: comportamiento fisico local del punto
+- `game_logic`: botones, estado local, salidas y broadcast local
+- `token_system`: drenado local del punto
+- `distributed_state`: registro remoto incremental y salud de comunicaciones
+- `match_config`: defaults, nodos activos y topologia
+- `game_mode_engine`: interpretacion global del modo y calculo derivado
+- `local_mode_selector`: selector local simple con botones
+- `scheduler`: ticks periodicos
 
 ### `src/hal/`
 
-Adaptacion al hardware:
-
-- `spi_bus`: arbitraje del bus SPI compartido
-- `display_manager`: wrapper del LCD12864-06D con U8g2/U8x8
-- `lora_manager`: wrapper del RA-02/SX1278
-- `buttons`, `status_led`, `outputs`, `buzzer`
-
-La HAL encapsula librerias de terceros y detalles electricos.
+- transporte LoRa
+- display
+- SPI compartido
+- botones y salidas
 
 ### `src/ui/`
 
-Layouts para la pantalla 128x64:
-
-- arranque
-- estado principal
-- progreso/captura
+- pantalla principal
+- pantalla de captura
 - resumen remoto
-
-### `src/board/`
-
-Flujo de integracion fisica:
-
-- `board_init`: estado seguro y bring-up del nodo
-- `self_test`: rutina guiada de bancada
+- selector local de modo
 
 ### `src/app/`
 
-Orquestacion del firmware:
+- arranque
+- self-test
+- selector local
+- polling LoRa
+- scheduler
+- conexion entre estado local, remoto y global
 
-- secuencia de arranque
-- deteccion de self-test
-- paso a runtime normal
-- coordinacion de scheduler, HAL y core
+## Flujo de datos
 
-## Dependencias permitidas
+1. `buttons` alimenta `game_logic`.
+2. `state_machine` decide solo el punto local.
+3. `distributed_state` replica otros nodos y mantiene conectividad.
+4. `match_config` define nodos activos, topologia y modo.
+5. `game_mode_engine` deriva superioridad, tickets y degradacion global.
+6. `app` decide que enviar por radio y que renderizar en pantalla.
 
-Direccion de dependencias:
+## Fronteras obligatorias
 
-`app -> board -> hal -> core contracts`
+- `state_machine` no conoce modos globales
+- `game_mode_engine` no toca pines ni drivers
+- `lora_manager` no interpreta reglas de juego
+- `distributed_state` no altera el punto local
+- el selector local cambia `MatchConfig`, no la maquina de estados
 
-`app -> core`
+## Escalabilidad actual
 
-`ui -> core contracts`
-
-`core` no depende de `hal`.
+- maximo interno: `8` nodos
+- visible en UI a la vez: `3` remotos por limitacion de LCD
+- hardware actualmente previsto: `3` nodos de juego y posible `4o` organizador
 
 ## Decisiones clave
 
-- Un unico `SpiBus` conoce el bus compartido entre display y LoRa.
-- `DisplayManager` y `LoRaManager` dependen de `SpiBus`, no se gestionan por libre.
-- La capa de protocolo esta en `include/core/protocol.h`; `lora_manager` solo transporta bytes.
-- La configuracion por nodo vive en `node_config.h`; no se dispersa por `cpp`.
-- El modo self-test es parte del firmware, no un sketch separado.
+- single-writer por estado local: cada nodo publica solo su punto
+- agregacion global determinista y local a cada nodo
+- degradacion explicita cuando faltan snapshots de nodos activos
+- configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria

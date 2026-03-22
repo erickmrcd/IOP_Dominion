@@ -1,7 +1,9 @@
 #include "board/self_test.h"
 
 #include "config/app_config.h"
+#include "config/node_config.h"
 #include "board/board_init.h"
+#include "core/protocol.h"
 #include "hal/buttons.h"
 #include "hal/buzzer.h"
 #include "hal/display_manager.h"
@@ -108,7 +110,19 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, StatusLed& status
       break;
 
     case SelfTestStep::LoRa:
-      report_.lora_ok = lora.available() && lora.sendSelfTestPing(now_ms);
+      if (lora.available()) {
+        LocalNodeStatus status{};
+        status.node_id = config::node::current().node_id;
+        status.role = config::node::current().role;
+        status.state = ControlState::NEUTRAL_IDLE;
+        status.logical_tick = 1;
+        status.lora_ready = true;
+        status.self_test_active = true;
+        const StatePacket packet = makeStatePacket(status, MessageType::SELF_TEST_PING, 1, now_ms);
+        report_.lora_ok = lora.sendPacket(packet);
+      } else {
+        report_.lora_ok = false;
+      }
       display.showSelfTestStep("SELFTEST", report_.lora_ok ? "LORA TX OK" : "LORA FAIL",
                                "BENCH PHASE 2");
       if ((now_ms - step_since_ms_) >= config::app::kSelfTestStepAdvanceMs) {

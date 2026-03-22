@@ -6,17 +6,20 @@
 
 namespace iop {
 
-void renderMainScreen(U8X8& display, const LocalNodeStatus& status) {
+void renderMainScreen(U8X8& display, const LocalNodeStatus& status,
+                      const NetworkHealthSummary& network_summary,
+                      const MatchConfig& match_config,
+                      const GlobalMatchState& global_match_state) {
   char line0[17] = {0};
   char line1[17] = {0};
   char line2[17] = {0};
 
-  snprintf(line0, sizeof(line0), "N%u %.5s %-4s", status.node_id, config::node::visibleName(),
-           controlStateShortName(status.state));
+  snprintf(line0, sizeof(line0), "N%u %.5s %-4s%c", status.node_id, config::node::visibleName(),
+           controlStateShortName(status.state), network_summary.degraded ? '!' : ' ');
   snprintf(line1, sizeof(line1), "OWN:%s ACT:%s", teamShortName(status.owner),
            teamShortName(status.active_team));
-  snprintf(line2, sizeof(line2), "TOK:%03u D:%u L:%u", status.token_count,
-           status.display_ready ? 1 : 0, status.lora_ready ? 1 : 0);
+  snprintf(line2, sizeof(line2), "%-4s A%u Q:%s", gameModeShortName(match_config.game_mode),
+           match_config.active_node_count, superiorityShortName(global_match_state.superiority));
 
   display.drawString(0, 0, "                ");
   display.drawString(0, 1, "                ");

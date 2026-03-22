@@ -5,6 +5,7 @@
 
 #include <U8x8lib.h>
 
+#include "core/local_mode_selector.h"
 #include "core/types.h"
 
 namespace iop {
@@ -29,8 +30,11 @@ class DisplayManager {
   bool available() const;
   void showBootBanner(const char* title, const char* line1, const char* line2 = nullptr);
   void showSelfTestStep(const char* title, const char* line1, const char* line2);
-  void update(const LocalNodeStatus& local_status, const RemoteNodeStatus* remote_statuses,
-              size_t remote_count, uint32_t now_ms, bool force = false);
+  void showModeSelector(const MatchConfig& match_config, const ModeSelectorState& selector_state);
+  void update(const LocalNodeStatus& local_status, const NetworkHealthSummary& network_summary,
+              const MatchConfig& match_config, const GlobalMatchState& global_match_state,
+              const RemoteNodeStatus* remote_statuses, size_t remote_count, uint32_t now_ms,
+              bool force = false);
 
  private:
   DisplayDriver display_;

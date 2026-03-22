@@ -4,54 +4,50 @@
 
 - 128x64
 - monocroma
-- texto sobrio
-- 16 columnas x 8 filas en modo `U8x8`
+- 16 columnas x 8 filas en `U8x8`
 
-## Reparto de filas
+## Pantallas activas
 
-- fila 0: nodo y estado corto
-- fila 1: owner y equipo activo
-- fila 2: tokens y salud display/LoRa
+### Runtime principal
+
+- fila 0: nodo, nombre corto, estado local y marca de degradacion
+- fila 1: owner local y equipo activo
+- fila 2: modo actual, nodos activos y superioridad resumida
 - fila 3: barra de progreso
-- fila 4: mensaje principal del modo actual
-- filas 5-7: resumen de nodos remotos
+- fila 4: mensaje local, tickets o degradacion global
+- filas 5-7: resumen remoto
 
-## Pantallas previstas
+### Selector local de modo
 
-### Arranque
+- modo actual
+- nodos activos
+- `node_id` local como referencia
+- confirmacion simple
+- apertura por autostart o manteniendo ambos botones en `NEUTRAL_IDLE`
+- navegacion:
+  - azul cambia valor
+  - rojo avanza
+  - en confirmacion, azul guarda
 
-- nombre del sistema
-- nombre del nodo
-- fase actual de bring-up o self-test
+## Resumen remoto
 
-### Principal
-
-- estado local compacto
-- owner
-- tokens
-- salud de subsistemas
-
-### Captura/progreso
-
-- barra horizontal ASCII
-- mensaje contextual: `READY`, `BLUE 037%`, `RED CONTROLS`, `DEGRADED MODE`
-
-### Resumen remoto
-
-- hasta 3 nodos visibles
-- estado corto por fila
-- indicacion de `SELFTEST` u `OFFLINE`
+- solo 3 nodos visibles a la vez por limitacion de pantalla
+- un nodo fuera de partida local se muestra como `INACTIVE`
+- conectividad:
+  - `ON`
+  - `ST`
+  - `OFF`
+  - `UNKNOWN`
 
 ## Prioridades visuales
 
-1. estado local
-2. progreso o error actual
-3. estado remoto resumido
+1. estado local del punto
+2. modo y estado global resumido
+3. degradacion de red o config mismatch
+4. resumen remoto
 
-## Degradacion
+## Notas de implementacion actual
 
-Si falta espacio:
-
-- priorizar texto corto sobre detalle
-- truncar nombres visibles
-- no usar graficos ni bitmap grandes
+- la UI ya muestra modo, nodos activos y superioridad
+- tambien muestra `CFG MISMATCH` y `MODE LOCKED`
+- no existe aun un menu grande ni navegacion profunda

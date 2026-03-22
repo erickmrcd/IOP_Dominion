@@ -70,8 +70,6 @@ StateTransitionResult StateMachine::handleEvent(const SystemEvent& event, const 
 
     case SystemEventType::CaptureCompleted:
     case SystemEventType::NeutralizationCompleted:
-    case SystemEventType::RemoteStateReceived:
-    case SystemEventType::CommTimeout:
     case SystemEventType::SelfTestModeRequested:
     case SystemEventType::None:
       break;

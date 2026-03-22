@@ -1,103 +1,57 @@
 # Bring-up Plan
 
-## Fase 0: primer encendido y rail logico
+## Fase 0: energia y boot seguro
 
-### Accion
-
-- dejar desconectados ESP32, display y LoRa del rail final
-- conectar la LiPo 3S solo a la etapa de entrada y buck converter
-- ajustar y validar la salida del buck converter con multimetro antes de conectar la placa
-- validar polaridad de entrada y salida
-- validar que el rail logico se mantiene estable en 3.3V
-- solo despues conectar ESP32
-- solo despues de confirmar boot basico conectar display y LoRa
-- compilar `node1_selftest` o `node1`
-- abrir monitor serie
-
-### Esperado
-
-- buck ajustado y estable antes de tocar la placa
-- polaridad confirmada
-- rail logico correcto
-- boot estable
-- logs serie a 115200
-- si la pantalla esta conectada, banner de arranque
-
-### Fallos tipicos
-
-- buck mal ajustado
-- polaridad invertida
-- reinicios por alimentacion
-- brownout por rail logico inestable
-- pinout mal definido
-- puerto serie incorrecto
+- validar buck converter antes de conectar ESP32
+- validar polaridad y rail logico 3.3V
+- arrancar con `node1_selftest` o `node1`
+- confirmar Serial y banner
 
 ## Fase 1: perifericos locales
 
-### Accion
+- LCD
+- botones
+- buzzer y salidas de prueba
+- SPI compartido
 
-- mantener la LiPo 3S y el buck ya validados
-- conectar LCD
-- conectar botones
-- conectar LEDs/buzzer de prueba
-- lanzar self-test
-
-### Esperado
+Esperado:
 
 - `DISPLAY OK`
-- deteccion de ambos botones
-- activacion visible de salidas
-- test basico del SPI compartido
+- botones detectados
+- `SPI BUS OK`
 
-### Fallos tipicos
+## Fase 2: capa distribuida minima
 
-- LCD sin inicializar
-- botones invertidos o sin masa
-- salidas en pin incorrecto
-- rail 3.3V insuficiente con perifericos ya conectados
+- levantar dos nodos
+- verificar `SELF_TEST_PING`
+- verificar `HEARTBEAT`
+- verificar `STATE_SNAPSHOT`
+- desconectar un nodo para observar `Fresh -> Stale -> Offline`
 
-## Fase 2: LoRa minimo
+## Fase 3: selector local y config announce
 
-### Accion
+- compilar con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`
+- o mantener ambos botones durante `kModeSelectorHoldOpenMs` con el nodo en `NEUTRAL_IDLE`
+- abrir selector local en un nodo
+- elegir `CONQUEST_SUPERIORITY` y `active_node_count`
+- confirmar
+- verificar emision de `MATCH_CONFIG_ANNOUNCE`
+- en otro nodo, verificar deteccion de mismatch o recepcion de config resumida
 
-- conectar RA-02 en dos nodos
-- validar inicializacion local
-- probar `SELF_TEST_PING`
+## Fase 4: estado global derivado
 
-### Esperado
+- con 3 nodos activos, capturar dos para azul y uno para rojo
+- comprobar que el motor global detecta superioridad azul
+- apagar un nodo activo y verificar que el estado global pasa a degradado y deja de drenar
 
-- `LORA TX OK`
-- sin corrupcion de pantalla al transmitir
-- sin reinicios por caida de 3.3V
+## Fase 5: placeholders de topologia
 
-### Fallos tipicos
+- probar `KING_OF_THE_HILL` con el primer nodo activo como hill
+- probar `RUSH_OR_SECTOR` verificando que el nodo dependiente aparece como no capturable en UI global
 
-- rail 3.3V insuficiente
-- `CS` o `RST` cruzados
-- antena ausente o mal conectada
+## Fallos tipicos
 
-## Fase 3: logica local
-
-### Accion
-
-- usar un nodo aislado
-- ejecutar secuencia de captura y neutralizacion
-
-### Esperado
-
-- progreso local correcto
-- cambio de owner correcto
-- tokens drenando cuando corresponde
-
-## Fase 4: sincronizacion distribuida
-
-### Accion
-
-- arrancar 2 o 3 nodos
-- observar resumen remoto y expiracion por timeout
-
-### Esperado
-
-- snapshots remotos coherentes
-- heartbeats periodicos
-- nodos offline marcados tras timeout
+- config mismatch porque cada nodo arranca con modo distinto
+- nodos activos mal contados por `active_node_count`
+- `MATCH_CONFIG_ANNOUNCE` no visible por conflicto SPI o alimentacion
+- tickets globales inconsistentes por ausencia de sincronizacion temporal comun real

@@ -14,7 +14,9 @@ enum class Team : uint8_t {
 
 enum class NodeRole : uint8_t {
   Point = 1,
-  Admin = 2,
+  Organizer = 2,
+  Admin = Organizer,
+  Observer = 3,
 };
 
 enum class ControlState : uint8_t {
@@ -33,6 +35,45 @@ enum class BuzzerMode : uint8_t {
   Off = 0,
   Pulse = 1,
   Constant = 2,
+};
+
+enum class NodeConnectivityState : uint8_t {
+  Unknown = 0,
+  Fresh = 1,
+  Stale = 2,
+  Offline = 3,
+};
+
+using RemoteNodeHealth = NodeConnectivityState;
+
+enum class GameModeType : uint8_t {
+  Unknown = 0,
+  DOMINATION_SIMPLE = 1,
+  CONQUEST_SUPERIORITY = 2,
+  KING_OF_THE_HILL = 3,
+  RUSH_OR_SECTOR = 4,
+};
+
+enum class MatchStateQuality : uint8_t {
+  Unknown = 0,
+  Complete = 1,
+  Partial = 2,
+  Degraded = 3,
+};
+
+enum class GlobalSuperiorityState : uint8_t {
+  None = 0,
+  Blue = 1,
+  Red = 2,
+  Contested = 3,
+  Degraded = 4,
+};
+
+enum class ModeSelectionField : uint8_t {
+  GameMode = 0,
+  ActiveNodeCount = 1,
+  LocalNodeId = 2,
+  Confirm = 3,
 };
 
 struct ButtonSnapshot {
@@ -64,6 +105,47 @@ struct OutputFrame {
   bool red_area_light_blink = false;
 };
 
+struct NodeDescriptor {
+  uint8_t node_id = 0;
+  NodeRole role = NodeRole::Point;
+  bool active = false;
+  bool capturable = false;
+  bool enabled_for_mode = false;
+  bool contributes_to_superiority = false;
+  bool is_hill = false;
+  bool is_base = false;
+  uint8_t sector_id = 0;
+  uint8_t depends_on_node_id = 0;
+  uint8_t linked_node_count = 0;
+  uint8_t linked_node_ids[constants::kMaxTopologyLinks]{};
+};
+
+struct MatchTopology {
+  uint8_t node_count = 0;
+  NodeDescriptor nodes[constants::kMaxNetworkNodes]{};
+};
+
+struct MatchConfig {
+  GameModeType game_mode = GameModeType::DOMINATION_SIMPLE;
+  uint8_t local_node_id = 0;
+  NodeRole local_node_role = NodeRole::Point;
+  uint8_t active_node_count = 0;
+  uint8_t active_node_ids[constants::kMaxNetworkNodes]{};
+  MatchTopology topology{};
+  uint16_t initial_team_tickets = 0;
+  uint16_t current_blue_tickets = 0;
+  uint16_t current_red_tickets = 0;
+  uint8_t superiority_drain_step = 0;
+  uint32_t superiority_drain_interval_ms = 0;
+  uint16_t local_token_count = 0;
+  uint32_t local_token_duration_ms = 0;
+  uint8_t majority_threshold = 0;
+  bool local_selection_enabled = false;
+  bool organizer_present = false;
+  bool config_locked = false;
+  uint16_t config_revision = 1;
+};
+
 struct LocalNodeStatus {
   uint8_t node_id = 0;
   NodeRole role = NodeRole::Point;
@@ -83,15 +165,72 @@ struct LocalNodeStatus {
 
 struct RemoteNodeStatus {
   uint8_t node_id = 0;
+  NodeRole role = NodeRole::Point;
+  NodeConnectivityState health = NodeConnectivityState::Unknown;
   bool online = false;
+  bool ever_seen = false;
   bool degraded_mode = false;
   bool self_test_active = false;
+  bool active_in_match = false;
+  bool enabled_for_mode = false;
   Team owner = Team::None;
   ControlState state = ControlState::NEUTRAL_IDLE;
+  Team active_team = Team::None;
   uint8_t capture_progress_percent = 0;
   uint16_t token_count = 0;
   uint32_t logical_tick = 0;
   uint32_t last_seen_ms = 0;
+  uint32_t last_uptime_ms = 0;
+  uint16_t last_sequence = 0;
+  uint16_t config_revision = 0;
+  GameModeType advertised_game_mode = GameModeType::Unknown;
+  uint8_t advertised_active_node_count = 0;
+  uint8_t last_message_type = 0;
+  uint8_t flags = 0;
+  uint8_t match_flags = 0;
+};
+
+struct NetworkHealthSummary {
+  uint8_t configured_nodes = 0;
+  uint8_t known_nodes = 0;
+  uint8_t fresh_nodes = 0;
+  uint8_t stale_nodes = 0;
+  uint8_t offline_nodes = 0;
+  uint8_t unknown_nodes = 0;
+  bool local_transport_ready = false;
+  bool distributed_enabled = false;
+  bool degraded = false;
+};
+
+struct GlobalMatchState {
+  GameModeType game_mode = GameModeType::DOMINATION_SIMPLE;
+  MatchStateQuality quality = MatchStateQuality::Unknown;
+  GlobalSuperiorityState superiority = GlobalSuperiorityState::None;
+  Team winner = Team::None;
+  uint8_t active_node_count = 0;
+  uint8_t known_active_nodes = 0;
+  uint8_t online_active_nodes = 0;
+  uint8_t blue_owned_nodes = 0;
+  uint8_t red_owned_nodes = 0;
+  uint8_t neutral_nodes = 0;
+  uint16_t blue_tickets_remaining = 0;
+  uint16_t red_tickets_remaining = 0;
+  uint8_t blue_drain_per_interval = 0;
+  uint8_t red_drain_per_interval = 0;
+  bool degraded = false;
+  bool local_node_active = false;
+  bool local_node_capturable = true;
+  bool organizer_present = false;
+  bool config_mismatch_detected = false;
+};
+
+struct ModeSelectorState {
+  bool active = false;
+  bool confirmed = false;
+  bool dirty = false;
+  ModeSelectionField field = ModeSelectionField::GameMode;
+  uint32_t activated_ms = 0;
+  uint32_t last_input_ms = 0;
 };
 
 constexpr bool isOwnedState(const ControlState state) {
@@ -146,6 +285,19 @@ inline const char* teamLongName(const Team team) {
   }
 }
 
+inline const char* nodeRoleShortName(const NodeRole role) {
+  switch (role) {
+    case NodeRole::Point:
+      return "PT";
+    case NodeRole::Organizer:
+      return "ORG";
+    case NodeRole::Observer:
+      return "OBS";
+    default:
+      return "UNK";
+  }
+}
+
 inline const char* controlStateShortName(const ControlState state) {
   switch (state) {
     case ControlState::NEUTRAL_IDLE:
@@ -168,6 +320,85 @@ inline const char* controlStateShortName(const ControlState state) {
       return "DEG";
     default:
       return "UNKN";
+  }
+}
+
+inline const char* gameModeShortName(const GameModeType mode) {
+  switch (mode) {
+    case GameModeType::DOMINATION_SIMPLE:
+      return "DOM";
+    case GameModeType::CONQUEST_SUPERIORITY:
+      return "CONQ";
+    case GameModeType::KING_OF_THE_HILL:
+      return "KOTH";
+    case GameModeType::RUSH_OR_SECTOR:
+      return "RUSH";
+    case GameModeType::Unknown:
+    default:
+      return "UNK";
+  }
+}
+
+inline const char* modeSelectionFieldShortName(const ModeSelectionField field) {
+  switch (field) {
+    case ModeSelectionField::GameMode:
+      return "MODE";
+    case ModeSelectionField::ActiveNodeCount:
+      return "NODES";
+    case ModeSelectionField::LocalNodeId:
+      return "LOCAL";
+    case ModeSelectionField::Confirm:
+      return "SAVE";
+    default:
+      return "UNKN";
+  }
+}
+
+inline const char* matchQualityShortName(const MatchStateQuality quality) {
+  switch (quality) {
+    case MatchStateQuality::Complete:
+      return "OK";
+    case MatchStateQuality::Partial:
+      return "PART";
+    case MatchStateQuality::Degraded:
+      return "DEG";
+    case MatchStateQuality::Unknown:
+    default:
+      return "UNK";
+  }
+}
+
+inline const char* superiorityShortName(const GlobalSuperiorityState superiority) {
+  switch (superiority) {
+    case GlobalSuperiorityState::Blue:
+      return "B";
+    case GlobalSuperiorityState::Red:
+      return "R";
+    case GlobalSuperiorityState::Contested:
+      return "CT";
+    case GlobalSuperiorityState::Degraded:
+      return "DG";
+    case GlobalSuperiorityState::None:
+    default:
+      return "-";
+  }
+}
+
+inline bool remoteNodeIsReachable(const NodeConnectivityState health) {
+  return health == NodeConnectivityState::Fresh || health == NodeConnectivityState::Stale;
+}
+
+inline const char* remoteHealthShortName(const NodeConnectivityState health) {
+  switch (health) {
+    case NodeConnectivityState::Fresh:
+      return "ON";
+    case NodeConnectivityState::Stale:
+      return "ST";
+    case NodeConnectivityState::Offline:
+      return "OFF";
+    case NodeConnectivityState::Unknown:
+    default:
+      return "UNK";
   }
 }
 

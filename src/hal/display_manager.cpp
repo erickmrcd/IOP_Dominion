@@ -8,6 +8,7 @@
 #include "ui/screen_boot.h"
 #include "ui/screen_capture.h"
 #include "ui/screen_main.h"
+#include "ui/screen_mode_select.h"
 #include "ui/screen_remote_status.h"
 
 namespace iop {
@@ -56,7 +57,21 @@ void DisplayManager::showSelfTestStep(const char* title, const char* line1, cons
   showBootBanner(title, line1, line2);
 }
 
+void DisplayManager::showModeSelector(const MatchConfig& match_config,
+                                      const ModeSelectorState& selector_state) {
+  if (!available_ || spi_bus_ == nullptr) {
+    return;
+  }
+
+  spi_bus_->prepare(SpiDevice::Display);
+  renderModeSelectScreen(display_, match_config, selector_state);
+  spi_bus_->release();
+}
+
 void DisplayManager::update(const LocalNodeStatus& local_status,
+                            const NetworkHealthSummary& network_summary,
+                            const MatchConfig& match_config,
+                            const GlobalMatchState& global_match_state,
                             const RemoteNodeStatus* remote_statuses, const size_t remote_count,
                             const uint32_t now_ms, const bool force) {
   if (!available_ || spi_bus_ == nullptr) {
@@ -70,9 +85,10 @@ void DisplayManager::update(const LocalNodeStatus& local_status,
 
   spi_bus_->prepare(SpiDevice::Display);
   display_.clearDisplay();
-  renderMainScreen(display_, local_status);
-  renderCaptureScreen(display_, local_status);
-  renderRemoteStatusScreen(display_, local_status, remote_statuses, remote_count);
+  renderMainScreen(display_, local_status, network_summary, match_config, global_match_state);
+  renderCaptureScreen(display_, local_status, network_summary, match_config, global_match_state);
+  renderRemoteStatusScreen(display_, local_status, network_summary, match_config, remote_statuses,
+                           remote_count);
   spi_bus_->release();
   last_refresh_ms_ = now_ms;
 }

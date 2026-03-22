@@ -20,7 +20,10 @@ void buildBar(char* output, const uint8_t percent) {
 
 }  // namespace
 
-void renderCaptureScreen(U8X8& display, const LocalNodeStatus& status) {
+void renderCaptureScreen(U8X8& display, const LocalNodeStatus& status,
+                         const NetworkHealthSummary& network_summary,
+                         const MatchConfig& match_config,
+                         const GlobalMatchState& global_match_state) {
   char bar[constants::kProgressBarWidth + 1] = {0};
   char line4[17] = {0};
   const uint8_t progress =
@@ -31,15 +34,28 @@ void renderCaptureScreen(U8X8& display, const LocalNodeStatus& status) {
   buildBar(bar, progress);
 
   if (status.degraded_mode) {
-    snprintf(line4, sizeof(line4), "DEGRADED MODE");
+    snprintf(line4, sizeof(line4), "LOCAL DEGRADED");
+  } else if (!network_summary.local_transport_ready && network_summary.distributed_enabled) {
+    snprintf(line4, sizeof(line4), "NET LOCAL FAIL");
+  } else if (global_match_state.config_mismatch_detected) {
+    snprintf(line4, sizeof(line4), "CFG MISMATCH");
+  } else if (!global_match_state.local_node_capturable) {
+    snprintf(line4, sizeof(line4), "MODE LOCKED");
+  } else if (network_summary.offline_nodes > 0) {
+    snprintf(line4, sizeof(line4), "NET OFFLINE %u", network_summary.offline_nodes);
+  } else if (network_summary.stale_nodes > 0) {
+    snprintf(line4, sizeof(line4), "NET STALE %u", network_summary.stale_nodes);
   } else if (status.state == ControlState::BLUE_OWNED) {
-    snprintf(line4, sizeof(line4), "BLUE CONTROLS");
+    snprintf(line4, sizeof(line4), "BT%03u RT%03u", global_match_state.blue_tickets_remaining,
+             global_match_state.red_tickets_remaining);
   } else if (status.state == ControlState::RED_OWNED) {
-    snprintf(line4, sizeof(line4), "RED CONTROLS");
+    snprintf(line4, sizeof(line4), "BT%03u RT%03u", global_match_state.blue_tickets_remaining,
+             global_match_state.red_tickets_remaining);
   } else if (status.state == ControlState::SIGNALING_CAPTURE_COMPLETE) {
     snprintf(line4, sizeof(line4), "CAPTURE LOCKED");
   } else if (status.state == ControlState::NEUTRAL_IDLE) {
-    snprintf(line4, sizeof(line4), "READY FOR HOLD");
+    snprintf(line4, sizeof(line4), "%-4s T%03u %s", gameModeShortName(match_config.game_mode),
+             status.token_count, matchQualityShortName(global_match_state.quality));
   } else {
     snprintf(line4, sizeof(line4), "%s %03u%%", teamLongName(status.active_team), progress);
   }

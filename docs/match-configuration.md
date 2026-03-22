@@ -1,0 +1,50 @@
+# Match Configuration
+
+## Modelo
+
+`MatchConfig` describe una partida localmente calculable y distribuible:
+
+- `game_mode`
+- `local_node_id`
+- `local_node_role`
+- `active_node_count`
+- `active_node_ids[]`
+- `MatchTopology`
+- tickets iniciales
+- drenado por superioridad
+- configuracion local de tokens
+- `config_revision`
+- flags de seleccion local y lock de config
+
+## Defaults actuales
+
+Los defaults salen de `include/config/node_config.h`:
+
+- modo por defecto: `DOMINATION_SIMPLE`
+- nodos activos por defecto: `3`
+- tickets iniciales de equipo: `100`
+- drenado por superioridad: `1` cada `5000 ms`
+
+## Revision de configuracion
+
+- cada confirmacion del selector local incrementa `config_revision`
+- esa revision se anuncia por radio
+- si otro nodo reachable anuncia revision o modo distinto, el sistema marca mismatch de configuracion
+
+## Sin nodo organizador
+
+- cada nodo puede cargar su `MatchConfig` local
+- el selector local permite editar una configuracion util minima
+- la coherencia multi-nodo depende de que la misma configuracion se seleccione en todos, o de una futura sincronizacion
+
+## Con nodo organizador futuro
+
+Queda preparado para:
+
+- anunciar configuracion global
+- fijar `game_mode`
+- fijar nodos activos
+- bloquear configuracion local
+- actuar como observador o arbitro
+
+Hoy no se fuerza nada de eso.
