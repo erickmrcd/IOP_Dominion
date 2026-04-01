@@ -1,23 +1,16 @@
 # Level Shifting
 
-## Situacion actual
+## Estado de esta rama
 
-Con el hardware final definido para este repositorio, el dominio logico es 3.3V tanto en:
+No hay decision final cerrada de bus para la HMI del organizador.
 
-- ESP32
-- LCD12864-06D
-- RA-02 SX1278
+## Lo que si se mantiene
 
-Por tanto, no se plantea traduccion de nivel SPI entre estos tres elementos.
+- el MCU y el modulo LoRa trabajan en dominio logico `3.3V`
+- si la HMI elegida trabaja tambien a `3.3V`, no hara falta level shifting logico por ese motivo
 
-## Donde si hay separacion de potencia
+## Lo que sigue pendiente
 
-- GPIO ESP32 a 3.3V
-- futuras cargas de campo a 12V
-
-Esa separacion no se resuelve con level shifter de logica generico, sino con driver o MOSFET de potencia segun la carga.
-
-## Decision
-
-- no introducir level shifting SPI salvo evidencia fisica contraria
-- si en hardware real apareciera un modulo incompatible, documentarlo aqui y encapsular el cambio sin tocar `core/`
+- panel exacto
+- interfaz fisica exacta del panel
+- necesidad real o no de traduccion de nivel en la HMI concreta

@@ -1,42 +1,20 @@
 #include "hal/display_manager.h"
 
+#include <Arduino.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "config/display_config.h"
 #include "config/feature_flags.h"
-#include "config/game_config.h"
-#include "config/hardware_config.h"
-#include "config/pinout_config.h"
-#include "hal/spi_bus.h"
-#include "ui/screen_boot.h"
-#include "ui/screen_capture.h"
-#include "ui/screen_main.h"
-#include "ui/screen_mode_select.h"
-#include "ui/screen_remote_status.h"
 
 namespace iop {
 
-DisplayManager::DisplayManager()
-    : display_(config::pinout::kDisplayCsPin, config::pinout::kDisplayDcPin,
-               config::pinout::kDisplayResetPin) {}
-
 bool DisplayManager::begin(SpiBus& spi_bus) {
-  spi_bus_ = &spi_bus;
-
-  if (!config::flags::kEnableDisplay) {
-    available_ = false;
-    return false;
-  }
-
-  spi_bus_->prepare(SpiDevice::Display);
-  display_.setBusClock(config::hardware::kDisplaySpiHz);
-  display_.begin();
-  display_.setPowerSave(0);
-  display_.setFont(u8x8_font_chroma48medium8_r);
-  display_.setContrast(config::hardware::kDisplayContrast);
-  display_.setFlipMode(config::hardware::kDisplayFlipMode ? 1 : 0);
-  display_.clearDisplay();
-  spi_bus_->release();
-
-  available_ = true;
-  return true;
+  (void)spi_bus;
+  available_ = config::flags::kEnableDisplay && config::flags::kEnableOrganizationNodeUi;
+  last_render_ms_ = 0;
+  last_frame_ = UiFrame{};
+  return available_;
 }
 
 bool DisplayManager::available() const {
@@ -44,53 +22,50 @@ bool DisplayManager::available() const {
 }
 
 void DisplayManager::showBootBanner(const char* title, const char* line1, const char* line2) {
-  if (!available_ || spi_bus_ == nullptr) {
+  if (!available_) {
     return;
   }
 
-  spi_bus_->prepare(SpiDevice::Display);
-  renderBootScreen(display_, title, line1, line2);
-  spi_bus_->release();
+  if (!config::flags::kEnableSerialLog) {
+    return;
+  }
+
+  Serial.printf("[HMI:%s] %s | %s", config::display::kRendererBackendName, title, line1);
+  if (line2 != nullptr) {
+    Serial.printf(" | %s", line2);
+  }
+  Serial.println();
 }
 
 void DisplayManager::showSelfTestStep(const char* title, const char* line1, const char* line2) {
   showBootBanner(title, line1, line2);
 }
 
-void DisplayManager::showModeSelector(const MatchConfig& match_config,
-                                      const ModeSelectorState& selector_state) {
-  if (!available_ || spi_bus_ == nullptr) {
-    return;
+bool DisplayManager::renderUi(const UiFrame& frame, const uint32_t now_ms, const bool force) {
+  if (!available_) {
+    return false;
   }
 
-  spi_bus_->prepare(SpiDevice::Display);
-  renderModeSelectScreen(display_, match_config, selector_state);
-  spi_bus_->release();
+  if (!force && last_render_ms_ != 0U && last_render_ms_ == now_ms) {
+    return false;
+  }
+
+  if (!force && memcmp(&last_frame_, &frame, sizeof(frame)) == 0) {
+    return false;
+  }
+
+  last_frame_ = frame;
+  last_render_ms_ = now_ms;
+
+  if (config::flags::kEnableSerialLog && config::flags::kEnableVerboseDebug) {
+    Serial.printf("[HMI] %s | %s | %s\n", frame.title, frame.subtitle, frame.footer);
+  }
+
+  return true;
 }
 
-void DisplayManager::update(const LocalNodeStatus& local_status,
-                            const NetworkHealthSummary& network_summary,
-                            const MatchConfig& match_config,
-                            const GlobalMatchState& global_match_state,
-                            const RemoteNodeStatus* remote_statuses, const size_t remote_count,
-                            const uint32_t now_ms, const bool force) {
-  if (!available_ || spi_bus_ == nullptr) {
-    return;
-  }
-
-  if (!force && last_refresh_ms_ != 0 &&
-      (now_ms - last_refresh_ms_) < config::game::kDisplayRefreshMs) {
-    return;
-  }
-
-  spi_bus_->prepare(SpiDevice::Display);
-  display_.clearDisplay();
-  renderMainScreen(display_, local_status, network_summary, match_config, global_match_state);
-  renderCaptureScreen(display_, local_status, network_summary, match_config, global_match_state);
-  renderRemoteStatusScreen(display_, local_status, network_summary, match_config, remote_statuses,
-                           remote_count);
-  spi_bus_->release();
-  last_refresh_ms_ = now_ms;
+const UiFrame& DisplayManager::lastFrame() const {
+  return last_frame_;
 }
 
 }  // namespace iop

@@ -1,42 +1,29 @@
 # Hardware Final
 
-## Nodo base
+## Estado real de esta rama
 
-Hardware fijo por nodo:
+No hay hardware final cerrado todavia para el nodo organizador.
 
-- ESP32 DevKit clasico con USB-C
-- chip USB-serie CP2102
-- headers laterales
-- LCD12864-06D monocroma 128x64 SPI con ST7565R
-- modulo LoRa Ai-Thinker RA-02 con SX1278 a 433 MHz
-- alimentacion principal mediante bateria LiPo 3S
+## Objetivo asumido
 
-## Topologia de sistema
+- `ESP32-S3`
+- HMI tactil grande
+- modulo LoRa externo compatible con Dominion
 
-- 3 nodos principales de juego
-- mismo firmware base para todos
-- posible 4º nodo de organizacion en futuro
+## Lo que si esta decidido
 
-## Rol de cada componente
+- el organizador no es un nodo de captura convencional
+- la interfaz principal sera tactil y de mayor resolucion que la de campo
+- la radio seguira siendo LoRa y sin dependencia obligatoria de WiFi
 
-- ESP32: control local, UI, manejo de entradas, radio y scheduler
-- LCD12864-06D: UI textual sobria de estado local y remoto
-- RA-02: intercambio de estado distribuido entre nodos
-- LiPo 3S: rail principal de energia del nodo
-- buck converter: generacion del rail logico estable para 3.3V
-- salidas LED/buzzer/reservas: señalizacion local, siempre por etapa externa cuando haya potencia
+## Lo que sigue provisional
 
-## Limitaciones conocidas
+- panel exacto
+- controlador tactil exacto
+- bus fisico definitivo del panel
+- pinout final
+- esquema final de alimentacion del conjunto HMI
 
-- el perfil exacto del LCD dentro de U8g2 es provisional hasta validacion fisica
-- el RA-02 requiere una alimentacion 3.3V estable y con margen de corriente
-- la LiPo 3S debe tratarse como `12.6V` maxima real, no como `11.1V` fija
-- no se asume conexion directa de la LiPo al ESP32 sin validacion
-- las cargas definitivas no deben salir directas del ESP32
-- algunos pines reservados del ESP32 deben validarse por su papel de strapping
+## Regla
 
-## No negociable
-
-- no cambiar a otra plataforma
-- no separar firmware por nodo en ramas distintas
-- no romper el bus SPI compartido con acceso desordenado
+Hasta cerrar bancada, tratar esta rama como arquitectura de organizador preparada, no como hardware final certificado.

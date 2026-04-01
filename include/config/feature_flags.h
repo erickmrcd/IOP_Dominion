@@ -42,6 +42,26 @@
 #define IOP_ENABLE_ORGANIZER_MESSAGES 1
 #endif
 
+#ifndef IOP_ENABLE_ORGANIZATION_NODE_UI
+#define IOP_ENABLE_ORGANIZATION_NODE_UI 1
+#endif
+
+#ifndef IOP_ENABLE_TOUCH_UI
+#define IOP_ENABLE_TOUCH_UI 1
+#endif
+
+#ifndef IOP_ENABLE_OBSERVER_ONLY_MODE
+#define IOP_ENABLE_OBSERVER_ONLY_MODE 1
+#endif
+
+#ifndef IOP_ENABLE_CONFIG_PUSH_PLACEHOLDER
+#define IOP_ENABLE_CONFIG_PUSH_PLACEHOLDER 1
+#endif
+
+#ifndef IOP_ENABLE_VERBOSE_DEBUG
+#define IOP_ENABLE_VERBOSE_DEBUG 0
+#endif
+
 #ifndef IOP_ENABLE_CONQUEST_SUPERIORITY
 #define IOP_ENABLE_CONQUEST_SUPERIORITY 1
 #endif
@@ -70,6 +90,11 @@ constexpr bool kEnableDistributedState = (IOP_ENABLE_DISTRIBUTED_STATE != 0);
 constexpr bool kEnableLocalModeSelector = (IOP_ENABLE_LOCAL_MODE_SELECTOR != 0);
 constexpr bool kLocalModeSelectorAutostart = (IOP_LOCAL_MODE_SELECTOR_AUTOSTART != 0);
 constexpr bool kEnableOrganizerMessages = (IOP_ENABLE_ORGANIZER_MESSAGES != 0);
+constexpr bool kEnableOrganizationNodeUi = (IOP_ENABLE_ORGANIZATION_NODE_UI != 0);
+constexpr bool kEnableTouchUi = (IOP_ENABLE_TOUCH_UI != 0);
+constexpr bool kEnableObserverOnlyMode = (IOP_ENABLE_OBSERVER_ONLY_MODE != 0);
+constexpr bool kEnableConfigPushPlaceholder = (IOP_ENABLE_CONFIG_PUSH_PLACEHOLDER != 0);
+constexpr bool kEnableVerboseDebug = (IOP_ENABLE_VERBOSE_DEBUG != 0);
 constexpr bool kEnableConquestSuperiorityMode = (IOP_ENABLE_CONQUEST_SUPERIORITY != 0);
 
 constexpr bool kDisplayDriverSt7565Erc12864 = (IOP_DISPLAY_DRIVER_ST7565_ERC12864 != 0);

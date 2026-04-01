@@ -1,57 +1,48 @@
-# Bring-up Plan
+# Bring-Up Plan
 
-## Fase 0: energia y boot seguro
+## Objetivo
 
-- validar buck converter antes de conectar ESP32
-- validar polaridad y rail logico 3.3V
-- arrancar con `node1_selftest` o `node1`
-- confirmar Serial y banner
+Validar la rama del nodo organizador sobre `ESP32-S3` con HMI tactil y LoRa externo.
 
-## Fase 1: perifericos locales
+## Fase 1. MCU y serial
 
-- LCD
-- botones
-- buzzer y salidas de prueba
-- SPI compartido
+- compilar entorno `organizer`
+- verificar arranque y banner serie
+- confirmar que `board_label` y `visible_name` son correctos
 
-Esperado:
+## Fase 2. SPI y LoRa
 
-- `DISPLAY OK`
-- botones detectados
-- `SPI BUS OK`
+- verificar pines SPI provisionales
+- confirmar `LoRa.begin`
+- revisar recepcion de `StatePacket` desde un nodo de campo
+- revisar `MATCH_CONFIG_ANNOUNCE` y `ORGANIZER_HEARTBEAT`
 
-## Fase 2: capa distribuida minima
+## Fase 3. HMI
 
-- levantar dos nodos
-- verificar `SELF_TEST_PING`
-- verificar `HEARTBEAT`
-- verificar `STATE_SNAPSHOT`
-- desconectar un nodo para observar `Fresh -> Stale -> Offline`
+- validar backend visual real seleccionado
+- sustituir `hmi_stub` si procede por LVGL o equivalente
+- confirmar resolucion fisica y orientacion
 
-## Fase 3: selector local y config announce
+## Fase 4. Touch
 
-- compilar con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`
-- o mantener ambos botones durante `kModeSelectorHoldOpenMs` con el nodo en `NEUTRAL_IDLE`
-- abrir selector local en un nodo
-- elegir `CONQUEST_SUPERIORITY` y `active_node_count`
-- confirmar
-- verificar emision de `MATCH_CONFIG_ANNOUNCE`
-- en otro nodo, verificar deteccion de mismatch o recepcion de config resumida
+- integrar controlador tactil real
+- mapear acciones a `UiNavigationAction`
+- validar navegacion entre pantallas
 
-## Fase 4: estado global derivado
+## Fase 5. Compatibilidad de red
 
-- con 3 nodos activos, capturar dos para azul y uno para rojo
-- comprobar que el motor global detecta superioridad azul
-- apagar un nodo activo y verificar que el estado global pasa a degradado y deja de drenar
+- validar mismatch de config
+- validar monitor de nodos con varios remotos
+- validar estado global derivado con perdida parcial de radio
 
-## Fase 5: placeholders de topologia
+## Fase 6. Control placeholder
 
-- probar `KING_OF_THE_HILL` con el primer nodo activo como hill
-- probar `RUSH_OR_SECTOR` verificando que el nodo dependiente aparece como no capturable en UI global
+- comprobar serializacion y envio de `CONFIG_PUSH`
+- comprobar serializacion y envio de `MATCH_START`, `MATCH_STOP`, `MATCH_RESET`
+- no considerar esta fase como control definitivo de campo
 
-## Fallos tipicos
+## Estado de validacion
 
-- config mismatch porque cada nodo arranca con modo distinto
-- nodos activos mal contados por `active_node_count`
-- `MATCH_CONFIG_ANNOUNCE` no visible por conflicto SPI o alimentacion
-- tickets globales inconsistentes por ausencia de sincronizacion temporal comun real
+- sin validacion fisica cerrada de panel
+- sin validacion fisica cerrada de touch
+- sin validacion de ACK de control

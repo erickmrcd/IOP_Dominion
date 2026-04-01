@@ -4,43 +4,42 @@
 
 namespace iop {
 
-namespace {
+void renderModeSelectScreen(UiFrame& frame, const UiDataModel& data_model,
+                            const UiNavigationState& navigation_state) {
+  const ControlSessionSnapshot* session = data_model.control_session;
+  const GameModeType active_mode =
+      (session != nullptr) ? session->draft_config.game_mode : GameModeType::Unknown;
+  static constexpr GameModeType kModes[] = {
+      GameModeType::DOMINATION_SIMPLE, GameModeType::CONQUEST_SUPERIORITY,
+      GameModeType::KING_OF_THE_HILL, GameModeType::RUSH_OR_SECTOR};
 
-void writeRow(U8X8& display, const uint8_t row, const char* text) {
-  display.drawString(0, row, "                ");
-  display.drawString(0, row, text);
-}
+  snprintf(frame.title, sizeof(frame.title), "Mode Select");
+  snprintf(frame.subtitle, sizeof(frame.subtitle), "Shared logical model");
 
-}  // namespace
+  frame.metric_count = 2;
+  snprintf(frame.metrics[0].label, sizeof(frame.metrics[0].label), "Draft");
+  snprintf(frame.metrics[0].value, sizeof(frame.metrics[0].value), "%s", gameModeShortName(active_mode));
+  snprintf(frame.metrics[1].label, sizeof(frame.metrics[1].label), "Topology");
+  snprintf(frame.metrics[1].value, sizeof(frame.metrics[1].value), "%s",
+           session != nullptr ? topologyPresetShortName(session->draft_config.topology_preset) : "UNK");
 
-void renderModeSelectScreen(U8X8& display, const MatchConfig& match_config,
-                            const ModeSelectorState& selector_state) {
-  char line1[17] = {0};
-  char line2[17] = {0};
-  char line3[17] = {0};
-  char line4[17] = {0};
+  frame.row_count = static_cast<uint8_t>(sizeof(kModes) / sizeof(kModes[0]));
+  for (uint8_t i = 0; i < frame.row_count; ++i) {
+    snprintf(frame.rows[i].primary, sizeof(frame.rows[i].primary), "%s", gameModeShortName(kModes[i]));
+    snprintf(frame.rows[i].secondary, sizeof(frame.rows[i].secondary), "%s",
+             (kModes[i] == active_mode) ? "Draft selection" : "Available");
+    frame.rows[i].selected = (navigation_state.selected_index == i);
+  }
 
-  snprintf(line1, sizeof(line1), "%cMODE %-4s",
-           selector_state.field == ModeSelectionField::GameMode ? '>' : ' ',
-           gameModeShortName(match_config.game_mode));
-  snprintf(line2, sizeof(line2), "%cNODES %u",
-           selector_state.field == ModeSelectionField::ActiveNodeCount ? '>' : ' ',
-           match_config.active_node_count);
-  snprintf(line3, sizeof(line3), "%cLOCAL N%u",
-           selector_state.field == ModeSelectionField::LocalNodeId ? '>' : ' ',
-           match_config.local_node_id);
-  snprintf(line4, sizeof(line4), "%cSAVE REV%u",
-           selector_state.field == ModeSelectionField::Confirm ? '>' : ' ',
-           match_config.config_revision);
+  frame.action_count = 3;
+  frame.actions[0].action = UiNavigationAction::OpenMatchConfig;
+  snprintf(frame.actions[0].label, sizeof(frame.actions[0].label), "Config");
+  frame.actions[1].action = UiNavigationAction::Back;
+  snprintf(frame.actions[1].label, sizeof(frame.actions[1].label), "Back");
+  frame.actions[2].action = UiNavigationAction::QueueConfigPush;
+  snprintf(frame.actions[2].label, sizeof(frame.actions[2].label), "Push");
 
-  writeRow(display, 0, "MODE SELECT");
-  writeRow(display, 1, line1);
-  writeRow(display, 2, line2);
-  writeRow(display, 3, line3);
-  writeRow(display, 4, line4);
-  writeRow(display, 5, "BLUE=CHANGE");
-  writeRow(display, 6, "RED=NEXT");
-  writeRow(display, 7, selector_state.field == ModeSelectionField::Confirm ? "BLUE=SAVE" : "");
+  snprintf(frame.footer, sizeof(frame.footer), "Prepared: DOM, CONQ, KOTH, RUSH");
 }
 
 }  // namespace iop

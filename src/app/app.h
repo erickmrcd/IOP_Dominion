@@ -3,20 +3,18 @@
 #include <stdint.h>
 
 #include "board/board_init.h"
-#include "board/self_test.h"
+#include "core/control_session.h"
 #include "core/distributed_state.h"
-#include "core/game_logic.h"
 #include "core/game_mode_engine.h"
-#include "core/local_mode_selector.h"
+#include "core/global_match_state.h"
 #include "core/match_config.h"
+#include "core/node_registry.h"
 #include "core/scheduler.h"
-#include "hal/buttons.h"
-#include "hal/buzzer.h"
 #include "hal/display_manager.h"
 #include "hal/lora_manager.h"
-#include "hal/outputs.h"
 #include "hal/spi_bus.h"
-#include "hal/status_led.h"
+#include "hal/touch_input.h"
+#include "ui/ui_manager.h"
 
 namespace iop {
 
@@ -26,31 +24,33 @@ class App {
   void update();
 
  private:
-  bool shouldEnterSelfTest(uint32_t now_ms);
-  void initializeRuntime(uint32_t now_ms, bool self_test_active);
-  void runModeSelectorLoop(uint32_t now_ms);
-  void runNormalLoop(uint32_t now_ms);
+  void initializeRuntime(uint32_t now_ms);
+  void pollRadio(uint32_t now_ms, bool& remote_changed);
+  void refreshModels(uint32_t now_ms);
+  void processTouch(uint32_t now_ms, bool& ui_changed, bool& config_changed);
+  bool applyUiAction(UiNavigationAction action, uint32_t now_ms);
+  bool applyScreenEdit(UiNavigationAction action, uint32_t now_ms);
+  void applyActiveConfig(uint32_t now_ms);
+  void sendStateAnnouncements(uint32_t now_ms, const ScheduleFlags& flags);
+  void sendPendingControlMessages(uint32_t now_ms);
+  void bumpLocalStatusTick(uint32_t now_ms);
 
   BoardInit board_init_;
-  BoardBringupResult bringup_;
-  SelfTest self_test_;
+  BoardBringupResult bringup_{};
   SpiBus spi_bus_;
-  Buttons buttons_;
-  StatusLed status_led_;
-  Outputs outputs_;
-  Buzzer buzzer_;
   DisplayManager display_manager_;
+  TouchInput touch_input_;
   LoRaManager lora_manager_;
-  GameLogic game_logic_;
   DistributedState distributed_state_;
   GameModeEngine game_mode_engine_;
-  LocalModeSelector local_mode_selector_;
-  MatchConfig match_config_;
+  NodeRegistry node_registry_;
+  GlobalMatchStateModel global_match_state_;
+  ControlSession control_session_;
+  UiManager ui_manager_;
   Scheduler scheduler_;
-  bool self_test_requested_ = false;
-  bool self_test_finished_ = true;
-  bool match_config_broadcast_pending_ = false;
-  bool mode_selector_gesture_latched_ = false;
+  LocalNodeStatus local_status_{};
+  bool match_config_announce_pending_ = false;
+  bool boot_render_pending_ = true;
 };
 
 }  // namespace iop

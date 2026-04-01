@@ -4,12 +4,9 @@
 
 namespace iop {
 
-class Buttons;
-class StatusLed;
-class Outputs;
-class Buzzer;
 class SpiBus;
 class DisplayManager;
+class TouchInput;
 class LoRaManager;
 
 struct BoardBringupResult {
@@ -20,14 +17,13 @@ struct BoardBringupResult {
   bool buzzer_ready = false;
   bool spi_ready = false;
   bool display_ready = false;
+  bool touch_ready = false;
   bool lora_ready = false;
 };
 
 class BoardInit {
  public:
-  void earlyPinsSafeState() const;
-  BoardBringupResult begin(Buttons& buttons, StatusLed& status_led, Outputs& outputs,
-                           Buzzer& buzzer, SpiBus& spi_bus, DisplayManager& display_manager,
+  BoardBringupResult begin(SpiBus& spi_bus, DisplayManager& display_manager, TouchInput& touch_input,
                            LoRaManager& lora_manager);
 };
 

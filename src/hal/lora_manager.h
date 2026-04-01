@@ -11,6 +11,7 @@ class LoRaManager {
  public:
   bool begin(SpiBus& spi_bus);
   bool sendPacket(const StatePacket& packet);
+  bool sendControlPacket(const OrganizerControlPacket& packet);
   bool pollReceive(StatePacket& packet);
   bool available() const;
 

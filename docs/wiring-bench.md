@@ -2,53 +2,30 @@
 
 ## Objetivo
 
-Cableado minimo y seguro para validar por fases el nodo antes del montaje final.
+Cableado provisional para pruebas de bancada del nodo organizador.
 
-## Orden recomendado
+## Conexion minima recomendada
 
-### Paso 1: ESP32 solo
+- `ESP32-S3`
+- modulo LoRa externo
+- alimentacion estable a `3V3`
+- consola serie
 
-- para primer encendido serio, validar antes el buck de 3.3V alimentado desde la LiPo 3S
-- no conectar la LiPo 3S directamente al ESP32 sin validacion
-- alimentar ESP32 por USB-C o por rail 3.3V ya validado segun la fase de prueba
-- abrir monitor serie
-- no conectar aun salidas de 12V ni drivers finales
+## Conexion HMI
 
-### Paso 2: pantalla
+- dejar panel y tactil como conexion provisional hasta seleccionar hardware final
+- si se usa panel temporal, documentar el adaptador y el bus real empleado
 
-- `3V3` del regulador/rail estable a la LCD
-- `GND` comun
-- `SCK`, `MOSI`, `CS_DISPLAY`, `RST_DISPLAY`, `A0_DC_DISPLAY`
-- `MISO` no suele ser necesario en la pantalla, pero el bus comun debe quedar definido
+## Conexion LoRa
 
-### Paso 3: botones
+- `SCK -> GPIO12`
+- `MISO -> GPIO13`
+- `MOSI -> GPIO11`
+- `CS -> GPIO9`
+- `RESET -> GPIO8`
+- `DIO0 -> GPIO14`
 
-- un terminal del pulsador a GPIO asignado
-- otro terminal a `GND`
-- usar pull-up interno del ESP32
+## Advertencias
 
-### Paso 4: LoRa RA-02
-
-- `3V3` dedicado o rail 3.3V con margen real
-- `GND` comun
-- `SCK`, `MISO`, `MOSI`, `CS_LORA`, `RST_LORA`, `DIO0_LORA`
-- antena conectada antes de pruebas serias de TX
-
-### Paso 5: salidas basicas
-
-- para bancada inicial, usar solo LED indicador o driver de prueba
-- no conectar todavia la etapa final de 12V
-
-## Que no conectar todavia
-
-- tiras LED definitivas
-- iluminacion final de pulsadores
-- cargas inductivas o etapas de potencia sin driver validado
-- varias fuentes sin masa comun confirmada
-
-## Criterio de exito por bancada
-
-- pantalla arranca sin corromper el bus
-- botones registran press/release
-- RA-02 inicializa sin colgar el display
-- self-test recorre fases locales sin reinicios espurios
+- no considerar definitivo este cableado
+- documentar cualquier cambio de panel o touch antes de consolidarlo

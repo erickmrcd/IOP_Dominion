@@ -1,120 +1,35 @@
 # LoRa Protocol
 
-## Principio de autoridad
+## Paquetes de estado
 
-- cada nodo publica solo su estado local
-- el estado global de partida se deriva localmente a partir de snapshots replicados
-- LoRa no gobierna la maquina de estados local
+`StatePacket` sigue siendo el paquete base interoperable del sistema.
 
-## Capas
+Mensajes relevantes en esta rama:
 
-- `src/hal/lora_manager.*`: transporte del SX1278
-- `include/core/protocol.h`: layout del payload
-- `src/core/distributed_state.*`: validacion y registro remoto
-
-## Tipos de mensaje
-
-- `HELLO`
 - `HEARTBEAT`
 - `STATE_SNAPSHOT`
-- `STATE_CHANGED`
-- `CAPTURE_STARTED`
-- `CAPTURE_PROGRESS`
-- `CAPTURE_COMPLETED`
-- `NEUTRALIZED`
-- `ERROR_STATUS`
-- `PING`
-- `PONG`
-- `SELF_TEST_PING`
-- `ADMIN_COMMAND`
 - `MATCH_CONFIG_ANNOUNCE`
-- `MATCH_CONFIG_REQUEST`
+- `ORGANIZER_HEARTBEAT`
+- `ORGANIZER_STATUS`
 
-## Payload base
+## Paquetes de control
 
-`StatePacket` actual: `26 bytes`.
+`OrganizerControlPacket` es la nueva estructura opcional para:
 
-```text
-protocol_version     : 1 byte
-message_type         : 1 byte
-node_id              : 1 byte
-node_role            : 1 byte
-sequence             : 2 bytes
-owner_state          : 1 byte
-control_state        : 1 byte
-active_team          : 1 byte
-capture_progress     : 1 byte
-token_count          : 2 bytes
-logical_tick         : 4 bytes
-uptime_ms            : 4 bytes
-flags                : 1 byte
-match_game_mode      : 1 byte
-match_active_nodes   : 1 byte
-match_config_rev     : 2 bytes
-match_flags          : 1 byte
-checksum             : 1 byte
-```
+- `CONFIG_PUSH`
+- `CONFIG_ACK`
+- `MATCH_START`
+- `MATCH_STOP`
+- `MATCH_RESET`
+- `ORGANIZER_PING`
 
-## Que resume el payload
+## Compatibilidad
 
-Estado local del nodo:
+- `StatePacket` mantiene tamano estable
+- los nodos de campo actuales pueden seguir ignorando el paquete de control
+- la red no depende del organizador
 
-- owner local
-- control state local
-- progreso
-- tokens locales
+## Estado real
 
-Resumen de configuracion de partida:
-
-- modo de juego anunciado
-- numero de nodos activos
-- revision de configuracion
-- flags de selector local, config lock, organizador presente y nodo activo/habilitado
-
-## Flags
-
-`flags`:
-
-- `degraded_mode`
-- `display_ready`
-- `lora_ready`
-- `self_test_active`
-
-`match_flags`:
-
-- selector local habilitado
-- config bloqueada
-- organizador presente
-- nodo local activo en la partida
-- nodo local habilitado para el modo
-
-## Registro remoto
-
-Cada nodo guarda por remoto:
-
-- conectividad `Fresh/Stale/Offline/Unknown`
-- estado local anunciado por ese nodo
-- resumen de configuracion anunciada por ese nodo
-- `role`
-- si ese nodo es activo o habilitado segun la configuracion local
-
-## Validacion
-
-- version fija de protocolo
-- checksum XOR simple
-- tipo de mensaje conocido
-- `game_mode` conocido
-- orden por `logical_tick`, con desempate por `sequence`
-
-## Uso actual de configuracion por radio
-
-- `MATCH_CONFIG_ANNOUNCE` publica un resumen de configuracion local
-- hoy no existe adopcion obligatoria automatica de esa configuracion
-- el sistema detecta mismatch, pero no entra en consenso fuerte
-
-## Futuro previsto
-
-- sincronizacion de config desde nodo organizador
-- request/response de config
-- CRC mas fuerte
-- ACK selectivo
+- estado compartido: operativo
+- control organizador: modelado, no cerrado

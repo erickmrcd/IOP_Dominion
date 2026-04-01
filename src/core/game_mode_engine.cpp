@@ -10,6 +10,8 @@ void GameModeEngine::begin(const MatchConfig& match_config, const uint8_t local_
   current_config_ = match_config;
   global_state_ = GlobalMatchState{};
   global_state_.game_mode = match_config.game_mode;
+  global_state_.lifecycle_state = match_config.lifecycle_state;
+  global_state_.topology_preset = match_config.topology_preset;
   global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
   global_state_.red_tickets_remaining = match_config.current_red_tickets;
   global_state_.local_node_active = isNodeActiveInMatch(match_config, local_node_id_);
@@ -22,6 +24,8 @@ bool GameModeEngine::setMatchConfig(const MatchConfig& match_config, const uint3
   current_config_ = match_config;
   global_state_ = GlobalMatchState{};
   global_state_.game_mode = match_config.game_mode;
+  global_state_.lifecycle_state = match_config.lifecycle_state;
+  global_state_.topology_preset = match_config.topology_preset;
   global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
   global_state_.red_tickets_remaining = match_config.current_red_tickets;
   global_state_.local_node_active = isNodeActiveInMatch(match_config, local_node_id_);
@@ -38,6 +42,8 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
 
   GlobalMatchState next_state{};
   next_state.game_mode = match_config.game_mode;
+  next_state.lifecycle_state = match_config.lifecycle_state;
+  next_state.topology_preset = match_config.topology_preset;
   next_state.active_node_count = match_config.active_node_count;
   next_state.blue_tickets_remaining = global_state_.blue_tickets_remaining;
   next_state.red_tickets_remaining = global_state_.red_tickets_remaining;

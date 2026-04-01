@@ -168,6 +168,10 @@ bool DistributedState::reviewTimeouts(const uint32_t now_ms) {
 
 MessageType DistributedState::immediateMessageType(const LocalNodeStatus& local_status,
                                                    const SystemEvent& local_event) const {
+  if (local_status.role == NodeRole::Organizer) {
+    return MessageType::ORGANIZER_STATUS;
+  }
+
   if (local_status.self_test_active) {
     return MessageType::SELF_TEST_PING;
   }
@@ -195,6 +199,10 @@ MessageType DistributedState::immediateMessageType(const LocalNodeStatus& local_
 }
 
 MessageType DistributedState::periodicMessageType(const LocalNodeStatus& local_status) const {
+  if (local_status.role == NodeRole::Organizer) {
+    return MessageType::ORGANIZER_HEARTBEAT;
+  }
+
   if (local_status.self_test_active) {
     return MessageType::SELF_TEST_PING;
   }
@@ -326,6 +334,12 @@ RemoteEventType DistributedState::classifyPacketEvent(const MessageType message_
     case MessageType::MATCH_CONFIG_ANNOUNCE:
       return RemoteEventType::MatchConfigReceived;
 
+    case MessageType::ORGANIZER_HEARTBEAT:
+      return RemoteEventType::OrganizerHeartbeatReceived;
+
+    case MessageType::ORGANIZER_STATUS:
+      return RemoteEventType::OrganizerStatusReceived;
+
     case MessageType::STATE_CHANGED:
     case MessageType::CAPTURE_STARTED:
     case MessageType::CAPTURE_PROGRESS:
@@ -345,6 +359,12 @@ RemoteEventType DistributedState::classifyPacketEvent(const MessageType message_
     case MessageType::PONG:
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::CONFIG_PUSH:
+    case MessageType::CONFIG_ACK:
+    case MessageType::MATCH_START:
+    case MessageType::MATCH_STOP:
+    case MessageType::MATCH_RESET:
+    case MessageType::ORGANIZER_PING:
       return RemoteEventType::None;
   }
 

@@ -54,6 +54,23 @@ enum class GameModeType : uint8_t {
   RUSH_OR_SECTOR = 4,
 };
 
+enum class TopologyPreset : uint8_t {
+  Unknown = 0,
+  Linear = 1,
+  HubAndSpoke = 2,
+  Triangle = 3,
+  Custom = 4,
+};
+
+enum class MatchLifecycleState : uint8_t {
+  Idle = 0,
+  Configuring = 1,
+  Ready = 2,
+  Running = 3,
+  Stopped = 4,
+  ResetPending = 5,
+};
+
 enum class MatchStateQuality : uint8_t {
   Unknown = 0,
   Complete = 1,
@@ -74,6 +91,54 @@ enum class ModeSelectionField : uint8_t {
   ActiveNodeCount = 1,
   LocalNodeId = 2,
   Confirm = 3,
+};
+
+enum class ControlSyncState : uint8_t {
+  ObserverOnly = 0,
+  LocalOnly = 1,
+  DraftDirty = 2,
+  PendingBroadcast = 3,
+  AwaitingAck = 4,
+};
+
+enum class UiScreenId : uint8_t {
+  Dashboard = 0,
+  ModeSelect = 1,
+  MatchConfig = 2,
+  NodeMonitor = 3,
+  GlobalStatus = 4,
+  Confirm = 5,
+};
+
+enum class UiNavigationAction : uint8_t {
+  None = 0,
+  OpenDashboard = 1,
+  OpenModeSelect = 2,
+  OpenMatchConfig = 3,
+  OpenNodeMonitor = 4,
+  OpenGlobalStatus = 5,
+  OpenConfirm = 6,
+  NextItem = 7,
+  PreviousItem = 8,
+  Increment = 9,
+  Decrement = 10,
+  ToggleOption = 11,
+  Select = 12,
+  Back = 13,
+  QueueConfigPush = 14,
+  QueueMatchStart = 15,
+  QueueMatchStop = 16,
+  QueueMatchReset = 17,
+  Confirm = 18,
+  Cancel = 19,
+};
+
+enum class TouchEventType : uint8_t {
+  None = 0,
+  Tap = 1,
+  LongPress = 2,
+  SwipeLeft = 3,
+  SwipeRight = 4,
 };
 
 struct ButtonSnapshot {
@@ -105,6 +170,19 @@ struct OutputFrame {
   bool red_area_light_blink = false;
 };
 
+struct TouchPoint {
+  uint16_t x = 0;
+  uint16_t y = 0;
+  bool pressed = false;
+};
+
+struct TouchEvent {
+  TouchEventType type = TouchEventType::None;
+  TouchPoint point{};
+  UiNavigationAction action = UiNavigationAction::None;
+  uint32_t timestamp_ms = 0;
+};
+
 struct NodeDescriptor {
   uint8_t node_id = 0;
   NodeRole role = NodeRole::Point;
@@ -132,6 +210,8 @@ struct MatchConfig {
   uint8_t active_node_count = 0;
   uint8_t active_node_ids[constants::kMaxNetworkNodes]{};
   MatchTopology topology{};
+  TopologyPreset topology_preset = TopologyPreset::Linear;
+  MatchLifecycleState lifecycle_state = MatchLifecycleState::Configuring;
   uint16_t initial_team_tickets = 0;
   uint16_t current_blue_tickets = 0;
   uint16_t current_red_tickets = 0;
@@ -140,9 +220,17 @@ struct MatchConfig {
   uint16_t local_token_count = 0;
   uint32_t local_token_duration_ms = 0;
   uint8_t majority_threshold = 0;
+  uint16_t preparation_time_seconds = 30;
+  uint16_t round_time_limit_seconds = 900;
+  uint16_t reset_grace_seconds = 15;
+  uint8_t mode_flags = 0;
   bool local_selection_enabled = false;
   bool organizer_present = false;
   bool config_locked = false;
+  bool observer_only_mode = false;
+  bool organizer_control_enabled = false;
+  bool config_push_enabled = false;
+  bool allow_match_control = true;
   uint16_t config_revision = 1;
 };
 
@@ -202,14 +290,52 @@ struct NetworkHealthSummary {
   bool degraded = false;
 };
 
+struct NodeRegistryEntry {
+  uint8_t node_id = 0;
+  NodeRole role = NodeRole::Point;
+  bool known = false;
+  bool active_in_match = false;
+  bool enabled_for_mode = false;
+  bool online = false;
+  bool ever_seen = false;
+  NodeConnectivityState connectivity = NodeConnectivityState::Unknown;
+  ControlState reported_state = ControlState::NEUTRAL_IDLE;
+  Team owner = Team::None;
+  Team active_team = Team::None;
+  uint8_t capture_progress_percent = 0;
+  uint16_t token_count = 0;
+  uint32_t freshness_ms = 0;
+  uint32_t last_seen_ms = 0;
+  uint16_t config_revision = 0;
+  bool degraded_mode = false;
+  bool config_mismatch = false;
+  uint8_t flags = 0;
+};
+
+struct NodeRegistrySummary {
+  uint8_t configured_nodes = 0;
+  uint8_t known_nodes = 0;
+  uint8_t fresh_nodes = 0;
+  uint8_t stale_nodes = 0;
+  uint8_t offline_nodes = 0;
+  uint8_t organizer_nodes = 0;
+  bool degraded = false;
+  bool config_mismatch_detected = false;
+};
+
 struct GlobalMatchState {
   GameModeType game_mode = GameModeType::DOMINATION_SIMPLE;
+  MatchLifecycleState lifecycle_state = MatchLifecycleState::Configuring;
   MatchStateQuality quality = MatchStateQuality::Unknown;
   GlobalSuperiorityState superiority = GlobalSuperiorityState::None;
   Team winner = Team::None;
+  TopologyPreset topology_preset = TopologyPreset::Unknown;
   uint8_t active_node_count = 0;
   uint8_t known_active_nodes = 0;
   uint8_t online_active_nodes = 0;
+  uint8_t fresh_nodes = 0;
+  uint8_t stale_nodes = 0;
+  uint8_t offline_nodes = 0;
   uint8_t blue_owned_nodes = 0;
   uint8_t red_owned_nodes = 0;
   uint8_t neutral_nodes = 0;
@@ -222,6 +348,28 @@ struct GlobalMatchState {
   bool local_node_capturable = true;
   bool organizer_present = false;
   bool config_mismatch_detected = false;
+  bool observer_only_mode = false;
+  bool pending_config_changes = false;
+  bool sync_pending = false;
+  bool network_unstable = false;
+  bool control_messages_enabled = false;
+};
+
+struct ControlSessionSnapshot {
+  MatchConfig active_config{};
+  MatchConfig draft_config{};
+  bool has_pending_changes = false;
+  bool applied_locally = false;
+  bool observer_only = false;
+  bool control_messages_enabled = false;
+  bool config_push_enabled = false;
+  bool config_push_requested = false;
+  bool match_start_requested = false;
+  bool match_stop_requested = false;
+  bool match_reset_requested = false;
+  ControlSyncState sync_state = ControlSyncState::ObserverOnly;
+  uint32_t last_local_edit_ms = 0;
+  uint32_t last_push_request_ms = 0;
 };
 
 struct ModeSelectorState {
@@ -339,6 +487,41 @@ inline const char* gameModeShortName(const GameModeType mode) {
   }
 }
 
+inline const char* topologyPresetShortName(const TopologyPreset preset) {
+  switch (preset) {
+    case TopologyPreset::Linear:
+      return "LINE";
+    case TopologyPreset::HubAndSpoke:
+      return "HUB";
+    case TopologyPreset::Triangle:
+      return "TRI";
+    case TopologyPreset::Custom:
+      return "CSTM";
+    case TopologyPreset::Unknown:
+    default:
+      return "UNK";
+  }
+}
+
+inline const char* lifecycleStateShortName(const MatchLifecycleState lifecycle_state) {
+  switch (lifecycle_state) {
+    case MatchLifecycleState::Idle:
+      return "IDLE";
+    case MatchLifecycleState::Configuring:
+      return "CFG";
+    case MatchLifecycleState::Ready:
+      return "READY";
+    case MatchLifecycleState::Running:
+      return "RUN";
+    case MatchLifecycleState::Stopped:
+      return "STOP";
+    case MatchLifecycleState::ResetPending:
+      return "RESET";
+    default:
+      return "UNK";
+  }
+}
+
 inline const char* modeSelectionFieldShortName(const ModeSelectionField field) {
   switch (field) {
     case ModeSelectionField::GameMode:
@@ -381,6 +564,42 @@ inline const char* superiorityShortName(const GlobalSuperiorityState superiority
     case GlobalSuperiorityState::None:
     default:
       return "-";
+  }
+}
+
+inline const char* syncStateShortName(const ControlSyncState sync_state) {
+  switch (sync_state) {
+    case ControlSyncState::ObserverOnly:
+      return "OBS";
+    case ControlSyncState::LocalOnly:
+      return "LOCAL";
+    case ControlSyncState::DraftDirty:
+      return "DIRTY";
+    case ControlSyncState::PendingBroadcast:
+      return "PEND";
+    case ControlSyncState::AwaitingAck:
+      return "ACK";
+    default:
+      return "UNK";
+  }
+}
+
+inline const char* uiScreenShortName(const UiScreenId screen_id) {
+  switch (screen_id) {
+    case UiScreenId::Dashboard:
+      return "DASH";
+    case UiScreenId::ModeSelect:
+      return "MODE";
+    case UiScreenId::MatchConfig:
+      return "CONF";
+    case UiScreenId::NodeMonitor:
+      return "NODES";
+    case UiScreenId::GlobalStatus:
+      return "GLOBAL";
+    case UiScreenId::Confirm:
+      return "ASK";
+    default:
+      return "UNK";
   }
 }
 

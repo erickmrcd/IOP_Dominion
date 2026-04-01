@@ -1,38 +1,33 @@
 # Backlog
 
-## Modos de juego
+## Validacion fisica
 
-- cerrar logica completa de `KING_OF_THE_HILL`
-- cerrar logica completa de `RUSH_OR_SECTOR`
-- permitir nodos especiales multiples en `KOTH`
-- soportar reglas por sector mas ricas
+- fijar panel HMI real
+- fijar controlador tactil real
+- confirmar pinout definitivo del `ESP32-S3`
+- validar LoRa en bancada real con nodos de campo
 
-## Configuracion y organizacion
+## HMI
 
-- sincronizacion real de `MatchConfig` desde nodo organizador
-- `MATCH_CONFIG_REQUEST` funcional
-- lock de configuracion remoto
-- inicio de partida sincronizado
-- persistencia opcional y limpia de configuracion local
+- backend LVGL real
+- widgets tactiles reales
+- flujo de edicion por campo con feedback visual completo
 
-## Red y robustez
+## Control distribuido
 
-- ACK o `PONG` selectivo
-- CRC mas fuerte
-- logs de config mismatch y superioridad por Serial
-- telemetria de RSSI/SNR
-- control de wraparound de `sequence`
+- recepcion de `OrganizerControlPacket`
+- `CONFIG_ACK` real
+- reintentos y expiracion
+- semantica definitiva de `MATCH_START`, `MATCH_STOP`, `MATCH_RESET`
 
-## UI y operacion
+## Observabilidad
 
-- acceso a selector local por patron de arranque adicional, no solo por autostart
-- pantallas adicionales para tickets y calidad global
-- paginacion para mas de 3 nodos visibles
+- telemetria RSSI/SNR
+- logs de mismatch
+- metricas de freshness por nodo
 
-## Potencia y hardware
+## Endurecimiento de modelo
 
-- validar selector local y announce de configuracion en bancada real
-- monitorizacion de LiPo 3S
-- aviso de bateria baja
-- proteccion frente a descarga profunda
-- cierre definitivo de MOSFET/driver para cargas externas
+- topologias custom completas
+- mas validaciones cruzadas de `MatchConfig`
+- pruebas de regresion para `global_match_state`

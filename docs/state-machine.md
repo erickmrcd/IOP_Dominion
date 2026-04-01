@@ -1,5 +1,7 @@
 # State Machine
 
+> Nota de rama: `state_machine` sigue siendo referencia de nodos de campo. En esta rama del organizador no es el centro del runtime ni de la UI.
+
 ## Que sigue siendo local
 
 `state_machine` sigue gobernando solo el comportamiento fisico del punto:

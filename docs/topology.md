@@ -2,53 +2,31 @@
 
 ## Objetivo
 
-La topologia permite desacoplar:
+Mantener una topologia comun de partida compartida por nodos de juego y organizador.
 
-- numero de nodos fisicos maximos
-- nodos activos en la partida actual
-- nodos especiales
-- dependencias entre nodos
+## Presets implementados
 
-## Modelo actual
+- `Linear`
+- `HubAndSpoke`
+- `Triangle`
+- `Custom`
 
-`MatchTopology` contiene `NodeDescriptor` por `node_id` hasta el maximo interno.
+## Datos de topologia
 
-Campos relevantes:
+- `active_node_count`
+- `active_node_ids`
+- `NodeDescriptor`
+- dependencias
+- enlaces
+- contribucion a superioridad
 
-- `active`
-- `capturable`
-- `enabled_for_mode`
-- `contributes_to_superiority`
-- `is_hill`
-- `is_base`
-- `sector_id`
-- `depends_on_node_id`
-- `linked_node_ids[]`
+## Uso en esta rama
 
-## Reglas por defecto
+- la HMI muestra y edita el preset
+- `match_topology` reconstruye los `NodeDescriptor`
+- `game_mode_engine` sigue usando la topologia comun
 
-### `DOMINATION_SIMPLE`
+## Estado real
 
-- todos los nodos activos son capturables
-- todos contribuyen por igual a la partida
-
-### `CONQUEST_SUPERIORITY`
-
-- todos los nodos activos contribuyen a la mayoria
-
-### `KING_OF_THE_HILL`
-
-- el primer nodo activo queda marcado como `is_hill`
-- el resto queda activo, pero no contribuye a superioridad global basica
-
-### `RUSH_OR_SECTOR`
-
-- los nodos activos forman una cadena simple
-- cada nodo depende del anterior mediante `depends_on_node_id`
-- queda como base para sectores reales futuros
-
-## Limitaciones actuales
-
-- no existe editor visual
-- los `active_node_ids` se generan por defecto como `1..N`
-- no existe aun sincronizacion obligatoria de topologia por organizador
+- presets base implementados
+- custom abierto para endurecimiento futuro

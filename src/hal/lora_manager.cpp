@@ -53,6 +53,20 @@ bool LoRaManager::sendPacket(const StatePacket& packet) {
   return sent;
 }
 
+bool LoRaManager::sendControlPacket(const OrganizerControlPacket& packet) {
+  if (!available_ || spi_bus_ == nullptr) {
+    return false;
+  }
+
+  spi_bus_->prepare(SpiDevice::LoRa);
+  LoRa.beginPacket();
+  LoRa.write(reinterpret_cast<const uint8_t*>(&packet), sizeof(packet));
+  const bool sent = (LoRa.endPacket() == 1);
+  LoRa.receive();
+  spi_bus_->release();
+  return sent;
+}
+
 bool LoRaManager::pollReceive(StatePacket& packet) {
   if (!available_ || spi_bus_ == nullptr) {
     return false;

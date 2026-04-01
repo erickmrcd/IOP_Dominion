@@ -34,6 +34,8 @@ enum class RemoteEventType : uint8_t {
   CommRecovered = 6,
   ErrorStatusReceived = 7,
   MatchConfigReceived = 8,
+  OrganizerHeartbeatReceived = 9,
+  OrganizerStatusReceived = 10,
 };
 
 struct RemoteEvent {

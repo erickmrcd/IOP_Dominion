@@ -2,56 +2,38 @@
 
 ## Estado
 
-El pinout siguiente es provisional pero operativo como base de integracion. Debe validarse en bancada con el DevKit y el lote real de modulos antes de declararlo definitivo.
+Pinout provisional del nodo organizador sobre `ESP32-S3`.
 
-## SPI compartido
+## SPI provisional
 
-| Senal | GPIO ESP32 | Uso |
-|---|---:|---|
-| `SCK` | 18 | bus SPI comun |
-| `MISO` | 19 | bus SPI comun |
-| `MOSI` | 23 | bus SPI comun |
-| `CS_DISPLAY` | 13 | chip select pantalla |
-| `RST_DISPLAY` | 16 | reset pantalla |
-| `A0_DC_DISPLAY` | 17 | comando/dato pantalla |
-| `CS_LORA` | 14 | chip select RA-02 |
-| `RST_LORA` | 27 | reset RA-02 |
-| `DIO0_LORA` | 26 | IRQ/payload done RA-02 |
+- `SCK`: `GPIO12`
+- `MISO`: `GPIO13`
+- `MOSI`: `GPIO11`
 
-## Entradas
+## LoRa provisional
 
-| Senal | GPIO ESP32 | Nota |
-|---|---:|---|
-| `BUTTON_BLUE` | 32 | con pull-up interno, activo a nivel bajo |
-| `BUTTON_RED` | 33 | con pull-up interno, activo a nivel bajo |
+- `CS`: `GPIO9`
+- `RESET`: `GPIO8`
+- `DIO0`: `GPIO14`
 
-## Salidas basicas
+## Reserva HMI SPI
 
-| Senal | GPIO ESP32 | Nota |
-|---|---:|---|
-| `OUTPUT_LED_BLUE` | 21 | LED de estado azul |
-| `OUTPUT_LED_RED` | 22 | LED de estado rojo |
-| `OUTPUT_BUZZER` | 25 | control de buzzer/driver |
+- `DISPLAY_CS`: `GPIO10`
+- `DISPLAY_RESET`: `GPIO18`
+- `DISPLAY_DC`: `GPIO17`
 
-## Salidas reservadas
+Nota:
 
-| Senal | GPIO ESP32 | Uso previsto |
-|---|---:|---|
-| reserva azul pulsador | 4 | iluminacion de pulsador azul |
-| reserva roja pulsador | 2 | iluminacion de pulsador roja |
-| reserva azul area | 5 | tira/area azul |
-| reserva roja area | 15 | tira/area roja |
+- el panel HMI final puede no usar este mismo bus fisico
+- esta reserva sirve para no bloquear la arquitectura mientras no haya hardware final
 
-## Advertencias ESP32
+## Touch provisional
 
-- `GPIO2`, `GPIO5` y `GPIO15` participan en strapping: validar comportamiento al arranque antes de cablear la etapa final.
-- evitar conectar cargas que puedan forzar nivel durante boot en los pines reservados.
-- no usar `GPIO34-39` para botones si se espera `pull-up` interno.
+- `I2C_SDA`: `GPIO6`
+- `I2C_SCL`: `GPIO7`
+- `TOUCH_INT`: `GPIO15`
+- `TOUCH_RESET`: `GPIO16`
 
-## Criterio de cambio
+## Reservas heredadas
 
-Si cambia cualquier pin:
-
-1. actualizar `include/config/pinout_config.h`
-2. actualizar este documento
-3. revisar `wiring-bench.md` y `wiring-final.md`
+Las salidas y botones heredados quedan solo como reserva de compatibilidad y no definen la responsabilidad principal del organizador.

@@ -1,94 +1,101 @@
 # Architecture
 
-## Vision global
+## Objetivo de la rama
 
-Cada nodo ejecuta el mismo firmware base sobre ESP32, pero conserva autoridad exclusiva sobre su estado fisico local. El sistema distribuido replica snapshots y deriva estado global de partida, sin meter consenso fuerte ni control remoto directo del punto.
+Esta rama modela un nodo de organizacion opcional para Dominion.
 
-Objetivos:
+Comparte con la rama principal:
 
-- separar logica local, capa distribuida, motor de modos, HAL y UI
-- soportar varios modos en el mismo firmware
-- soportar topologia y numero de nodos activos configurables
-- permitir seleccion local del modo si no existe nodo organizador
-- dejar preparado el futuro soporte de organizacion sin volverlo obligatorio
+- modos de juego
+- `MatchConfig`
+- snapshots y heartbeats
+- topologia
+- estado global derivado
+
+No comparte como foco principal:
+
+- la captura fisica local
+- la UI 128x64 de campo
+- la operacion por botones como interfaz central
 
 ## Capas
 
-### `include/config/`
-
-- pinout
-- hardware fijo
-- tiempos locales y distribuidos
-- flags de compilacion
-- defaults por nodo
-
 ### `include/core/`
 
-- `types.h`: estados locales, remotos, `MatchConfig`, topologia y estado global
-- `events.h`: eventos locales y remotos separados
-- `protocol.h`: payload binario y tipos de mensaje
-- `constants.h`: limites y dimensiones fijas
+- `types.h`: tipos compartidos y estructuras nuevas del organizador
+- `protocol.h`: `StatePacket` compatible y `OrganizerControlPacket` extensible
+- `events.h`: eventos locales/remotos y eventos del organizador
+- `constants.h`: limites comunes
 
 ### `src/core/`
 
-- `state_machine`: comportamiento fisico local del punto
-- `game_logic`: botones, estado local, salidas y broadcast local
-- `token_system`: drenado local del punto
-- `distributed_state`: registro remoto incremental y salud de comunicaciones
-- `match_config`: defaults, nodos activos y topologia
-- `game_mode_engine`: interpretacion global del modo y calculo derivado
-- `local_mode_selector`: selector local simple con botones
+- `distributed_state`: replica incremental de nodos y salud de red
+- `match_config`: modelo comun editable
+- `match_topology`: presets y reconstruccion de topologia
+- `game_mode_engine`: deriva superioridad, tickets y calidad global
+- `node_registry`: vista de monitorizacion de nodos conocida por el organizador
+- `global_match_state`: vista enriquecida para HMI
+- `control_session`: config activa, draft, cambios pendientes y cola de control
 - `scheduler`: ticks periodicos
-
-### `src/hal/`
-
-- transporte LoRa
-- display
-- SPI compartido
-- botones y salidas
 
 ### `src/ui/`
 
-- pantalla principal
-- pantalla de captura
-- resumen remoto
-- selector local de modo
+- `ui_manager`: navegacion HMI y seleccion de pantalla
+- `screen_dashboard`: vista inicial
+- `screen_mode_select`: selector de modos
+- `screen_match_config`: editor basico de partida
+- `screen_node_monitor`: monitor de nodos
+- `screen_global_status`: estado global
+- `screen_confirm`: confirmaciones de control
+
+### `src/hal/`
+
+- `display_manager`: backend HMI provisional
+- `touch_input`: capa abstracta de tactil
+- `lora_manager`: transporte LoRa
+- `spi_bus`: arbitraje del bus SPI compartido con LoRa y futura periferia SPI
 
 ### `src/app/`
 
-- arranque
-- self-test
-- selector local
-- polling LoRa
-- scheduler
-- conexion entre estado local, remoto y global
+- `app`: orquesta UI, sesion de control, replicas remotas y anuncios de red
 
 ## Flujo de datos
 
-1. `buttons` alimenta `game_logic`.
-2. `state_machine` decide solo el punto local.
-3. `distributed_state` replica otros nodos y mantiene conectividad.
-4. `match_config` define nodos activos, topologia y modo.
-5. `game_mode_engine` deriva superioridad, tickets y degradacion global.
-6. `app` decide que enviar por radio y que renderizar en pantalla.
+1. `lora_manager` recibe `StatePacket` de nodos de campo.
+2. `distributed_state` replica esos snapshots sin aplicar reglas de juego.
+3. `game_mode_engine` deriva el estado global compartido.
+4. `node_registry` reorganiza la informacion remota para monitorizacion HMI.
+5. `control_session` mantiene config activa, draft y acciones pendientes.
+6. `global_match_state` enriquece la vista final con red, sync y alertas.
+7. `ui_manager` construye pantallas desde el modelo.
+8. `display_manager` renderiza la vista con backend HMI provisional.
 
 ## Fronteras obligatorias
 
-- `state_machine` no conoce modos globales
-- `game_mode_engine` no toca pines ni drivers
-- `lora_manager` no interpreta reglas de juego
-- `distributed_state` no altera el punto local
-- el selector local cambia `MatchConfig`, no la maquina de estados
+- `ui_manager` no interpreta LoRa ni reglas de radio.
+- `control_session` no toca hardware.
+- `distributed_state` no decide superioridad.
+- `game_mode_engine` no toca HMI.
+- `display_manager` no conoce `MatchConfig`.
+- `touch_input` no edita partida; solo produce acciones.
 
-## Escalabilidad actual
+## Compatibilidad con la rama principal
 
-- maximo interno: `8` nodos
-- visible en UI a la vez: `3` remotos por limitacion de LCD
-- hardware actualmente previsto: `3` nodos de juego y posible `4o` organizador
+- se mantiene `StatePacket` sin romper tamano
+- se mantiene `MATCH_CONFIG_ANNOUNCE`
+- se mantienen `GameModeType`, `MatchConfig` y topologia comun
+- se mantiene el caracter opcional del organizador
 
-## Decisiones clave
+## Estado real
 
-- single-writer por estado local: cada nodo publica solo su punto
-- agregacion global determinista y local a cada nodo
-- degradacion explicita cuando faltan snapshots de nodos activos
-- configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria
+Implementado:
+
+- estructura modular completa del organizador
+- mensajes de control modelados
+- runtime HMI desacoplado
+
+Pendiente:
+
+- backend LVGL real
+- tactil fisico real
+- ACK/reintentos y recepcion completa de control

@@ -1,12 +1,10 @@
 #pragma once
 
-#include <U8x8lib.h>
-
-#include "core/types.h"
+#include "ui/ui_manager.h"
 
 namespace iop {
 
-void renderModeSelectScreen(U8X8& display, const MatchConfig& match_config,
-                            const ModeSelectorState& selector_state);
+void renderModeSelectScreen(UiFrame& frame, const UiDataModel& data_model,
+                            const UiNavigationState& navigation_state);
 
 }  // namespace iop

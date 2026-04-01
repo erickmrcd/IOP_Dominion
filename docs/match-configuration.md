@@ -1,50 +1,68 @@
 # Match Configuration
 
-## Modelo
+## Objetivo
 
-`MatchConfig` describe una partida localmente calculable y distribuible:
+`MatchConfig` sigue siendo el modelo comun de partida. En esta rama se usa como base del organizador y como fuente de compatibilidad con los nodos de campo.
+
+## Campos principales
 
 - `game_mode`
-- `local_node_id`
-- `local_node_role`
 - `active_node_count`
-- `active_node_ids[]`
-- `MatchTopology`
-- tickets iniciales
-- drenado por superioridad
-- configuracion local de tokens
+- `active_node_ids`
+- `topology`
+- `topology_preset`
+- `initial_team_tickets`
+- `current_blue_tickets`
+- `current_red_tickets`
+- `superiority_drain_step`
+- `superiority_drain_interval_ms`
+- `local_token_count`
+- `local_token_duration_ms`
+- `preparation_time_seconds`
+- `round_time_limit_seconds`
+- `reset_grace_seconds`
+- `observer_only_mode`
+- `organizer_control_enabled`
+- `config_push_enabled`
+- `allow_match_control`
 - `config_revision`
-- flags de seleccion local y lock de config
 
-## Defaults actuales
+## Capas de la configuracion
 
-Los defaults salen de `include/config/node_config.h`:
+### Config activa
 
-- modo por defecto: `DOMINATION_SIMPLE`
-- nodos activos por defecto: `3`
-- tickets iniciales de equipo: `100`
-- drenado por superioridad: `1` cada `5000 ms`
+- la usa `distributed_state`
+- la usa `game_mode_engine`
+- se anuncia por `MATCH_CONFIG_ANNOUNCE`
 
-## Revision de configuracion
+### Config draft
 
-- cada confirmacion del selector local incrementa `config_revision`
-- esa revision se anuncia por radio
-- si otro nodo reachable anuncia revision o modo distinto, el sistema marca mismatch de configuracion
+- vive en `control_session`
+- se edita desde la HMI
+- no afecta a la red hasta aplicarla localmente
 
-## Sin nodo organizador
+## Revisionado
 
-- cada nodo puede cargar su `MatchConfig` local
-- el selector local permite editar una configuracion util minima
-- la coherencia multi-nodo depende de que la misma configuracion se seleccione en todos, o de una futura sincronizacion
+- `config_revision` se incrementa al aplicar el draft local
+- sirve para detectar mismatch de configuracion entre nodos
 
-## Con nodo organizador futuro
+## Presets de topologia
 
-Queda preparado para:
+- `Linear`
+- `HubAndSpoke`
+- `Triangle`
+- `Custom`
 
-- anunciar configuracion global
-- fijar `game_mode`
-- fijar nodos activos
-- bloquear configuracion local
-- actuar como observador o arbitro
+## Estado real
 
-Hoy no se fuerza nada de eso.
+Implementado:
+
+- draft local
+- aplicacion local
+- revisionado
+- serializacion parcial a `OrganizerControlPacket`
+
+Pendiente:
+
+- editor tactil completo por campo
+- persistencia si finalmente se decide necesaria
