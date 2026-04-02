@@ -1,147 +1,171 @@
 # IOP Dominion
 
-Base de firmware para un sistema distribuido de captura con ESP32, LCD12864-06D y RA-02, preparada para varios modos de juego, topologia configurable y seleccion local del modo cuando no exista nodo de organizacion.
+Firmware base para nodos de juego distribuidos con ESP32, LCD12864-06D y LoRa RA-02, orientado a captura de puntos, modos de juego escalables y cálculo local de estado global a partir de snapshots replicados.
 
-Hardware fijo por nodo:
+Esta rama (`main`) representa la base de los **nodos de campo**.  
+El **nodo de organización** se desarrolla en una rama separada y no es necesario para que la red de juego funcione.
 
-- ESP32 DevKit clasico con USB-C y CP2102
-- LCD12864-06D monocroma 128x64 SPI con ST7565R
+---
+
+## Hardware base por nodo
+
+Cada nodo de juego está planteado sobre el siguiente hardware:
+
+- ESP32 DevKit clásico con USB-C y CP2102
+- LCD12864-06D monocroma 128x64 SPI con controlador ST7565R
 - LoRa Ai-Thinker RA-02 con SX1278 a 433 MHz
-- bateria LiPo 3S como alimentacion principal
-- un unico bus SPI compartido entre pantalla y LoRa
+- batería LiPo 3S como alimentación principal
+- bus SPI compartido entre pantalla y LoRa
 - salidas de campo previstas mediante MOSFET o driver externo
+
+---
 
 ## Principios del sistema
 
-- cada nodo conserva autoridad sobre su punto fisico local
-- la maquina de estados local no contiene reglas globales de modo
-- el estado global se deriva de snapshots replicados de los nodos activos
-- la red es degradable: si LoRa cae, el punto local sigue siendo jugable
-- el nodo de organizacion futuro queda preparado, pero no es obligatorio
+- cada nodo conserva autoridad sobre su estado físico local
+- la máquina de estados local no contiene reglas globales de partida
+- el estado global se deriva a partir de snapshots replicados de los nodos activos
+- la red es degradable: si LoRa falla, el punto local sigue siendo jugable
+- el nodo de organización futuro es compatible con esta arquitectura, pero no es obligatorio
 
-## Modos preparados
+---
 
-- `DOMINATION_SIMPLE`
-- `CONQUEST_SUPERIORITY`
-- `KING_OF_THE_HILL` como base estructural
-- `RUSH_OR_SECTOR` como base estructural
+## Alcance actual de esta rama
+
+Esta rama está orientada a:
+
+- nodos de captura de campo
+- lógica local de punto
+- capa distribuida básica
+- modos de juego escalables
+- número variable de nodos activos
+- topología configurable
+- selector local de modo cuando no exista nodo de organización
+
+No está orientada a:
+
+- HMI táctil de organización
+- panel de control grande
+- interfaz de árbitro
+- consola de supervisión avanzada
+
+Eso se desarrolla en una rama separada.
+
+---
+
+## Modos de juego
+
+Actualmente el firmware contempla los siguientes modos:
+
+- `DOMINATION_SIMPLE` — base funcional
+- `CONQUEST_SUPERIORITY` — base funcional con cálculo de superioridad global
+- `KING_OF_THE_HILL` — base estructural / implementación parcial
+- `RUSH_OR_SECTOR` — base estructural / implementación parcial
+
+---
 
 ## Escalabilidad
 
-- maximo interno de nodos soportados por arquitectura: `8`
-- nodos activos por partida configurables por `active_node_count`
-- topologia configurable con nodos activos, nodos especiales y dependencias
-- hardware actualmente previsto y documentado para `3` nodos de juego y posible `4o` nodo organizador
+La arquitectura no asume un número fijo de tres nodos.
 
-## Arquitectura
+Soporta:
 
-- `src/app/`: orquestacion general, boot, runtime, selector local y self-test
-- `src/board/`: bring-up fisico y autotest
-- `src/core/`: state machine local, logica local, tokens, capa distribuida, configuracion de partida, motor de modos y selector
-- `src/hal/`: SPI compartido, display, LoRa, botones, salidas, buzzer y LEDs
-- `src/ui/`: pantallas sobrias para 128x64, incluida pantalla de seleccion de modo
-- `include/config/`: configuracion centralizada de nodo, hardware, pinout y flags
-- `include/core/`: tipos, eventos, protocolo y constantes
-- `docs/`: arquitectura, protocolo, modos, topologia, bring-up y backlog
+- máximo interno configurable de nodos (`MAX_NODES`, actualmente planteado en `8`)
+- nodos activos definidos por partida mediante `active_node_count`
+- topología configurable
+- nodos especiales o dependencias según modo de juego
 
-## Capa distribuida actual
+El despliegue actualmente previsto y documentado sigue siendo:
 
-Implementado ya:
+- 3 nodos de juego
+- posible nodo organizador futuro, desarrollado aparte
 
-- tabla remota en memoria con `Fresh`, `Stale`, `Offline`
-- heartbeat periodico
+---
+
+## Arquitectura del repositorio
+
+- `src/app/` — orquestación general, arranque, runtime, selector local y self-test
+- `src/board/` — bring-up físico y autotest
+- `src/core/` — máquina de estados local, lógica local, tokens, capa distribuida, configuración de partida y motor de modos
+- `src/hal/` — SPI compartido, display, LoRa, botones, salidas, buzzer y LEDs
+- `src/ui/` — pantallas para LCD 128x64, incluida la pantalla de selección de modo
+- `include/config/` — configuración centralizada de nodo, hardware, pinout y flags
+- `include/core/` — tipos, eventos, protocolo y constantes
+- `docs/` — arquitectura, protocolo, modos, topología, bring-up y backlog
+
+---
+
+## Capa distribuida
+
+### Implementado ya
+
+- tabla remota en memoria con estados `Fresh`, `Stale` y `Offline`
+- heartbeat periódico
 - snapshot inmediato por cambio local relevante
-- resumen de configuracion de partida dentro del `StatePacket`
-- deteccion de mismatch de configuracion entre nodos
-- calculo local de estado global derivado
+- cálculo local de estado global derivado
+- detección básica de nodos remotos no actualizados
+- soporte estructural para resumen de configuración de partida en mensajes de estado
+- detección de mismatch de configuración entre nodos como base diagnóstica
 
-No implementado aun:
+### No implementado aún
 
 - consenso fuerte
 - nodo maestro obligatorio
-- sincronizacion completa de configuracion desde organizador
-- ACK/reintentos globales
+- reconciliación automática completa de configuración entre nodos
+- sincronización completa desde nodo organizador
+- ACK/reintentos globales endurecidos
+
+---
 
 ## Selector local de modo
 
-Si `IOP_ENABLE_LOCAL_MODE_SELECTOR=1`, el nodo puede abrir un selector local:
+Si `IOP_ENABLE_LOCAL_MODE_SELECTOR=1`, el nodo puede abrir un selector local de configuración.
 
-- automaticamente en arranque si `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`
-- en runtime manteniendo ambos botones durante `kModeSelectorHoldOpenMs` mientras el punto este en `NEUTRAL_IDLE` y no haya organizador presente
+### Apertura del selector
 
-Desde ahi se puede:
+- automática en arranque si `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`
+- en runtime manteniendo ambos botones durante `kModeSelectorHoldOpenMs`, siempre que:
+  - el punto esté en `NEUTRAL_IDLE`
+  - no exista un organizador imponiendo control
+
+### Desde el selector local se puede
 
 - elegir modo de juego
-- elegir numero de nodos activos
-- revisar `node_id` local
-- confirmar la configuracion local
+- elegir número de nodos activos
+- revisar el `node_id` local
+- confirmar la configuración local
 
-La seleccion se usa localmente y se anuncia por radio en `MATCH_CONFIG_ANNOUNCE`. Aun no existe reconciliacion automatica completa entre nodos; eso queda preparado para el futuro nodo de organizacion.
+### Limitación actual
 
-## Configuracion por nodo
+La selección se usa localmente y puede anunciarse por radio en mensajes de configuración, pero todavía **no existe reconciliación automática completa entre todos los nodos**.
+
+---
+
+## Configuración por nodo
 
 Entornos principales de PlatformIO:
 
 - `node1`
 - `node2`
 - `node3`
-- `organizer`
 - `node1_selftest`
 
-Configuracion efectiva:
+Si la rama todavía conserva un entorno `organizer` por arrastre estructural, debe considerarse **provisional** y no representa el nodo de organización final, que se desarrolla en otra rama.
 
-- [node_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/node_config.h)
-- [pinout_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/pinout_config.h)
-- [feature_flags.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/feature_flags.h)
-- [app_config.h](/c:/Users/erick/Documents/IOP_Dominion/include/config/app_config.h)
+Archivos principales de configuración:
 
-## Compilacion
+- [`include/config/node_config.h`](include/config/node_config.h)
+- [`include/config/pinout_config.h`](include/config/pinout_config.h)
+- [`include/config/feature_flags.h`](include/config/feature_flags.h)
+- [`include/config/app_config.h`](include/config/app_config.h)
+
+---
+
+## Compilación
 
 ```bash
 pio run -e node1
 pio run -e node2
 pio run -e node3
-pio run -e organizer
 pio run -e node1_selftest
 pio test -e native_test
-```
-
-## Estado actual
-
-Preparado ya:
-
-- pinout centralizado para ESP32
-- SPI compartido encapsulado
-- protocolo LoRa con snapshots de estado y resumen de configuracion de partida
-- `distributed_state` como registro remoto incremental
-- `match_config` y `game_mode_engine` para modos de juego y estado global
-- selector local de modo por feature flag
-- UI 128x64 con modo actual, superioridad y resumen remoto
-- base de tests nativos para protocolo, timeout, superioridad y selector
-
-Pendiente de validacion fisica:
-
-- validar en bancada los mensajes `MATCH_CONFIG_ANNOUNCE`
-- validar mismatch de configuracion en dos nodos reales
-- confirmar comportamiento del selector local con botones y LCD reales
-- medir estabilidad del rail 3.3V durante TX del RA-02
-- confirmar el perfil final de la LCD12864-06D en U8x8/U8g2
-
-Pendiente de endurecimiento futuro:
-
-- sincronizacion real de configuracion desde nodo organizador
-- persistencia limpia de configuracion si finalmente se necesita
-- logs de red y metricas RSSI/SNR
-- endurecimiento de tickets globales frente a ausencia de sincronizacion temporal comun
-- logica completa de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`
-
-## Documentacion clave
-
-- [architecture.md](/c:/Users/erick/Documents/IOP_Dominion/docs/architecture.md)
-- [game-modes.md](/c:/Users/erick/Documents/IOP_Dominion/docs/game-modes.md)
-- [match-configuration.md](/c:/Users/erick/Documents/IOP_Dominion/docs/match-configuration.md)
-- [topology.md](/c:/Users/erick/Documents/IOP_Dominion/docs/topology.md)
-- [lora-protocol.md](/c:/Users/erick/Documents/IOP_Dominion/docs/lora-protocol.md)
-- [state-machine.md](/c:/Users/erick/Documents/IOP_Dominion/docs/state-machine.md)
-- [ui-layout.md](/c:/Users/erick/Documents/IOP_Dominion/docs/ui-layout.md)
-- [bringup-plan.md](/c:/Users/erick/Documents/IOP_Dominion/docs/bringup-plan.md)
