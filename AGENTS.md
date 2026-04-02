@@ -1,10 +1,17 @@
 # AGENTS.md
 
+## Alcance de la rama
+
+- `feature/game-nodes-core` representa la linea de trabajo de nodos de campo.
+- Tratar la rama como firmware de captura local, red distribuida y UI de punto.
+- No recentrar la rama en la HMI del nodo de organizacion ni en el plano central de control.
+- Mantener compatibilidad con el nodo de organizacion mediante protocolo, configuracion y topologia compartidos.
+
 ## Hardware base fijo
 
-- Mantener como hardware objetivo el ESP32 DevKit clasico con CP2102, la LCD12864-06D ST7565R SPI y el RA-02 SX1278 a 433 MHz.
+- Mantener como hardware objetivo el `ESP32 DevKit` clasico con `CP2102`, la `LCD12864-06D` con `ST7565R` y el `RA-02` con `SX1278` a `433 MHz`.
+- Mantener un unico bus SPI compartido entre display y LoRa.
 - No proponer sustituciones de hardware salvo como mejora futura no implementada y claramente separada.
-- Asumir un unico bus SPI compartido entre display y LoRa.
 
 ## Reglas de arquitectura
 
@@ -14,29 +21,31 @@
 - Mantener la configuracion por nodo en `include/config/node_config.h`.
 - Mantener el protocolo LoRa en `include/core/protocol.h` y el transporte radio en `src/hal/lora_manager.*`.
 - Mantener el arbitraje del SPI compartido en `src/hal/spi_bus.*`.
-- Mantener la capa distribuida incremental: `distributed_state` replica nodos; `game_mode_engine` deriva estado global.
+- Mantener la capa distribuida incremental: `distributed_state` replica nodos y `game_mode_engine` deriva estado global.
+- Mantener el selector local como interfaz embarcada de servicio y configuracion de campo.
 
 ## Cambios que obligan documentacion
 
 - Si cambia el pinout, actualizar `docs/pinout.md`, `docs/wiring-bench.md` y `docs/wiring-final.md`.
 - Si cambia bring-up o self-test, actualizar `docs/bringup-plan.md` y `docs/troubleshooting.md`.
 - Si cambia la maquina de estados local o tiempos fisicos, actualizar `docs/state-machine.md`.
-- Si cambia la UI 128x64 o el selector local, actualizar `docs/ui-layout.md`.
+- Si cambia la UI `128x64` o el selector local, actualizar `docs/ui-layout.md`.
 - Si cambia protocolo o payload LoRa, actualizar `docs/lora-protocol.md` y `examples/sample_payloads.md`.
 - Si cambia `MatchConfig`, modos o topologia, actualizar `docs/game-modes.md`, `docs/match-configuration.md` y `docs/topology.md`.
+- Si cambia la relacion funcional con el nodo de organizacion, actualizar `README.md` y `AGENTS.md` de esta rama.
 
 ## Criterios tecnicos
 
 - Priorizar PlatformIO y compatibilidad realista con ESP32.
-- Evitar `String` dinamico salvo necesidad justificada.
+- Evitar `String` dinamico. Priorizar buffers y estructuras estaticas.
 - Mantener la HAL sobria y encapsulada.
-- No asumir que el ESP32 movera cargas de potencia directamente.
-- Documentar cualquier salida de campo como controlada por MOSFET o driver externo.
+- No asumir que el ESP32 mueve cargas de potencia directamente.
+- Documentar cualquier salida de campo como controlada por `MOSFET` o driver externo.
 - Mantener la arquitectura escalable a mas nodos sin hardcodear siempre `3`.
 
 ## Validacion fisica
 
-- Tratar el pinout actual como provisional hasta bancada.
+- Tratar el pinout actual como pendiente de validacion en bancada.
 - No fijar como definitivo el perfil del LCD sin prueba fisica del modulo concreto.
 - Considerar sensibles los pines de strapping del ESP32 si se reutilizan como reservas de salida.
-- Marcar como provisional cualquier comportamiento de sincronizacion de configuracion no validado en radio real.
+- Tratar como pendiente de validacion cualquier sincronizacion de configuracion no probada en radio real.
