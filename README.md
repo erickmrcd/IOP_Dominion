@@ -82,4 +82,22 @@ Las ramas activas comparten el mismo contrato conceptual:
 - la derivacion de estado global mediante `game_mode_engine`
 - el criterio de escalabilidad a mas nodos sin fijar la arquitectura a `3`
 
+<<<<<<< HEAD
 La separacion por ramas distribuye responsabilidades. No divide el sistema en productos independientes.
+=======
+Tambien comparten limitaciones actuales:
+
+- la validacion fisica de radio, pinout y LCD sigue siendo parcial
+- no hay consenso fuerte ni coordinacion distribuida endurecida
+- la sincronizacion completa desde un organizador sigue siendo trabajo en curso
+
+## Documentacion comun recomendada
+
+- [`docs/architecture.md`](docs/architecture.md)
+- [`docs/game-modes.md`](docs/game-modes.md)
+- [`docs/match-configuration.md`](docs/match-configuration.md)
+- [`docs/topology.md`](docs/topology.md)
+- [`docs/lora-protocol.md`](docs/lora-protocol.md)
+- [`docs/bringup-plan.md`](docs/bringup-plan.md)
+- [`docs/troubleshooting.md`](docs/troubleshooting.md)
+>>>>>>> 2ae55277e4b6437d5097393cf37f25e5d53137be
