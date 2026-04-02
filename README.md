@@ -82,7 +82,6 @@ Las ramas activas comparten el mismo contrato conceptual:
 - la derivacion de estado global mediante `game_mode_engine`
 - el criterio de escalabilidad a mas nodos sin fijar la arquitectura a `3`
 
-<<<<<<< HEAD
 La separacion por ramas distribuye responsabilidades. No divide el sistema en productos independientes.
 =======
 Tambien comparten limitaciones actuales:
@@ -100,4 +99,3 @@ Tambien comparten limitaciones actuales:
 - [`docs/lora-protocol.md`](docs/lora-protocol.md)
 - [`docs/bringup-plan.md`](docs/bringup-plan.md)
 - [`docs/troubleshooting.md`](docs/troubleshooting.md)
->>>>>>> 2ae55277e4b6437d5097393cf37f25e5d53137be
