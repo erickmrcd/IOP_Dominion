@@ -7,45 +7,85 @@ namespace iop {
 void GameModeEngine::begin(const MatchConfig& match_config, const uint8_t local_node_id,
                            const uint32_t now_ms) {
   local_node_id_ = local_node_id;
+  resetDerivedState(match_config, now_ms);
+}
+
+bool GameModeEngine::setMatchConfig(const MatchConfig& match_config, const uint32_t now_ms) {
+  resetDerivedState(match_config, now_ms);
+  return true;
+}
+
+void GameModeEngine::resetDerivedState(const MatchConfig& match_config, const uint32_t now_ms) {
   current_config_ = match_config;
   global_state_ = GlobalMatchState{};
   global_state_.game_mode = match_config.game_mode;
-  global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
-  global_state_.red_tickets_remaining = match_config.current_red_tickets;
+  global_state_.winning_score = (match_config.winning_score == 0U) ? 3U : match_config.winning_score;
   global_state_.local_node_active = isNodeActiveInMatch(match_config, local_node_id_);
   global_state_.local_node_capturable = isNodeEnabledForMode(match_config, local_node_id_);
+
+  if (gameModeUsesTicketDrain(match_config.game_mode)) {
+    global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
+    global_state_.red_tickets_remaining = match_config.current_red_tickets;
+  }
+
+  resetScoreTracking();
   last_drain_tick_ms_ = now_ms;
   last_drain_source_ = GlobalSuperiorityState::None;
 }
 
-bool GameModeEngine::setMatchConfig(const MatchConfig& match_config, const uint32_t now_ms) {
-  current_config_ = match_config;
-  global_state_ = GlobalMatchState{};
-  global_state_.game_mode = match_config.game_mode;
-  global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
-  global_state_.red_tickets_remaining = match_config.current_red_tickets;
-  global_state_.local_node_active = isNodeActiveInMatch(match_config, local_node_id_);
-  global_state_.local_node_capturable = isNodeEnabledForMode(match_config, local_node_id_);
-  last_drain_tick_ms_ = now_ms;
-  last_drain_source_ = GlobalSuperiorityState::None;
-  return true;
+bool GameModeEngine::matchConfigChanged(const MatchConfig& match_config) const {
+  if (current_config_.game_mode != match_config.game_mode ||
+      current_config_.active_node_count != match_config.active_node_count ||
+      current_config_.config_revision != match_config.config_revision ||
+      current_config_.local_node_id != match_config.local_node_id ||
+      current_config_.winning_score != match_config.winning_score) {
+    return true;
+  }
+
+  for (uint8_t i = 0; i < constants::kMaxNetworkNodes; ++i) {
+    if (current_config_.active_node_ids[i] != match_config.active_node_ids[i]) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void GameModeEngine::resetScoreTracking() {
+  for (uint8_t i = 0; i < constants::kMaxNetworkNodes; ++i) {
+    tracked_owner_by_node_[i] = Team::None;
+    tracked_owner_valid_by_node_[i] = false;
+  }
 }
 
 bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStatus& local_status,
                             const RemoteNodeStatus* remote_statuses, const size_t remote_count,
                             const uint32_t now_ms) {
+  const bool config_changed = matchConfigChanged(match_config);
+  if (config_changed) {
+    resetDerivedState(match_config, now_ms);
+  }
+
   current_config_ = match_config;
 
   GlobalMatchState next_state{};
   next_state.game_mode = match_config.game_mode;
+  next_state.winning_score = (match_config.winning_score == 0U) ? 3U : match_config.winning_score;
   next_state.active_node_count = match_config.active_node_count;
-  next_state.blue_tickets_remaining = global_state_.blue_tickets_remaining;
-  next_state.red_tickets_remaining = global_state_.red_tickets_remaining;
+  next_state.blue_score = global_state_.blue_score;
+  next_state.red_score = global_state_.red_score;
+  next_state.blue_tickets_remaining =
+      gameModeUsesTicketDrain(match_config.game_mode) ? global_state_.blue_tickets_remaining : 0U;
+  next_state.red_tickets_remaining =
+      gameModeUsesTicketDrain(match_config.game_mode) ? global_state_.red_tickets_remaining : 0U;
   next_state.local_node_active = isNodeActiveInMatch(match_config, local_status.node_id);
   next_state.local_node_capturable =
       isNodeCapturable(local_status.node_id, match_config, local_status, remote_statuses,
                        remote_count);
   next_state.organizer_present = (local_status.role == NodeRole::Organizer);
+
+  Team observed_owners[constants::kMaxNetworkNodes]{};
+  bool observed_owner_valid[constants::kMaxNetworkNodes]{};
 
   bool saw_stale = false;
   bool saw_missing = false;
@@ -55,6 +95,11 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
     NodeConnectivityState connectivity = NodeConnectivityState::Unknown;
     const Team owner =
         ownerForNode(node_id, match_config, local_status, remote_statuses, remote_count, connectivity);
+    const uint8_t node_index = remoteIndexFromNodeId(node_id);
+    const bool owner_known =
+        (node_id == local_status.node_id) || remoteNodeIsReachable(connectivity);
+    observed_owners[node_index] = owner;
+    observed_owner_valid[node_index] = owner_known;
 
     if (connectivity == NodeConnectivityState::Fresh) {
       ++next_state.known_active_nodes;
@@ -104,10 +149,11 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
   next_state.degraded = (next_state.quality != MatchStateQuality::Complete);
 
   switch (match_config.game_mode) {
-    case GameModeType::DOMINATION_SIMPLE:
+    case GameModeType::ESCALATION:
       next_state.superiority = GlobalSuperiorityState::None;
       next_state.blue_drain_per_interval = 0;
       next_state.red_drain_per_interval = 0;
+      applyEscalationScore(match_config, observed_owners, observed_owner_valid, next_state);
       break;
 
     case GameModeType::CONQUEST_SUPERIORITY:
@@ -162,7 +208,18 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
 
   applyTicketDrain(match_config, next_state, now_ms);
 
-  if (next_state.blue_tickets_remaining == 0U && next_state.red_tickets_remaining > 0U) {
+  const bool score_victory_mode =
+      gameModeUsesGlobalScore(match_config.game_mode) && next_state.winning_score > 0U;
+  const bool blue_reached_score = score_victory_mode &&
+                                  next_state.blue_score >= next_state.winning_score;
+  const bool red_reached_score = score_victory_mode &&
+                                 next_state.red_score >= next_state.winning_score;
+
+  if (blue_reached_score && !red_reached_score) {
+    next_state.winner = Team::Blue;
+  } else if (red_reached_score && !blue_reached_score) {
+    next_state.winner = Team::Red;
+  } else if (next_state.blue_tickets_remaining == 0U && next_state.red_tickets_remaining > 0U) {
     next_state.winner = Team::Red;
   } else if (next_state.red_tickets_remaining == 0U && next_state.blue_tickets_remaining > 0U) {
     next_state.winner = Team::Blue;
@@ -171,10 +228,14 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
   }
 
   const bool changed =
+      config_changed ||
       next_state.game_mode != global_state_.game_mode ||
       next_state.quality != global_state_.quality ||
       next_state.superiority != global_state_.superiority ||
       next_state.winner != global_state_.winner ||
+      next_state.blue_score != global_state_.blue_score ||
+      next_state.red_score != global_state_.red_score ||
+      next_state.winning_score != global_state_.winning_score ||
       next_state.blue_owned_nodes != global_state_.blue_owned_nodes ||
       next_state.red_owned_nodes != global_state_.red_owned_nodes ||
       next_state.blue_tickets_remaining != global_state_.blue_tickets_remaining ||
@@ -248,6 +309,45 @@ bool GameModeEngine::isNodeCapturable(const uint8_t node_id, const MatchConfig& 
                    remote_count, dependency_connectivity);
   return dependency_connectivity == NodeConnectivityState::Fresh &&
          dependency_owner != Team::None;
+}
+
+void GameModeEngine::applyEscalationScore(const MatchConfig& match_config,
+                                          const Team* observed_owners,
+                                          const bool* observed_owner_valid,
+                                          GlobalMatchState& next_state) {
+  if (!gameModeUsesGlobalScore(match_config.game_mode)) {
+    return;
+  }
+
+  for (uint8_t i = 0; i < match_config.active_node_count; ++i) {
+    const uint8_t node_id = match_config.active_node_ids[i];
+    const uint8_t node_index = remoteIndexFromNodeId(node_id);
+    if (!observed_owner_valid[node_index]) {
+      continue;
+    }
+
+    const Team observed_owner = observed_owners[node_index];
+    if (!tracked_owner_valid_by_node_[node_index]) {
+      tracked_owner_by_node_[node_index] = observed_owner;
+      tracked_owner_valid_by_node_[node_index] = true;
+      continue;
+    }
+
+    if (tracked_owner_by_node_[node_index] == observed_owner) {
+      continue;
+    }
+
+    tracked_owner_by_node_[node_index] = observed_owner;
+    if (global_state_.winner != Team::None || observed_owner == Team::None) {
+      continue;
+    }
+
+    if (observed_owner == Team::Blue) {
+      ++next_state.blue_score;
+    } else if (observed_owner == Team::Red) {
+      ++next_state.red_score;
+    }
+  }
 }
 
 bool GameModeEngine::applyTicketDrain(const MatchConfig& match_config, GlobalMatchState& next_state,

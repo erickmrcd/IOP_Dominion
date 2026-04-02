@@ -27,10 +27,11 @@ Campos relevantes:
 
 ## Reglas por defecto
 
-### `DOMINATION_SIMPLE`
+### `ESCALATION`
 
 - todos los nodos activos son capturables
 - todos contribuyen por igual a la partida
+- cada cambio de ownership hacia azul o rojo puede producir un punto global derivado
 
 ### `CONQUEST_SUPERIORITY`
 

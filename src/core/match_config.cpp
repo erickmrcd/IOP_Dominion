@@ -72,6 +72,7 @@ void buildDefaultMatchConfig(MatchConfig& match_config, const uint8_t local_node
   match_config.local_node_id = local_node_id;
   match_config.local_node_role = local_role;
   match_config.active_node_count = config::node::current().default_active_node_count;
+  match_config.winning_score = config::node::current().winning_score;
   match_config.initial_team_tickets = config::node::current().initial_team_tickets;
   match_config.current_blue_tickets = match_config.initial_team_tickets;
   match_config.current_red_tickets = match_config.initial_team_tickets;

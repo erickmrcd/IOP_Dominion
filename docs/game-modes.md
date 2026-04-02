@@ -14,19 +14,22 @@ La state machine local decide:
 El motor de modos interpreta globalmente:
 
 - cuantos nodos activos controla cada equipo
+- cuantos puntos globales acumula cada equipo
 - si existe superioridad
+- si existe condicion de victoria
 - si hay drenado global de tickets
 - si la calidad del snapshot global es suficiente
 - si el nodo local queda capturable segun topologia y modo
 
 ## Modos preparados
 
-### `DOMINATION_SIMPLE`
+### `ESCALATION`
 
-- baseline distribuido
-- cada punto mantiene su comportamiento local normal
-- sin drenado global complejo
-- sirve para pruebas de red y topologia basica
+- modo operativo base actual
+- cada captura completada que deja un nodo en `BLUE_OWNED` o `RED_OWNED` otorga `1` punto al equipo resultante
+- el score global se deriva observando transiciones de ownership por nodo activo
+- el primer equipo que alcance `winning_score`, hoy `3`, gana la partida
+- no hay drenado de tickets en este modo
 
 ### `CONQUEST_SUPERIORITY`
 
@@ -68,6 +71,9 @@ Estados posibles:
 
 ## Limitaciones actuales
 
+- el score de `ESCALATION` se reinicia al cambiar `MatchConfig` o reiniciar el nodo
+- aun no existe payload dedicado para sincronizar score o victoria por radio; el motor los deriva localmente
+- si ambos equipos alcanzaran el umbral en el mismo lote derivado de snapshots, hoy no existe arbitraje fuerte del desempate
 - los tickets globales son una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
 - `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final

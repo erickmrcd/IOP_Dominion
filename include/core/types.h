@@ -48,7 +48,7 @@ using RemoteNodeHealth = NodeConnectivityState;
 
 enum class GameModeType : uint8_t {
   Unknown = 0,
-  DOMINATION_SIMPLE = 1,
+  ESCALATION = 1,
   CONQUEST_SUPERIORITY = 2,
   KING_OF_THE_HILL = 3,
   RUSH_OR_SECTOR = 4,
@@ -126,12 +126,13 @@ struct MatchTopology {
 };
 
 struct MatchConfig {
-  GameModeType game_mode = GameModeType::DOMINATION_SIMPLE;
+  GameModeType game_mode = GameModeType::ESCALATION;
   uint8_t local_node_id = 0;
   NodeRole local_node_role = NodeRole::Point;
   uint8_t active_node_count = 0;
   uint8_t active_node_ids[constants::kMaxNetworkNodes]{};
   MatchTopology topology{};
+  uint8_t winning_score = 3;
   uint16_t initial_team_tickets = 0;
   uint16_t current_blue_tickets = 0;
   uint16_t current_red_tickets = 0;
@@ -203,10 +204,13 @@ struct NetworkHealthSummary {
 };
 
 struct GlobalMatchState {
-  GameModeType game_mode = GameModeType::DOMINATION_SIMPLE;
+  GameModeType game_mode = GameModeType::ESCALATION;
   MatchStateQuality quality = MatchStateQuality::Unknown;
   GlobalSuperiorityState superiority = GlobalSuperiorityState::None;
   Team winner = Team::None;
+  uint8_t blue_score = 0;
+  uint8_t red_score = 0;
+  uint8_t winning_score = 3;
   uint8_t active_node_count = 0;
   uint8_t known_active_nodes = 0;
   uint8_t online_active_nodes = 0;
@@ -325,8 +329,8 @@ inline const char* controlStateShortName(const ControlState state) {
 
 inline const char* gameModeShortName(const GameModeType mode) {
   switch (mode) {
-    case GameModeType::DOMINATION_SIMPLE:
-      return "DOM";
+    case GameModeType::ESCALATION:
+      return "ESCL";
     case GameModeType::CONQUEST_SUPERIORITY:
       return "CONQ";
     case GameModeType::KING_OF_THE_HILL:
@@ -337,6 +341,14 @@ inline const char* gameModeShortName(const GameModeType mode) {
     default:
       return "UNK";
   }
+}
+
+constexpr bool gameModeUsesGlobalScore(const GameModeType mode) {
+  return mode == GameModeType::ESCALATION;
+}
+
+constexpr bool gameModeUsesTicketDrain(const GameModeType mode) {
+  return mode == GameModeType::CONQUEST_SUPERIORITY;
 }
 
 inline const char* modeSelectionFieldShortName(const ModeSelectionField field) {

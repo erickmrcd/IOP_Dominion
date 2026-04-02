@@ -39,16 +39,26 @@ void renderCaptureScreen(U8X8& display, const LocalNodeStatus& status,
     snprintf(line4, sizeof(line4), "NET LOCAL FAIL");
   } else if (global_match_state.config_mismatch_detected) {
     snprintf(line4, sizeof(line4), "CFG MISMATCH");
+  } else if (global_match_state.winner != Team::None) {
+    snprintf(line4, sizeof(line4), "%s WINS %u-%u", teamLongName(global_match_state.winner),
+             global_match_state.blue_score, global_match_state.red_score);
   } else if (!global_match_state.local_node_capturable) {
     snprintf(line4, sizeof(line4), "MODE LOCKED");
   } else if (network_summary.offline_nodes > 0) {
     snprintf(line4, sizeof(line4), "NET OFFLINE %u", network_summary.offline_nodes);
   } else if (network_summary.stale_nodes > 0) {
     snprintf(line4, sizeof(line4), "NET STALE %u", network_summary.stale_nodes);
-  } else if (status.state == ControlState::BLUE_OWNED) {
+  } else if (gameModeUsesGlobalScore(match_config.game_mode) &&
+             (status.state == ControlState::NEUTRAL_IDLE || isOwnedState(status.state))) {
+    snprintf(line4, sizeof(line4), "B%u R%u W%u %s", global_match_state.blue_score,
+             global_match_state.red_score, global_match_state.winning_score,
+             matchQualityShortName(global_match_state.quality));
+  } else if (status.state == ControlState::BLUE_OWNED &&
+             gameModeUsesTicketDrain(match_config.game_mode)) {
     snprintf(line4, sizeof(line4), "BT%03u RT%03u", global_match_state.blue_tickets_remaining,
              global_match_state.red_tickets_remaining);
-  } else if (status.state == ControlState::RED_OWNED) {
+  } else if (status.state == ControlState::RED_OWNED &&
+             gameModeUsesTicketDrain(match_config.game_mode)) {
     snprintf(line4, sizeof(line4), "BT%03u RT%03u", global_match_state.blue_tickets_remaining,
              global_match_state.red_tickets_remaining);
   } else if (status.state == ControlState::SIGNALING_CAPTURE_COMPLETE) {

@@ -345,6 +345,9 @@ RemoteEventType DistributedState::classifyPacketEvent(const MessageType message_
     case MessageType::PONG:
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::POINT_AWARDED:
+    case MessageType::MATCH_SCORE_UPDATE:
+    case MessageType::MATCH_WON:
       return RemoteEventType::None;
   }
 

@@ -41,7 +41,7 @@ La rama mantiene el contrato de integracion con el nodo de organizacion mediante
 
 Estado actual por modo:
 
-- `DOMINATION_SIMPLE`: base funcional
+- `ESCALATION`: funcional con score global y victoria a `3`
 - `CONQUEST_SUPERIORITY`: funcional con estado global derivado
 - `KING_OF_THE_HILL`: base estructural parcial
 - `RUSH_OR_SECTOR`: base estructural parcial
@@ -62,7 +62,7 @@ Reglas estructurales de la rama:
 
 - la logica local del punto permanece separada del hardware
 - `distributed_state` replica nodos conocidos
-- `game_mode_engine` deriva estado global a partir de snapshots
+- `game_mode_engine` deriva estado global, score y victoria a partir de snapshots
 - la logica de modos globales no reside dentro de `state_machine`
 
 ## Compilacion
@@ -94,14 +94,16 @@ Implementado:
 - protocolo LoRa comun y snapshots de estado
 - `distributed_state` como replica incremental de nodos
 - `match_config` y `game_mode_engine` para configuracion y estado global
+- `ESCALATION` como modo base operativo con marcador por equipos
 - selector local de servicio
 - UI `128x64` para estado local y resumen remoto
-- base de tests nativos para protocolo, timeout, superioridad y selector
+- base de tests nativos para protocolo, timeout, `ESCALATION`, superioridad y selector
 
 Estado parcial:
 
 - logica completa de `KING_OF_THE_HILL`
 - logica completa de `RUSH_OR_SECTOR`
+- emision y adopcion distribuida de mensajes globales de score o victoria
 - sincronizacion endurecida de configuracion con el nodo de organizacion
 - diagnostico de red con metricas ampliadas
 
@@ -116,7 +118,8 @@ Estado parcial:
 ## Endurecimiento futuro
 
 - sincronizacion distribuida de configuracion con trazabilidad de cambios
+- payload dedicado para `POINT_AWARDED`, `MATCH_SCORE_UPDATE` y `MATCH_WON`
 - `ACK` y reintentos globales
 - telemetria de red con `RSSI` y `SNR`
-- endurecimiento de temporizacion y consistencia del estado global
+- endurecimiento de temporizacion, score y consistencia del estado global
 - cierre funcional de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`

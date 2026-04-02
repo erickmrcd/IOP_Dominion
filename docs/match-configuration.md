@@ -10,6 +10,7 @@
 - `active_node_count`
 - `active_node_ids[]`
 - `MatchTopology`
+- `winning_score`
 - tickets iniciales
 - drenado por superioridad
 - configuracion local de tokens
@@ -20,10 +21,16 @@
 
 Los defaults salen de `include/config/node_config.h`:
 
-- modo por defecto: `DOMINATION_SIMPLE`
+- modo por defecto: `ESCALATION`
+- score objetivo por defecto: `3`
 - nodos activos por defecto: `3`
 - tickets iniciales de equipo: `100`
 - drenado por superioridad: `1` cada `5000 ms`
+
+Notas:
+
+- `winning_score` gobierna la victoria derivada en `ESCALATION`
+- los tickets siguen aplicando solo a `CONQUEST_SUPERIORITY`
 
 ## Revision de configuracion
 

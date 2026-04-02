@@ -37,7 +37,7 @@ token_count        = 100
 logical_tick       = 7
 uptime_ms          = 53210
 flags              = display_ready | lora_ready
-match_game_mode    = DOMINATION_SIMPLE
+match_game_mode    = ESCALATION
 match_active_nodes = 3
 match_config_rev   = 1
 match_flags        = local_selection_enabled | local_node_active | local_node_enabled
@@ -67,5 +67,13 @@ owner_state        = None
 control_state      = BLUE_CAPTURING
 active_team        = Blue
 capture_progress   = 0
-match_game_mode    = CONQUEST_SUPERIORITY
+match_game_mode    = ESCALATION
 ```
+
+Mensajes reservados para extensiones futuras:
+
+- `POINT_AWARDED`
+- `MATCH_SCORE_UPDATE`
+- `MATCH_WON`
+
+Hoy quedan preparados en el enum de protocolo, pero el `StatePacket` actual no lleva aun el marcador global serializado.

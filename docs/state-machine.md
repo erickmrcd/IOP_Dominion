@@ -13,6 +13,7 @@
 ## Que NO vive aqui
 
 - reglas de superioridad global
+- score global y condicion de victoria
 - topologia de partida
 - activacion o no de sectores
 - tickets globales
@@ -59,6 +60,7 @@ No se inyectan en `state_machine`.
 ## Relacion con modos globales
 
 - `game_mode_engine` puede exponer `local_node_capturable`
+- en `ESCALATION`, el cambio de owner local alimenta score global derivado, pero no decide la victoria por si solo
 - hoy esa capturabilidad queda reflejada en estado global y UI
 - la state machine local no bloquea aun los botones segun topologia compleja
 - eso evita mezclar logica global con la fisica local del punto

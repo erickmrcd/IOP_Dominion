@@ -114,7 +114,7 @@ void LocalModeSelector::cycleMode() {
   do {
     switch (next_mode) {
       case GameModeType::Unknown:
-      case GameModeType::DOMINATION_SIMPLE:
+      case GameModeType::ESCALATION:
         next_mode = GameModeType::CONQUEST_SUPERIORITY;
         break;
       case GameModeType::CONQUEST_SUPERIORITY:
@@ -125,7 +125,7 @@ void LocalModeSelector::cycleMode() {
         break;
       case GameModeType::RUSH_OR_SECTOR:
       default:
-        next_mode = GameModeType::DOMINATION_SIMPLE;
+        next_mode = GameModeType::ESCALATION;
         break;
     }
   } while (next_mode == GameModeType::CONQUEST_SUPERIORITY &&

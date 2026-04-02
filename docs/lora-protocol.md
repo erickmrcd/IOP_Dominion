@@ -29,10 +29,13 @@
 - `ADMIN_COMMAND`
 - `MATCH_CONFIG_ANNOUNCE`
 - `MATCH_CONFIG_REQUEST`
+- `POINT_AWARDED`
+- `MATCH_SCORE_UPDATE`
+- `MATCH_WON`
 
 ## Payload base
 
-`StatePacket` actual: `26 bytes`.
+`StatePacket` actual: `27 bytes`.
 
 ```text
 protocol_version     : 1 byte
@@ -111,6 +114,12 @@ Cada nodo guarda por remoto:
 - `MATCH_CONFIG_ANNOUNCE` publica un resumen de configuracion local
 - hoy no existe adopcion obligatoria automatica de esa configuracion
 - el sistema detecta mismatch, pero no entra en consenso fuerte
+
+## Reserva para score global
+
+- `POINT_AWARDED`, `MATCH_SCORE_UPDATE` y `MATCH_WON` quedan reservados en el enum de protocolo
+- el `StatePacket` actual sigue midiendo `27 bytes` y no lleva aun payload dedicado de marcador
+- el firmware actual no emite esos mensajes; `ESCALATION` deriva score y victoria localmente a partir de ownership observado
 
 ## Futuro previsto
 

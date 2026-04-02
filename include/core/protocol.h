@@ -31,6 +31,9 @@ enum class MessageType : uint8_t {
   ADMIN_COMMAND = 13,
   MATCH_CONFIG_ANNOUNCE = 14,
   MATCH_CONFIG_REQUEST = 15,
+  POINT_AWARDED = 16,
+  MATCH_SCORE_UPDATE = 17,
+  MATCH_WON = 18,
 };
 
 enum ProtocolFlags : uint8_t {
@@ -97,7 +100,7 @@ inline bool matchFlagSet(const uint8_t flags, const uint8_t mask) {
 inline bool isKnownGameModeValue(const uint8_t raw_game_mode) {
   switch (static_cast<GameModeType>(raw_game_mode)) {
     case GameModeType::Unknown:
-    case GameModeType::DOMINATION_SIMPLE:
+    case GameModeType::ESCALATION:
     case GameModeType::CONQUEST_SUPERIORITY:
     case GameModeType::KING_OF_THE_HILL:
     case GameModeType::RUSH_OR_SECTOR:
@@ -124,6 +127,9 @@ inline bool isKnownMessageType(const uint8_t raw_message_type) {
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_ANNOUNCE:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::POINT_AWARDED:
+    case MessageType::MATCH_SCORE_UPDATE:
+    case MessageType::MATCH_WON:
       return true;
   }
 
@@ -148,6 +154,9 @@ inline bool isStateBearingMessage(const MessageType message_type) {
     case MessageType::PONG:
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::POINT_AWARDED:
+    case MessageType::MATCH_SCORE_UPDATE:
+    case MessageType::MATCH_WON:
       return false;
   }
 
@@ -186,6 +195,12 @@ inline const char* messageTypeShortName(const MessageType message_type) {
       return "CFG";
     case MessageType::MATCH_CONFIG_REQUEST:
       return "REQ";
+    case MessageType::POINT_AWARDED:
+      return "PNT";
+    case MessageType::MATCH_SCORE_UPDATE:
+      return "SCR";
+    case MessageType::MATCH_WON:
+      return "WIN";
     default:
       return "UNK";
   }
@@ -285,4 +300,4 @@ inline bool validatePacket(const StatePacket& packet) {
 
 #undef IOP_PROTOCOL_PACKED
 
-static_assert(sizeof(iop::StatePacket) == 26, "StatePacket size must stay stable");
+static_assert(sizeof(iop::StatePacket) == 27, "StatePacket size must stay stable");

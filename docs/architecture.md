@@ -36,7 +36,7 @@ Objetivos:
 - `token_system`: drenado local del punto
 - `distributed_state`: registro remoto incremental y salud de comunicaciones
 - `match_config`: defaults, nodos activos y topologia
-- `game_mode_engine`: interpretacion global del modo y calculo derivado
+- `game_mode_engine`: interpretacion global del modo, score, victoria y calculo derivado
 - `local_mode_selector`: selector local simple con botones
 - `scheduler`: ticks periodicos
 
@@ -69,7 +69,7 @@ Objetivos:
 2. `state_machine` decide solo el punto local.
 3. `distributed_state` replica otros nodos y mantiene conectividad.
 4. `match_config` define nodos activos, topologia y modo.
-5. `game_mode_engine` deriva superioridad, tickets y degradacion global.
+5. `game_mode_engine` deriva score, victoria, superioridad, tickets y degradacion global.
 6. `app` decide que enviar por radio y que renderizar en pantalla.
 
 ## Fronteras obligatorias
@@ -79,6 +79,7 @@ Objetivos:
 - `lora_manager` no interpreta reglas de juego
 - `distributed_state` no altera el punto local
 - el selector local cambia `MatchConfig`, no la maquina de estados
+- la victoria de `ESCALATION` sale del estado global derivado, no de eventos fisicos locales aislados
 
 ## Escalabilidad actual
 
@@ -90,5 +91,6 @@ Objetivos:
 
 - single-writer por estado local: cada nodo publica solo su punto
 - agregacion global determinista y local a cada nodo
+- score y victoria derivados por observacion de ownership, sin consenso fuerte aun
 - degradacion explicita cuando faltan snapshots de nodos activos
 - configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria

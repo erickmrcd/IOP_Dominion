@@ -12,9 +12,9 @@
 
 - fila 0: nodo, nombre corto, estado local y marca de degradacion
 - fila 1: owner local y equipo activo
-- fila 2: modo actual, nodos activos y superioridad resumida
+- fila 2: modo actual y score resumido en `ESCALATION`, o resumen global equivalente en otros modos
 - fila 3: barra de progreso
-- fila 4: mensaje local, tickets o degradacion global
+- fila 4: mensaje local, score/victoria, tickets o degradacion global segun contexto
 - filas 5-7: resumen remoto
 
 ### Selector local de modo
@@ -48,6 +48,8 @@
 
 ## Notas de implementacion actual
 
-- la UI ya muestra modo, nodos activos y superioridad
+- la UI ya muestra modo y score resumido para `ESCALATION`
+- tambien mantiene superioridad resumida en los modos que la usan
 - tambien muestra `CFG MISMATCH` y `MODE LOCKED`
+- la victoria se muestra como mensaje explicito en la fila 4
 - no existe aun un menu grande ni navegacion profunda
