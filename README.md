@@ -1,109 +1,82 @@
 # IOP Dominion - HMI Control Node
 
-Esta rama desarrolla el nodo de organizacion opcional del ecosistema Dominion. Si necesitas la vision global del repositorio y de sus ramas activas, usa `master`; este `README.md` solo cubre la responsabilidad de `feature/hmi-control-node`.
+`feature/hmi-control-node` documenta y desarrolla el firmware del nodo de organizacion. La rama cubre supervision global, configuracion de partida, monitor HMI y plano central de control sobre el modelo comun del sistema.
 
-## Proposito de la rama
+## Objetivo de la rama
 
-`feature/hmi-control-node` prepara una capa de control y supervision central que se acopla a la red de nodos existente sin convertirla en dependiente de un maestro obligatorio.
+La rama concentra la capa central de organizacion:
 
-El foco de la rama es:
-
-- interfaz local del organizador
+- interfaz local de operacion
 - configuracion de partida
 - monitor global de nodos y estado derivado
-- mensajes de organizacion y flujo de control
-- compatibilidad conceptual con la rama de nodos de campo
+- mensajes de control y supervision
+- integracion del organizador con el protocolo comun
 
 ## Rol del nodo de organizacion
 
-El organizador actua como:
+El nodo de organizacion ejecuta las funciones centrales del sistema:
 
-- panel local de control
-- configurador de partida
+- configuracion y publicacion de `MatchConfig`
+- supervision del estado de red
 - monitor de nodos conocidos
-- visor del estado global derivado
-- base para futuros flujos de arbitraje y control
+- presentacion HMI del estado global
+- generacion de acciones de control
 
-No actua como:
+Los nodos de campo conservan captura y señalizacion local. El organizador concentra coordinacion, visibilidad global y operacion HMI.
 
-- nodo de captura fisica principal
-- sustituto de la autonomia local de los nodos de campo
-- protocolo alternativo al dominio comun de la red
-- dependencia obligatoria para que una partida basica funcione
+## Hardware previsto
 
-## Hardware HMI previsto
+La rama se apoya en:
 
-Estado actual de la rama:
+- `ESP32-S3 DevKitC-1` como entorno `organizer`
+- HMI tactil de formato grande
+- radio LoRa integrada en el mismo dominio Dominion
+- operacion local sin dependencia de WiFi
 
-- existe un entorno `organizer` sobre `esp32-s3-devkitc-1`
-- se asume una HMI tactil grande como interfaz de operador
-- se mantiene radio LoRa compatible con la red Dominion
-- la operacion local no depende de WiFi
+La definicion electrica, el panel y el controlador tactil permanecen en validacion fisica.
 
-Importa leer esto con precision:
+## Alcance funcional
 
-- el `ESP32-S3` y la HMI tactil siguen siendo provisionales en esta rama
-- no sustituyen el hardware baseline ya definido para los nodos de campo
-- el backend visual y el tactil real todavia no estan cerrados ni validados en bancada
+La rama implementa:
 
-## Arquitectura de la interfaz
+- sesion de control con configuracion activa y borrador de configuracion
+- registro de nodos con freshness, rol y mismatch de configuracion
+- vista global enriquecida a partir de `game_mode_engine`
+- navegacion HMI por pantallas de dashboard, configuracion, monitor y estado global
+- mensajes base de organizacion para configuracion y control
 
-La rama ya separa modelo, navegacion y HAL:
+La captura fisica de puntos y la UI de campo permanecen en `feature/game-nodes-core`.
 
-- `src/core/control_session.*`: config activa, draft, cambios pendientes y cola de control
-- `src/core/node_registry.*`: nodos conocidos, freshness, rol y mismatch de config
-- `src/core/global_match_state.*`: vista enriquecida del estado global derivado
+## Relacion con la rama de nodos
+
+La integracion entre ramas se apoya en elementos comunes:
+
+- `StatePacket`
+- `MatchConfig`
+- `GameModeType`
+- topologia de partida
+- `distributed_state`
+- `game_mode_engine`
+- protocolo LoRa compartido
+
+`feature/game-nodes-core` resuelve captura local y estado de punto. `feature/hmi-control-node` resuelve supervision central, HMI y control de partida.
+
+## Arquitectura
+
+- `src/app/`: runtime del organizador y orquestacion general
+- `src/core/control_session.*`: configuracion activa, draft y cola de control
+- `src/core/node_registry.*`: nodos conocidos, freshness y mismatch
+- `src/core/global_match_state.*`: estado global enriquecido
 - `src/ui/ui_manager.*`: navegacion y coordinacion de pantallas
 - `src/ui/screen_*.cpp`: `dashboard`, `mode_select`, `match_config`, `node_monitor`, `global_status` y `confirm`
-- `src/hal/display_manager.*`: backend HMI provisional
-- `src/hal/touch_input.*`: abstraccion tactil lista para integrar hardware real
+- `src/hal/display_manager.*`: backend de display del organizador
+- `src/hal/touch_input.*`: capa de entrada tactil
+- `include/core/`: protocolo, tipos y eventos compartidos
+- `include/config/`: configuracion del organizador y hardware asociado
 
-La separacion importante es:
+## Estado real de implementacion
 
-- `distributed_state` sigue replicando la red
-- `game_mode_engine` sigue derivando estado global comun
-- `control_session` administra la intencion de control del organizador
-- `ui_manager` renderiza y navega, pero no define las reglas de juego
-
-## Configuracion de partida
-
-La rama ya contempla:
-
-- borrador local de `MatchConfig`
-- configuracion activa frente a configuracion pendiente
-- deteccion de mismatch de configuracion en nodos
-- anuncio compatible mediante `MATCH_CONFIG_ANNOUNCE`
-- base estructural para `CONFIG_PUSH`, `CONFIG_ACK`, `MATCH_START`, `MATCH_STOP` y `MATCH_RESET`
-
-Limitacion actual:
-
-- el push remoto endurecido y la aplicacion distribuida completa de configuracion siguen en placeholder
-
-## Monitor global
-
-La HMI ya plantea vistas separadas para:
-
-- dashboard general
-- selector de modo
-- configurador de partida
-- monitor de nodos
-- estado global
-- confirmaciones
-
-El objetivo actual no es un acabado visual final, sino dejar clara la arquitectura de pantallas y el modelo de datos que deben consumir.
-
-## Compatibilidad con la rama de nodos
-
-Esta rama sigue siendo compatible a nivel conceptual con `feature/game-nodes-core`:
-
-- comparte `StatePacket`, `MatchConfig`, modos y topologia
-- usa el mismo dominio LoRa base y la misma logica de snapshots
-- reutiliza `distributed_state` y `game_mode_engine` como base comun
-- no exige que los nodos de campo dejen de operar si el organizador no esta presente
-
-## Estado actual de implementacion
-
-Implementado ya:
+Implementado:
 
 - `control_session`
 - `node_registry`
@@ -111,41 +84,30 @@ Implementado ya:
 - `ui_manager` desacoplado del modelo
 - conjunto inicial de pantallas HMI
 - abstraccion `touch_input`
-- backend `display_manager` provisional
+- backend `display_manager`
 - mensajes base de organizacion en protocolo
 - tests nativos para protocolo, sesion de control, registro de nodos, estado global y navegacion UI
 
-## Placeholders y trabajo pendiente
+Estado parcial:
 
-Pendiente de implementacion real:
-
-- rendering final sobre panel fisico concreto
+- backend visual definitivo sobre panel concreto
 - driver tactil real
 - recepcion y tratamiento completo de `OrganizerControlPacket`
 - `CONFIG_PUSH` con `ACK` y reintentos reales
 - flujo de arbitraje activo de campo
 
-Pendiente de validacion fisica:
+## Validaciones fisicas pendientes
 
-- confirmar pinout real del `ESP32-S3` con LoRa y HMI
-- decidir el panel tactil concreto
-- decidir si la HMI comparte SPI o usa bus propio definitivo
-- validar en radio real `MATCH_CONFIG_ANNOUNCE` y `ORGANIZER_HEARTBEAT`
+- confirmacion del pinout final del `ESP32-S3` con LoRa y HMI
+- seleccion y validacion del panel tactil
+- seleccion y validacion del controlador tactil
+- decision final sobre topologia de bus para display y tactil
+- validacion en radio real de `MATCH_CONFIG_ANNOUNCE` y `ORGANIZER_HEARTBEAT`
 
-## Que no pertenece a esta rama
+## Endurecimiento futuro
 
-- el firmware principal de captura local de un punto
-- el detalle de bring-up del hardware baseline de nodos de campo
-- endurecer la `state_machine` local como responsabilidad principal
-- describir `master` como si fuera una rama de firmware del organizador
-
-## Documentacion util en esta rama
-
-- [`docs/organization-node.md`](docs/organization-node.md)
-- [`docs/ui-flow.md`](docs/ui-flow.md)
-- [`docs/screen-map.md`](docs/screen-map.md)
-- [`docs/match-configuration.md`](docs/match-configuration.md)
-- [`docs/control-protocol.md`](docs/control-protocol.md)
-- [`docs/lora-integration.md`](docs/lora-integration.md)
-- [`docs/bringup-plan.md`](docs/bringup-plan.md)
-- [`docs/troubleshooting.md`](docs/troubleshooting.md)
+- push distribuido de configuracion con confirmacion de entrega
+- aplicacion remota de configuracion con trazabilidad
+- telemetria de red y diagnostico ampliado
+- arbitraje de partida y control de campo endurecidos
+- cierre de la cadena HMI sobre hardware definitivo
