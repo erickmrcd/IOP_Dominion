@@ -90,7 +90,3 @@ Tambien comparten limitaciones actuales:
 - [`docs/lora-protocol.md`](docs/lora-protocol.md)
 - [`docs/bringup-plan.md`](docs/bringup-plan.md)
 - [`docs/troubleshooting.md`](docs/troubleshooting.md)
-
-## Nota de estado
-
-En este momento `master` coincide funcionalmente con una base compartida cercana al trabajo de nodos, pero su README ya no intenta describir un firmware especifico. La responsabilidad detallada de cada linea de trabajo vive en el `README.md` de su propia rama.
