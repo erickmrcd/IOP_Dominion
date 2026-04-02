@@ -1,96 +1,85 @@
 # IOP Dominion
 
-`master` es la vision global del proyecto. Esta rama debe leerse como punto de entrada documental y mapa de responsabilidades, no como la descripcion definitiva del firmware de un nodo concreto.
+`master` documenta la estructura global del repositorio. Esta rama no describe el firmware completo de un nodo concreto.
 
-## Que es este repositorio
+## Que es IOP Dominion
 
-IOP Dominion agrupa el trabajo de firmware para un sistema distribuido de puntos de juego con ESP32 y radio LoRa a 433 MHz. El repositorio separa dos responsabilidades:
+IOP Dominion es un sistema distribuido de control de puntos de juego con comunicacion LoRa, firmware por nodo y una capa central de organizacion.
 
-- nodos de juego de campo, que controlan un punto fisico local y siguen siendo jugables aunque la red se degrade
-- nodo de organizacion opcional, que configura, observa y en el futuro podra coordinar la partida sin convertirse en dependencia obligatoria
+El sistema se compone de:
 
-La base conceptual compartida es:
+- nodos de campo encargados de captura local, estado fisico del punto, señalizacion y UI embarcada
+- nodo de organizacion encargado de configuracion de partida, supervision global, monitor de red y control HMI
 
-- `ESP32 DevKit` clasico con `CP2102`, `LCD12864-06D` con `ST7565R` y `RA-02` con `SX1278` para los nodos de campo
-- un unico bus SPI compartido entre display y LoRa en el baseline de nodos
-- protocolo LoRa comun en [`include/core/protocol.h`](include/core/protocol.h)
+La base compartida del proyecto fija:
+
+- hardware de nodos de campo sobre `ESP32 DevKit` clasico con `CP2102`, `LCD12864-06D` con `ST7565R` y `RA-02` con `SX1278` a `433 MHz`
+- protocolo comun en [`include/core/protocol.h`](include/core/protocol.h)
 - configuracion de partida comun en [`docs/match-configuration.md`](docs/match-configuration.md)
-- topologia y estado global derivados de snapshots distribuidos, no de una maquina de estados global embebida en cada nodo
+- topologia y estado global derivados a partir de snapshots distribuidos
 
-## Arquitectura general
+## Arquitectura general del sistema
 
-El proyecto mantiene separacion entre capas:
+El repositorio mantiene separacion por capas:
 
 - `src/app/`: arranque, runtime y orquestacion
 - `src/board/`: bring-up y autotest
 - `src/core/`: logica local, estado distribuido, modos y configuracion
-- `src/hal/`: SPI compartido, radio, display y perifericos
+- `src/hal/`: transporte radio, arbitraje SPI, display y perifericos
 - `src/ui/`: interfaces locales por tipo de nodo
 - `include/config/`: configuracion por nodo y feature flags
 - `include/core/`: tipos, eventos y protocolo
 - `docs/`: arquitectura, modos, topologia, bring-up y troubleshooting
 
-La arquitectura distribuida compartida sigue esta idea:
+El modelo distribuido compartido sigue estas reglas:
 
 - `distributed_state` replica snapshots de nodos conocidos
 - `game_mode_engine` deriva el estado global a partir de esos snapshots
-- la logica local del punto sigue separada del hardware
-- el organizador, cuando existe, se acopla a ese modelo en lugar de redefinirlo
+- la logica local del punto permanece separada del hardware
+- el nodo de organizacion consume y extiende el mismo modelo comun de partida
 
-## Nodos de juego vs nodo de organizacion
+## Nodos de campo
 
-### Nodos de juego
+Los nodos de campo constituyen la capa operativa del terreno. Su responsabilidad incluye:
 
-- controlan captura, neutralizacion, salidas y UI local de un punto fisico
-- usan la `LCD12864-06D` y el selector local cuando no hay organizador
-- son el baseline operativo del sistema
+- captura y neutralizacion del punto local
+- activacion de salidas de campo mediante `MOSFET` o driver externo
+- visualizacion local en `128x64`
+- emision y recepcion de estado por LoRa
+- publicacion del estado local hacia el resto de la red
 
-### Nodo de organizacion
+## Nodo de organizacion
 
-- es opcional
-- observa el estado global de la red
-- prepara configuracion de partida y flujo HMI
-- no sustituye la autonomia local de los nodos de campo
+El nodo de organizacion constituye la capa central del sistema. Su responsabilidad incluye:
+
+- configuracion de partida
+- monitor global de nodos y estado derivado
+- flujo HMI de operacion
+- mensajes de control y supervision
+- integracion del plano central con el protocolo comun
 
 ## Ramas activas
 
-| Rama | Responsabilidad | Estado actual | Usar cuando |
-| --- | --- | --- | --- |
-| `master` | Vision global del proyecto | README y documentacion de entrada; sirve para entender la arquitectura comun y el reparto entre ramas | necesites onboarding, mapa de arquitectura o decidir donde trabajar |
-| `feature/game-nodes-core` | Firmware de nodos de campo | base funcional de nodos distribuidos con selector local, modos base y validaciones fisicas todavia pendientes | vayas a tocar captura local, LoRa base, UI 128x64 o topologia de nodos |
-| `feature/hmi-control-node` | Nodo de organizacion y HMI | arquitectura de control, monitor global y flujo UI ya planteados; hardware final, tactil real y push endurecido siguen parciales | vayas a tocar configuracion central, supervision global o interfaz del organizador |
+| Rama | Responsabilidad | Estado |
+| --- | --- | --- |
+| `master` | Documentacion global del proyecto y coherencia entre ramas | README global alineado con la arquitectura compartida y el reparto de responsabilidades |
+| `feature/game-nodes-core` | Firmware de nodos de campo | Base funcional de captura local, red distribuida, modos base y UI `128x64`; validacion fisica y endurecimiento pendientes |
+| `feature/hmi-control-node` | Firmware del nodo de organizacion | Arquitectura HMI, configuracion de partida, monitor global y protocolo de control en integracion; validacion de hardware y endurecimiento pendientes |
 
-## Que rama usar segun el objetivo
+## Responsabilidad de cada rama
 
-- Usa `master` para entender el sistema completo y sus ramas, no como especificacion unica de un firmware.
-- Usa `feature/game-nodes-core` para trabajo sobre nodos de campo, logica local, radio comun y selector local.
-- Usa `feature/hmi-control-node` para trabajo sobre el organizador, dashboard, configuracion de partida y monitor global.
+- `master`: punto de entrada del repositorio, arquitectura comun y estado de lineas activas
+- `feature/game-nodes-core`: firmware de campo, maquina de estados local, radio comun y UI de punto
+- `feature/hmi-control-node`: firmware del organizador, HMI, configuracion central y supervision global
 
-## Compatibilidad conceptual compartida entre ramas
+## Compatibilidad compartida entre ramas
 
-Las ramas activas no son proyectos independientes. Comparten:
+Las ramas activas comparten el mismo contrato conceptual:
 
 - `StatePacket`, `MatchConfig`, `GameModeType` y la topologia logica de partida
-- la idea de red degradable: si falla LoRa, el punto local no deja de funcionar por ello
-- la capa incremental donde los nodos replican estado y el motor de modos deriva el estado global
-- el mismo dominio de juego, los mismos modos y la misma necesidad de escalar mas alla de tres nodos sin hardcodear siempre `3`
+- el dominio LoRa y el protocolo comun
+- la capa incremental basada en `distributed_state`
+- la derivacion de estado global mediante `game_mode_engine`
+- el criterio de escalabilidad a mas nodos sin fijar la arquitectura a `3`
 
-Tambien comparten limitaciones actuales:
-
-- la validacion fisica de radio, pinout y LCD sigue siendo parcial
-- no hay consenso fuerte ni coordinacion distribuida endurecida
-- la sincronizacion completa desde un organizador sigue siendo trabajo en curso
-
-## Documentacion comun recomendada
-
-- [`docs/architecture.md`](docs/architecture.md)
-- [`docs/game-modes.md`](docs/game-modes.md)
-- [`docs/match-configuration.md`](docs/match-configuration.md)
-- [`docs/topology.md`](docs/topology.md)
-- [`docs/lora-protocol.md`](docs/lora-protocol.md)
-- [`docs/bringup-plan.md`](docs/bringup-plan.md)
-- [`docs/troubleshooting.md`](docs/troubleshooting.md)
-
-## Nota de estado
-
-En este momento `master` coincide funcionalmente con una base compartida cercana al trabajo de nodos, pero su README ya no intenta describir un firmware especifico. La responsabilidad detallada de cada linea de trabajo vive en el `README.md` de su propia rama.
+La separacion por ramas distribuye responsabilidades. No divide el sistema en productos independientes.
