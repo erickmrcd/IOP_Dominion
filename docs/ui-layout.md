@@ -12,9 +12,9 @@
 
 - fila 0: nodo, nombre corto, estado local y marca de degradacion
 - fila 1: owner local y equipo activo
-- fila 2: modo actual y score resumido en `ESCALATION`, o resumen global equivalente en otros modos
+- fila 2: modo actual y resumen global sobrio
 - fila 3: barra de progreso
-- fila 4: mensaje local, score/victoria, tickets o degradacion global segun contexto
+- fila 4: mensaje local, warning/deshabilitacion, victoria, tickets o degradacion global segun contexto
 - filas 5-7: resumen remoto
 
 ### Selector local de modo
@@ -33,6 +33,8 @@
 
 - solo 3 nodos visibles a la vez por limitacion de pantalla
 - un nodo fuera de partida local se muestra como `INACTIVE`
+- un objetivo deshabilitado por reglas globales se muestra como `DISABLED`
+- un objetivo en warning previo puede mostrarse como `WARNING`
 - conectividad:
   - `ON`
   - `ST`
@@ -48,7 +50,8 @@
 
 ## Notas de implementacion actual
 
-- la UI ya muestra modo y score resumido para `ESCALATION`
+- la UI ya muestra `ESCALATION` con resumen de superioridad y hold
+- la pantalla de captura refleja si el objetivo local esta `ACTIVE`, `WARNING_DISABLE` o `DISABLED`
 - tambien mantiene superioridad resumida en los modos que la usan
 - tambien muestra `CFG MISMATCH` y `MODE LOCKED`
 - la victoria se muestra como mensaje explicito en la fila 4

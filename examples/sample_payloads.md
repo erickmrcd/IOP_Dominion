@@ -72,8 +72,10 @@ match_game_mode    = ESCALATION
 
 Mensajes reservados para extensiones futuras:
 
-- `POINT_AWARDED`
-- `MATCH_SCORE_UPDATE`
+- `SUPERIORITY_STARTED`
+- `SUPERIORITY_LOST`
+- `OBJECTIVE_WARNING`
+- `OBJECTIVE_DISABLED`
 - `MATCH_WON`
 
-Hoy quedan preparados en el enum de protocolo, pero el `StatePacket` actual no lleva aun el marcador global serializado.
+Hoy quedan preparados en el enum de protocolo, pero el `StatePacket` actual no lleva aun el estado global derivado serializado.

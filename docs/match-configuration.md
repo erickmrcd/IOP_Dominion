@@ -10,7 +10,9 @@
 - `active_node_count`
 - `active_node_ids[]`
 - `MatchTopology`
-- `winning_score`
+- `small_map_threshold`
+- `superiority_hold_ms`
+- `disable_warning_ms`
 - tickets iniciales
 - drenado por superioridad
 - configuracion local de tokens
@@ -22,14 +24,18 @@
 Los defaults salen de `include/config/node_config.h`:
 
 - modo por defecto: `ESCALATION`
-- score objetivo por defecto: `3`
+- umbral de mapa pequeno por defecto: `3`
+- hold de superioridad por defecto: `30000 ms`
+- warning previo por defecto: `5000 ms`
 - nodos activos por defecto: `3`
 - tickets iniciales de equipo: `100`
 - drenado por superioridad: `1` cada `5000 ms`
 
 Notas:
 
-- `winning_score` gobierna la victoria derivada en `ESCALATION`
+- `small_map_threshold` define cuando `ESCALATION` usa victoria directa por mayoria en lugar de deshabilitacion progresiva
+- `superiority_hold_ms` gobierna el tiempo sostenido necesario antes de deshabilitar un objetivo rival en mapas grandes
+- `disable_warning_ms` permite exponer un aviso previo de deshabilitacion sin cambiar aun el estado persistente del objetivo
 - los tickets siguen aplicando solo a `CONQUEST_SUPERIORITY`
 
 ## Revision de configuracion

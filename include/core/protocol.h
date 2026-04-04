@@ -31,9 +31,11 @@ enum class MessageType : uint8_t {
   ADMIN_COMMAND = 13,
   MATCH_CONFIG_ANNOUNCE = 14,
   MATCH_CONFIG_REQUEST = 15,
-  POINT_AWARDED = 16,
-  MATCH_SCORE_UPDATE = 17,
-  MATCH_WON = 18,
+  SUPERIORITY_STARTED = 16,
+  SUPERIORITY_LOST = 17,
+  OBJECTIVE_WARNING = 18,
+  OBJECTIVE_DISABLED = 19,
+  MATCH_WON = 20,
 };
 
 enum ProtocolFlags : uint8_t {
@@ -127,8 +129,10 @@ inline bool isKnownMessageType(const uint8_t raw_message_type) {
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_ANNOUNCE:
     case MessageType::MATCH_CONFIG_REQUEST:
-    case MessageType::POINT_AWARDED:
-    case MessageType::MATCH_SCORE_UPDATE:
+    case MessageType::SUPERIORITY_STARTED:
+    case MessageType::SUPERIORITY_LOST:
+    case MessageType::OBJECTIVE_WARNING:
+    case MessageType::OBJECTIVE_DISABLED:
     case MessageType::MATCH_WON:
       return true;
   }
@@ -154,8 +158,10 @@ inline bool isStateBearingMessage(const MessageType message_type) {
     case MessageType::PONG:
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
-    case MessageType::POINT_AWARDED:
-    case MessageType::MATCH_SCORE_UPDATE:
+    case MessageType::SUPERIORITY_STARTED:
+    case MessageType::SUPERIORITY_LOST:
+    case MessageType::OBJECTIVE_WARNING:
+    case MessageType::OBJECTIVE_DISABLED:
     case MessageType::MATCH_WON:
       return false;
   }
@@ -195,10 +201,14 @@ inline const char* messageTypeShortName(const MessageType message_type) {
       return "CFG";
     case MessageType::MATCH_CONFIG_REQUEST:
       return "REQ";
-    case MessageType::POINT_AWARDED:
-      return "PNT";
-    case MessageType::MATCH_SCORE_UPDATE:
-      return "SCR";
+    case MessageType::SUPERIORITY_STARTED:
+      return "SUP+";
+    case MessageType::SUPERIORITY_LOST:
+      return "SUP-";
+    case MessageType::OBJECTIVE_WARNING:
+      return "WARN";
+    case MessageType::OBJECTIVE_DISABLED:
+      return "DIS";
     case MessageType::MATCH_WON:
       return "WIN";
     default:

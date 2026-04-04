@@ -1,6 +1,6 @@
 # IOP Dominion - Game Nodes Core
 
-`feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto y la integracion de los nodos con el modelo comun del sistema.
+`feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
 ## Objetivo de la rama
 
@@ -28,7 +28,7 @@ El hardware objetivo de la rama es:
 
 La rama implementa:
 
-- captura, neutralizacion y señalizacion del punto local
+- captura, neutralizacion y senalizacion del punto local
 - snapshots de estado y heartbeat de red
 - tabla remota con estados `Fresh`, `Stale` y `Offline`
 - `StatePacket` con resumen de configuracion de partida
@@ -41,10 +41,18 @@ La rama mantiene el contrato de integracion con el nodo de organizacion mediante
 
 Estado actual por modo:
 
-- `ESCALATION`: funcional con score global y victoria a `3`
+- `ESCALATION`: funcional como modo base operativo
 - `CONQUEST_SUPERIORITY`: funcional con estado global derivado
 - `KING_OF_THE_HILL`: base estructural parcial
 - `RUSH_OR_SECTOR`: base estructural parcial
+
+### Semantica actual de `ESCALATION`
+
+- con `3` nodos activos, gana el equipo que controle `2`
+- con mas de `3` nodos activos, el equipo con superioridad territorial sostenida durante `superiority_hold_ms` deshabilita un objetivo rival
+- el objetivo deshabilitado deja de contar como objetivo activo
+- si la calidad global no es fiable, el temporizador de superioridad no avanza y no se deshabilitan objetivos
+- la deshabilitacion progresiva es parte del estado global derivado, no de la `state_machine` local
 
 La configuracion de partida escala a un numero variable de nodos activos y conserva la topologia comun del sistema.
 
@@ -62,7 +70,7 @@ Reglas estructurales de la rama:
 
 - la logica local del punto permanece separada del hardware
 - `distributed_state` replica nodos conocidos
-- `game_mode_engine` deriva estado global, score y victoria a partir de snapshots
+- `game_mode_engine` deriva estado global, superioridad, disponibilidad de objetivos, tickets y victoria
 - la logica de modos globales no reside dentro de `state_machine`
 
 ## Compilacion
@@ -94,16 +102,17 @@ Implementado:
 - protocolo LoRa comun y snapshots de estado
 - `distributed_state` como replica incremental de nodos
 - `match_config` y `game_mode_engine` para configuracion y estado global
-- `ESCALATION` como modo base operativo con marcador por equipos
+- `ESCALATION` con mayoria `2/3` en mapas pequenos y superioridad sostenida en mapas grandes
+- disponibilidad de objetivo separada de owner y conectividad remota
 - selector local de servicio
 - UI `128x64` para estado local y resumen remoto
-- base de tests nativos para protocolo, timeout, `ESCALATION`, superioridad y selector
+- tests nativos para protocolo, timeout, `ESCALATION`, superioridad y selector
 
 Estado parcial:
 
 - logica completa de `KING_OF_THE_HILL`
 - logica completa de `RUSH_OR_SECTOR`
-- emision y adopcion distribuida de mensajes globales de score o victoria
+- emision y adopcion distribuida de mensajes globales de superioridad o deshabilitacion
 - sincronizacion endurecida de configuracion con el nodo de organizacion
 - diagnostico de red con metricas ampliadas
 
@@ -114,12 +123,13 @@ Estado parcial:
 - validacion del selector local con botones y LCD reales
 - medida de estabilidad del rail `3.3V` durante TX del `RA-02`
 - confirmacion del perfil final de la `LCD12864-06D` en `U8x8` o `U8g2`
+- validacion en radio real de la deshabilitacion progresiva y su pausa en estado degradado
 
 ## Endurecimiento futuro
 
 - sincronizacion distribuida de configuracion con trazabilidad de cambios
-- payload dedicado para `POINT_AWARDED`, `MATCH_SCORE_UPDATE` y `MATCH_WON`
+- payload dedicado para `SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`, `OBJECTIVE_DISABLED` y `MATCH_WON`
 - `ACK` y reintentos globales
 - telemetria de red con `RSSI` y `SNR`
-- endurecimiento de temporizacion, score y consistencia del estado global
+- endurecimiento de temporizacion y consistencia del estado global derivado
 - cierre funcional de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`

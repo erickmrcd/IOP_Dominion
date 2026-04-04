@@ -13,7 +13,8 @@
 ## Que NO vive aqui
 
 - reglas de superioridad global
-- score global y condicion de victoria
+- condicion de victoria global
+- deshabilitacion progresiva de objetivos
 - topologia de partida
 - activacion o no de sectores
 - tickets globales
@@ -54,19 +55,26 @@ La capa distribuida publica aparte:
 - `CommRecovered`
 - `ErrorStatusReceived`
 - `MatchConfigReceived`
+- `SuperiorityStartedReceived`
+- `SuperiorityLostReceived`
+- `ObjectiveWarningReceived`
+- `ObjectiveDisabledReceived`
+- `MatchWonReceived`
 
 No se inyectan en `state_machine`.
 
 ## Relacion con modos globales
 
 - `game_mode_engine` puede exponer `local_node_capturable`
-- en `ESCALATION`, el cambio de owner local alimenta score global derivado, pero no decide la victoria por si solo
+- en `ESCALATION`, el cambio de owner local alimenta el snapshot global, pero no decide la victoria por si solo
+- la disponibilidad del objetivo se separa del owner: un nodo puede seguir siendo rojo o azul y quedar `DISABLED` por reglas globales
 - hoy esa capturabilidad queda reflejada en estado global y UI
-- la state machine local no bloquea aun los botones segun topologia compleja
+- la state machine local no bloquea aun los botones por si misma ni arbitra la victoria global
 - eso evita mezclar logica global con la fisica local del punto
 
 ## Degradacion
 
 - una caida de LoRa no debe impedir la jugabilidad local del punto
 - la degradacion de red se refleja en `distributed_state`, `game_mode_engine` y UI
+- en `ESCALATION`, un estado global no fiable pausa el temporizador de superioridad y evita deshabilitaciones
 - `ERROR_OR_DEGRADED_MODE` queda reservado para fallos locales serios o endurecimiento futuro

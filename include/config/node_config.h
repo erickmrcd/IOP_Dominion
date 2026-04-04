@@ -38,7 +38,9 @@ struct NodeRuntimeConfig {
   uint32_t token_duration_ms;
   uint16_t total_tokens;
   GameModeType default_game_mode;
-  uint8_t winning_score;
+  uint8_t small_map_threshold;
+  uint32_t superiority_hold_ms;
+  uint32_t disable_warning_ms;
   uint8_t default_active_node_count;
   uint16_t initial_team_tickets;
   uint8_t superiority_drain_step;
@@ -63,7 +65,9 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.token_duration_ms = game::kDefaultTokenDurationMs;
   config.total_tokens = game::kDefaultTotalTokens;
   config.default_game_mode = GameModeType::ESCALATION;
-  config.winning_score = game::kDefaultWinningScore;
+  config.small_map_threshold = game::kDefaultSmallMapThreshold;
+  config.superiority_hold_ms = game::kDefaultEscalationSuperiorityHoldMs;
+  config.disable_warning_ms = game::kDefaultEscalationWarningMs;
   config.default_active_node_count = constants::kDefaultActiveMatchNodes;
   config.initial_team_tickets = game::kDefaultTeamTickets;
   config.superiority_drain_step = game::kDefaultSuperiorityDrainStep;

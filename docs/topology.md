@@ -29,9 +29,11 @@ Campos relevantes:
 
 ### `ESCALATION`
 
-- todos los nodos activos son capturables
-- todos contribuyen por igual a la partida
-- cada cambio de ownership hacia azul o rojo puede producir un punto global derivado
+- todos los nodos activos son capturables por defecto
+- todos contribuyen por igual a la lectura territorial inicial
+- en mapas pequenos, la topologia solo define el conjunto activo para la mayoria `2/3`
+- en mapas grandes, la topologia actual se usa para elegir el primer objetivo rival elegible siguiendo `active_node_ids`
+- un objetivo `DISABLED` deja de contar como activo, pero no se interpreta como nodo roto ni sin comunicacion
 
 ### `CONQUEST_SUPERIORITY`
 
@@ -52,4 +54,5 @@ Campos relevantes:
 
 - no existe editor visual
 - los `active_node_ids` se generan por defecto como `1..N`
+- la seleccion de objetivo a deshabilitar en `ESCALATION` es determinista y simple; falta enriquecerla con criterios topologicos mas finos
 - no existe aun sincronizacion obligatoria de topologia por organizador

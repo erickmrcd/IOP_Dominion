@@ -24,7 +24,7 @@ Objetivos:
 
 ### `include/core/`
 
-- `types.h`: estados locales, remotos, `MatchConfig`, topologia y estado global
+- `types.h`: estados locales, remotos, `MatchConfig`, topologia, disponibilidad de objetivos y estado global
 - `events.h`: eventos locales y remotos separados
 - `protocol.h`: payload binario y tipos de mensaje
 - `constants.h`: limites y dimensiones fijas
@@ -36,7 +36,7 @@ Objetivos:
 - `token_system`: drenado local del punto
 - `distributed_state`: registro remoto incremental y salud de comunicaciones
 - `match_config`: defaults, nodos activos y topologia
-- `game_mode_engine`: interpretacion global del modo, score, victoria y calculo derivado
+- `game_mode_engine`: interpretacion global del modo, superioridad, disponibilidad, tickets y victoria
 - `local_mode_selector`: selector local simple con botones
 - `scheduler`: ticks periodicos
 
@@ -69,7 +69,7 @@ Objetivos:
 2. `state_machine` decide solo el punto local.
 3. `distributed_state` replica otros nodos y mantiene conectividad.
 4. `match_config` define nodos activos, topologia y modo.
-5. `game_mode_engine` deriva score, victoria, superioridad, tickets y degradacion global.
+5. `game_mode_engine` deriva superioridad, disponibilidad de objetivos, tickets, victoria y degradacion global.
 6. `app` decide que enviar por radio y que renderizar en pantalla.
 
 ## Fronteras obligatorias
@@ -80,6 +80,7 @@ Objetivos:
 - `distributed_state` no altera el punto local
 - el selector local cambia `MatchConfig`, no la maquina de estados
 - la victoria de `ESCALATION` sale del estado global derivado, no de eventos fisicos locales aislados
+- la deshabilitacion progresiva de objetivos no se modela como fallo de hardware ni como perdida de comunicacion
 
 ## Escalabilidad actual
 
@@ -91,6 +92,7 @@ Objetivos:
 
 - single-writer por estado local: cada nodo publica solo su punto
 - agregacion global determinista y local a cada nodo
-- score y victoria derivados por observacion de ownership, sin consenso fuerte aun
+- `ESCALATION` usa mayoria directa en mapas pequenos y superioridad sostenida en mapas grandes
+- la disponibilidad de objetivo se deriva globalmente y se mantiene separada de owner y conectividad
 - degradacion explicita cuando faltan snapshots de nodos activos
 - configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria

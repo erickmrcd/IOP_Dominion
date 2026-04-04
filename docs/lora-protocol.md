@@ -29,8 +29,10 @@
 - `ADMIN_COMMAND`
 - `MATCH_CONFIG_ANNOUNCE`
 - `MATCH_CONFIG_REQUEST`
-- `POINT_AWARDED`
-- `MATCH_SCORE_UPDATE`
+- `SUPERIORITY_STARTED`
+- `SUPERIORITY_LOST`
+- `OBJECTIVE_WARNING`
+- `OBJECTIVE_DISABLED`
 - `MATCH_WON`
 
 ## Payload base
@@ -115,11 +117,11 @@ Cada nodo guarda por remoto:
 - hoy no existe adopcion obligatoria automatica de esa configuracion
 - el sistema detecta mismatch, pero no entra en consenso fuerte
 
-## Reserva para score global
+## Reserva para eventos globales derivados
 
-- `POINT_AWARDED`, `MATCH_SCORE_UPDATE` y `MATCH_WON` quedan reservados en el enum de protocolo
-- el `StatePacket` actual sigue midiendo `27 bytes` y no lleva aun payload dedicado de marcador
-- el firmware actual no emite esos mensajes; `ESCALATION` deriva score y victoria localmente a partir de ownership observado
+- `SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`, `OBJECTIVE_DISABLED` y `MATCH_WON` quedan reservados en el enum de protocolo
+- el `StatePacket` actual sigue midiendo `27 bytes` y no lleva aun payload dedicado para disponibilidad de objetivos ni estado global derivado
+- el firmware actual no emite esos mensajes; `ESCALATION` sigue derivando superioridad, warning, deshabilitacion y victoria localmente a partir de snapshots
 
 ## Futuro previsto
 

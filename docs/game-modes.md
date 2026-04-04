@@ -14,11 +14,11 @@ La state machine local decide:
 El motor de modos interpreta globalmente:
 
 - cuantos nodos activos controla cada equipo
-- cuantos puntos globales acumula cada equipo
-- si existe superioridad
+- si existe superioridad territorial
+- si la calidad del snapshot global es suficiente
+- si corresponde deshabilitar objetivos por reglas del modo
 - si existe condicion de victoria
 - si hay drenado global de tickets
-- si la calidad del snapshot global es suficiente
 - si el nodo local queda capturable segun topologia y modo
 
 ## Modos preparados
@@ -26,9 +26,13 @@ El motor de modos interpreta globalmente:
 ### `ESCALATION`
 
 - modo operativo base actual
-- cada captura completada que deja un nodo en `BLUE_OWNED` o `RED_OWNED` otorga `1` punto al equipo resultante
-- el score global se deriva observando transiciones de ownership por nodo activo
-- el primer equipo que alcance `winning_score`, hoy `3`, gana la partida
+- con `3` nodos activos, gana directamente el equipo que controle `2`
+- con mas de `3` nodos activos, un equipo necesita superioridad territorial sostenida durante `superiority_hold_ms`
+- al completar ese tiempo, el motor marca como `DISABLED` el primer objetivo rival elegible segun el orden de `active_node_ids`
+- un objetivo `DISABLED` deja de contar como objetivo activo de la partida
+- si la superioridad se pierde antes del umbral, el temporizador se reinicia
+- si el estado global es `Partial` o `Degraded`, el temporizador se congela y no se deshabilita ningun objetivo
+- la disponibilidad del objetivo se separa del owner: `ACTIVE`, `WARNING_DISABLE`, `DISABLED`
 - no hay drenado de tickets en este modo
 
 ### `CONQUEST_SUPERIORITY`
@@ -71,9 +75,9 @@ Estados posibles:
 
 ## Limitaciones actuales
 
-- el score de `ESCALATION` se reinicia al cambiar `MatchConfig` o reiniciar el nodo
-- aun no existe payload dedicado para sincronizar score o victoria por radio; el motor los deriva localmente
-- si ambos equipos alcanzaran el umbral en el mismo lote derivado de snapshots, hoy no existe arbitraje fuerte del desempate
-- los tickets globales son una derivacion local y aun no tienen sincronizacion temporal fuerte comun
+- la seleccion de objetivo a deshabilitar en `ESCALATION` es simple y determinista; hoy usa el primer rival elegible en `active_node_ids`
+- `WARNING_DISABLE` es un overlay derivado para UI; el estado persistente por objetivo hoy solo guarda `ACTIVE` o `DISABLED`
+- aun no existe payload dedicado para sincronizar por radio superioridad, warning o deshabilitacion
+- los tickets globales siguen siendo una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
 - `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final

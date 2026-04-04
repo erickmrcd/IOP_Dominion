@@ -18,10 +18,11 @@ void renderMainScreen(U8X8& display, const LocalNodeStatus& status,
            controlStateShortName(status.state), network_summary.degraded ? '!' : ' ');
   snprintf(line1, sizeof(line1), "OWN:%s ACT:%s", teamShortName(status.owner),
            teamShortName(status.active_team));
-  if (gameModeUsesGlobalScore(match_config.game_mode)) {
-    snprintf(line2, sizeof(line2), "%-4s B%u R%u W%u", gameModeShortName(match_config.game_mode),
-             global_match_state.blue_score, global_match_state.red_score,
-             global_match_state.winning_score);
+  if (match_config.game_mode == GameModeType::ESCALATION) {
+    const uint32_t hold_seconds = global_match_state.superiority_hold_elapsed_ms / 1000UL;
+    const char* superiority_label = superiorityShortName(global_match_state.superiority);
+    snprintf(line2, sizeof(line2), "%-4s S:%s H%03lu", gameModeShortName(match_config.game_mode),
+             superiority_label, static_cast<unsigned long>(hold_seconds));
   } else {
     snprintf(line2, sizeof(line2), "%-4s A%u S:%s", gameModeShortName(match_config.game_mode),
              match_config.active_node_count, superiorityShortName(global_match_state.superiority));

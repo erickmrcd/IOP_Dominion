@@ -1,11 +1,11 @@
 #include <unity.h>
 
+#include "config/game_config.h"
+#include "config/node_config.h"
 #include "core/distributed_state.h"
 #include "core/game_mode_engine.h"
 #include "core/local_mode_selector.h"
 #include "core/match_config.h"
-#include "config/game_config.h"
-#include "config/node_config.h"
 #include "core/protocol.h"
 #include "core/state_machine.h"
 
@@ -14,6 +14,31 @@ using namespace iop;
 void setUp() {}
 
 void tearDown() {}
+
+namespace {
+
+void configureFreshRemote(RemoteNodeStatus& remote, const uint8_t node_id, const Team owner,
+                          const ControlState state) {
+  remote = RemoteNodeStatus{};
+  remote.node_id = node_id;
+  remote.health = NodeConnectivityState::Fresh;
+  remote.owner = owner;
+  remote.state = state;
+  remote.ever_seen = true;
+}
+
+void configureEscalationMap(MatchConfig& match_config, const uint8_t active_node_count,
+                            const uint32_t superiority_hold_ms = 1000U,
+                            const uint32_t disable_warning_ms = 250U) {
+  buildDefaultMatchConfig(match_config, 1, NodeRole::Point);
+  setGameMode(match_config, GameModeType::ESCALATION);
+  setActiveNodeCount(match_config, active_node_count);
+  match_config.small_map_threshold = 3U;
+  match_config.superiority_hold_ms = superiority_hold_ms;
+  match_config.disable_warning_ms = disable_warning_ms;
+}
+
+}  // namespace
 
 void test_protocol_checksum_roundtrip() {
   LocalNodeStatus status{};
@@ -31,7 +56,8 @@ void test_protocol_checksum_roundtrip() {
   MatchConfig match_config{};
   buildDefaultMatchConfig(match_config, status.node_id, status.role);
 
-  StatePacket packet = makeStatePacket(status, MessageType::STATE_SNAPSHOT, 7, 12345, &match_config);
+  StatePacket packet =
+      makeStatePacket(status, MessageType::STATE_SNAPSHOT, 7, 12345, &match_config);
   TEST_ASSERT_TRUE(validatePacket(packet));
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(MessageType::STATE_SNAPSHOT), packet.message_type);
   TEST_ASSERT_EQUAL_UINT16(7, packet.sequence);
@@ -153,8 +179,7 @@ void test_distributed_state_rejects_older_snapshot() {
       makeStatePacket(remote, MessageType::STATE_SNAPSHOT, 9, 150, &match_config);
   TEST_ASSERT_FALSE(distributed.applyPacket(older_packet, 220));
 
-  const RemoteNodeStatus& slot =
-      distributed.remoteStatuses()[remoteIndexFromNodeId(3)];
+  const RemoteNodeStatus& slot = distributed.remoteStatuses()[remoteIndexFromNodeId(3)];
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ControlState::RED_OWNED),
                           static_cast<uint8_t>(slot.state));
   TEST_ASSERT_EQUAL_UINT32(10, slot.logical_tick);
@@ -173,17 +198,9 @@ void test_game_mode_engine_calculates_conquest_superiority() {
   local.owner = Team::Blue;
 
   RemoteNodeStatus remotes[constants::kMaxNetworkNodes]{};
-  remotes[remoteIndexFromNodeId(2)].node_id = 2;
-  remotes[remoteIndexFromNodeId(2)].health = NodeConnectivityState::Fresh;
-  remotes[remoteIndexFromNodeId(2)].owner = Team::Blue;
-  remotes[remoteIndexFromNodeId(2)].state = ControlState::BLUE_OWNED;
-  remotes[remoteIndexFromNodeId(2)].ever_seen = true;
-
-  remotes[remoteIndexFromNodeId(3)].node_id = 3;
-  remotes[remoteIndexFromNodeId(3)].health = NodeConnectivityState::Fresh;
-  remotes[remoteIndexFromNodeId(3)].owner = Team::Red;
-  remotes[remoteIndexFromNodeId(3)].state = ControlState::RED_OWNED;
-  remotes[remoteIndexFromNodeId(3)].ever_seen = true;
+  configureFreshRemote(remotes[remoteIndexFromNodeId(2)], 2, Team::Blue,
+                       ControlState::BLUE_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(3)], 3, Team::Red, ControlState::RED_OWNED);
 
   GameModeEngine engine;
   engine.begin(match_config, 1, 0);
@@ -215,76 +232,168 @@ void test_game_mode_engine_degrades_when_active_node_missing() {
   engine.begin(match_config, 1, 0);
   engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 0);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(MatchStateQuality::Degraded),
-                          static_cast<uint8_t>(engine.state().quality));
+                          static_cast<uint8_t>(engine.state().global_quality));
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(GlobalSuperiorityState::Degraded),
                           static_cast<uint8_t>(engine.state().superiority));
 }
 
-void test_game_mode_engine_tracks_escalation_score_and_winner() {
+void test_escalation_small_map_wins_on_two_of_three() {
   MatchConfig match_config{};
-  buildDefaultMatchConfig(match_config, 1, NodeRole::Point);
-  setActiveNodeCount(match_config, 3);
+  configureEscalationMap(match_config, 3);
 
   LocalNodeStatus local{};
   local.node_id = 1;
   local.role = NodeRole::Point;
-  local.state = ControlState::NEUTRAL_IDLE;
-  local.owner = Team::None;
+  local.state = ControlState::BLUE_OWNED;
+  local.owner = Team::Blue;
 
   RemoteNodeStatus remotes[constants::kMaxNetworkNodes]{};
-  remotes[remoteIndexFromNodeId(2)].node_id = 2;
-  remotes[remoteIndexFromNodeId(2)].health = NodeConnectivityState::Fresh;
-  remotes[remoteIndexFromNodeId(2)].state = ControlState::NEUTRAL_IDLE;
-  remotes[remoteIndexFromNodeId(2)].owner = Team::None;
-  remotes[remoteIndexFromNodeId(2)].ever_seen = true;
+  configureFreshRemote(remotes[remoteIndexFromNodeId(2)], 2, Team::Blue,
+                       ControlState::BLUE_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(3)], 3, Team::Red, ControlState::RED_OWNED);
 
-  remotes[remoteIndexFromNodeId(3)].node_id = 3;
-  remotes[remoteIndexFromNodeId(3)].health = NodeConnectivityState::Fresh;
-  remotes[remoteIndexFromNodeId(3)].state = ControlState::NEUTRAL_IDLE;
-  remotes[remoteIndexFromNodeId(3)].owner = Team::None;
-  remotes[remoteIndexFromNodeId(3)].ever_seen = true;
+  GameModeEngine engine;
+  engine.begin(match_config, 1, 0);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 0));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(MatchStateQuality::Complete),
+                          static_cast<uint8_t>(engine.state().global_quality));
+  TEST_ASSERT_EQUAL_UINT8(3, engine.state().effective_active_node_count);
+  TEST_ASSERT_EQUAL_UINT8(0, engine.state().disabled_nodes);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::None),
+                          static_cast<uint8_t>(engine.state().superiority_owner));
+  TEST_ASSERT_EQUAL_UINT32(0, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::Blue),
+                          static_cast<uint8_t>(engine.state().winner));
+}
+
+void test_escalation_disables_first_rival_objective_after_sustained_superiority() {
+  MatchConfig match_config{};
+  configureEscalationMap(match_config, 5, 1000U, 250U);
+
+  LocalNodeStatus local{};
+  local.node_id = 1;
+  local.role = NodeRole::Point;
+  local.state = ControlState::BLUE_OWNED;
+  local.owner = Team::Blue;
+
+  RemoteNodeStatus remotes[constants::kMaxNetworkNodes]{};
+  configureFreshRemote(remotes[remoteIndexFromNodeId(2)], 2, Team::Blue,
+                       ControlState::BLUE_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(3)], 3, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(4)], 4, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(5)], 5, Team::Blue,
+                       ControlState::BLUE_OWNED);
+
+  GameModeEngine engine;
+  engine.begin(match_config, 1, 0);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 0));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::Blue),
+                          static_cast<uint8_t>(engine.state().superiority_owner));
+  TEST_ASSERT_EQUAL_UINT8(3, engine.state().blue_owned_nodes);
+  TEST_ASSERT_EQUAL_UINT8(2, engine.state().red_owned_nodes);
+  TEST_ASSERT_EQUAL_UINT8(3, engine.state().pending_disable_target_node_id);
+
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 800));
+  TEST_ASSERT_EQUAL_UINT32(800, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::WarningDisable),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 3)));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::Active),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 4)));
+
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 1000));
+  TEST_ASSERT_EQUAL_UINT32(0, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(4, engine.state().effective_active_node_count);
+  TEST_ASSERT_EQUAL_UINT8(1, engine.state().disabled_nodes);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::Disabled),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 3)));
+  TEST_ASSERT_EQUAL_UINT8(4, engine.state().pending_disable_target_node_id);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::None),
+                          static_cast<uint8_t>(engine.state().winner));
+}
+
+void test_escalation_resets_hold_when_superiority_is_lost() {
+  MatchConfig match_config{};
+  configureEscalationMap(match_config, 5, 1000U, 250U);
+
+  LocalNodeStatus local{};
+  local.node_id = 1;
+  local.role = NodeRole::Point;
+  local.state = ControlState::BLUE_OWNED;
+  local.owner = Team::Blue;
+
+  RemoteNodeStatus remotes[constants::kMaxNetworkNodes]{};
+  configureFreshRemote(remotes[remoteIndexFromNodeId(2)], 2, Team::Blue,
+                       ControlState::BLUE_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(3)], 3, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(4)], 4, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(5)], 5, Team::Blue,
+                       ControlState::BLUE_OWNED);
 
   GameModeEngine engine;
   engine.begin(match_config, 1, 0);
   engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 0);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 600));
+  TEST_ASSERT_EQUAL_UINT32(600, engine.state().superiority_hold_elapsed_ms);
 
-  local.state = ControlState::BLUE_OWNED;
-  local.owner = Team::Blue;
-  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 10));
-  TEST_ASSERT_EQUAL_UINT8(1, engine.state().blue_score);
-  TEST_ASSERT_EQUAL_UINT8(0, engine.state().red_score);
-  TEST_ASSERT_EQUAL_UINT8(3, engine.state().winning_score);
+  remotes[remoteIndexFromNodeId(5)].owner = Team::None;
+  remotes[remoteIndexFromNodeId(5)].state = ControlState::NEUTRAL_IDLE;
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 700));
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::None),
-                          static_cast<uint8_t>(engine.state().winner));
+                          static_cast<uint8_t>(engine.state().superiority_owner));
+  TEST_ASSERT_EQUAL_UINT32(0, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(constants::kInvalidNodeId, engine.state().pending_disable_target_node_id);
 
-  remotes[remoteIndexFromNodeId(2)].state = ControlState::RED_OWNED;
-  remotes[remoteIndexFromNodeId(2)].owner = Team::Red;
-  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 20));
-  TEST_ASSERT_EQUAL_UINT8(1, engine.state().blue_score);
-  TEST_ASSERT_EQUAL_UINT8(1, engine.state().red_score);
+  remotes[remoteIndexFromNodeId(5)].owner = Team::Blue;
+  remotes[remoteIndexFromNodeId(5)].state = ControlState::BLUE_OWNED;
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 900));
+  TEST_ASSERT_EQUAL_UINT32(0, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 1700));
+  TEST_ASSERT_EQUAL_UINT32(800, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::WarningDisable),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 3)));
+}
 
-  remotes[remoteIndexFromNodeId(2)].health = NodeConnectivityState::Offline;
-  engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 30);
-  remotes[remoteIndexFromNodeId(2)].health = NodeConnectivityState::Fresh;
-  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 40));
-  TEST_ASSERT_EQUAL_UINT8(1, engine.state().red_score);
-  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(MatchStateQuality::Complete),
-                          static_cast<uint8_t>(engine.state().quality));
+void test_escalation_freezes_disable_progress_while_global_state_is_degraded() {
+  MatchConfig match_config{};
+  configureEscalationMap(match_config, 5, 1000U, 250U);
 
-  local.state = ControlState::NEUTRAL_IDLE;
-  local.owner = Team::None;
-  engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 50);
+  LocalNodeStatus local{};
+  local.node_id = 1;
+  local.role = NodeRole::Point;
   local.state = ControlState::BLUE_OWNED;
   local.owner = Team::Blue;
-  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 60));
-  TEST_ASSERT_EQUAL_UINT8(2, engine.state().blue_score);
 
-  remotes[remoteIndexFromNodeId(3)].state = ControlState::BLUE_OWNED;
-  remotes[remoteIndexFromNodeId(3)].owner = Team::Blue;
-  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 70));
-  TEST_ASSERT_EQUAL_UINT8(3, engine.state().blue_score);
-  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Team::Blue),
-                          static_cast<uint8_t>(engine.state().winner));
+  RemoteNodeStatus remotes[constants::kMaxNetworkNodes]{};
+  configureFreshRemote(remotes[remoteIndexFromNodeId(2)], 2, Team::Blue,
+                       ControlState::BLUE_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(3)], 3, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(4)], 4, Team::Red, ControlState::RED_OWNED);
+  configureFreshRemote(remotes[remoteIndexFromNodeId(5)], 5, Team::Blue,
+                       ControlState::BLUE_OWNED);
+
+  GameModeEngine engine;
+  engine.begin(match_config, 1, 0);
+  engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 0);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 600));
+  TEST_ASSERT_EQUAL_UINT32(600, engine.state().superiority_hold_elapsed_ms);
+
+  remotes[remoteIndexFromNodeId(3)].health = NodeConnectivityState::Offline;
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 1200));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(MatchStateQuality::Degraded),
+                          static_cast<uint8_t>(engine.state().global_quality));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(GlobalSuperiorityState::Degraded),
+                          static_cast<uint8_t>(engine.state().superiority));
+  TEST_ASSERT_EQUAL_UINT32(600, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_EQUAL_UINT8(constants::kInvalidNodeId, engine.state().pending_disable_target_node_id);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::Active),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 3)));
+
+  remotes[remoteIndexFromNodeId(3)].health = NodeConnectivityState::Fresh;
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 1500));
+  TEST_ASSERT_EQUAL_UINT32(600, engine.state().superiority_hold_elapsed_ms);
+  TEST_ASSERT_TRUE(engine.update(match_config, local, remotes, constants::kMaxNetworkNodes, 1900));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ObjectiveAvailability::Disabled),
+                          static_cast<uint8_t>(objectiveAvailabilityForNode(engine.state(), 3)));
 }
 
 void test_local_mode_selector_cycles_mode_and_confirms() {
@@ -330,7 +439,10 @@ int main(int, char**) {
   RUN_TEST(test_distributed_state_rejects_older_snapshot);
   RUN_TEST(test_game_mode_engine_calculates_conquest_superiority);
   RUN_TEST(test_game_mode_engine_degrades_when_active_node_missing);
-  RUN_TEST(test_game_mode_engine_tracks_escalation_score_and_winner);
+  RUN_TEST(test_escalation_small_map_wins_on_two_of_three);
+  RUN_TEST(test_escalation_disables_first_rival_objective_after_sustained_superiority);
+  RUN_TEST(test_escalation_resets_hold_when_superiority_is_lost);
+  RUN_TEST(test_escalation_freezes_disable_progress_while_global_state_is_degraded);
   RUN_TEST(test_local_mode_selector_cycles_mode_and_confirms);
   return UNITY_END();
 }

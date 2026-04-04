@@ -87,8 +87,8 @@ void DisplayManager::update(const LocalNodeStatus& local_status,
   display_.clearDisplay();
   renderMainScreen(display_, local_status, network_summary, match_config, global_match_state);
   renderCaptureScreen(display_, local_status, network_summary, match_config, global_match_state);
-  renderRemoteStatusScreen(display_, local_status, network_summary, match_config, remote_statuses,
-                           remote_count);
+  renderRemoteStatusScreen(display_, local_status, network_summary, match_config,
+                           global_match_state, remote_statuses, remote_count);
   spi_bus_->release();
   last_refresh_ms_ = now_ms;
 }
