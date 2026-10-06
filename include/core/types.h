@@ -93,18 +93,7 @@ struct ButtonSnapshot {
   uint32_t red_held_ms = 0;
 };
 
-struct StatusLedFrame {
-  bool blue_on = false;
-  bool red_on = false;
-  bool blue_blink = false;
-  bool red_blink = false;
-};
-
 struct OutputFrame {
-  bool blue_button_light_on = false;
-  bool red_button_light_on = false;
-  bool blue_button_light_blink = false;
-  bool red_button_light_blink = false;
   bool blue_area_light_on = false;
   bool red_area_light_on = false;
   bool blue_area_light_blink = false;

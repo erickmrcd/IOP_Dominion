@@ -8,6 +8,12 @@
 
 ## Pantallas activas
 
+### Arranque y diagnostico
+
+- arranque: `IOP DOMINION`, `NODE <id>`, `DISPLAY OK` (confirmar visualmente; LCD no tiene respuesta de lectura)
+- `node1_selftest`: el elemento seleccionado por Serial, estado de boton y ultima tecla
+- comandos `1..12` y `0` descritos en `bringup-plan.md`; los pulsos individuales duran 150 ms
+
 ### Runtime principal
 
 - fila 0: nodo, nombre corto, estado local y marca de degradacion

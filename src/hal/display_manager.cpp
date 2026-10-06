@@ -14,13 +14,13 @@
 namespace iop {
 
 DisplayManager::DisplayManager()
-    : display_(config::pinout::kDisplayCsPin, config::pinout::kDisplayDcPin,
-               config::pinout::kDisplayResetPin) {}
+    : display_(config::pinout::PIN_LCD_CS, config::pinout::PIN_LCD_DC,
+               config::pinout::PIN_LCD_RST) {}
 
 bool DisplayManager::begin(SpiBus& spi_bus) {
   spi_bus_ = &spi_bus;
 
-  if (!config::flags::kEnableDisplay) {
+  if (!config::flags::kEnableDisplay || !spi_bus.available()) {
     available_ = false;
     return false;
   }

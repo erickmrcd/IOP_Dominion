@@ -79,91 +79,40 @@ const LocalNodeStatus& GameLogic::localStatus() const {
   return local_status_;
 }
 
-StatusLedFrame GameLogic::buildStatusLedFrame() const {
-  StatusLedFrame frame;
-
-  switch (local_status_.state) {
-    case ControlState::NEUTRAL_IDLE:
-      break;
-
-    case ControlState::BLUE_CAPTURING:
-    case ControlState::BLUE_NEUTRALIZING:
-      frame.blue_blink = true;
-      break;
-
-    case ControlState::RED_CAPTURING:
-    case ControlState::RED_NEUTRALIZING:
-      frame.red_blink = true;
-      break;
-
-    case ControlState::SIGNALING_CAPTURE_COMPLETE:
-      frame.blue_on = (local_status_.owner == Team::Blue);
-      frame.red_on = (local_status_.owner == Team::Red);
-      break;
-
-    case ControlState::BLUE_OWNED:
-      frame.blue_on = true;
-      break;
-
-    case ControlState::RED_OWNED:
-      frame.red_on = true;
-      break;
-
-    case ControlState::ERROR_OR_DEGRADED_MODE:
-      frame.blue_blink = true;
-      frame.red_blink = true;
-      break;
-  }
-
-  return frame;
-}
-
 OutputFrame GameLogic::buildOutputFrame() const {
   OutputFrame frame;
 
   switch (local_status_.state) {
     case ControlState::NEUTRAL_IDLE:
-      frame.blue_button_light_on = true;
-      frame.red_button_light_on = true;
       break;
 
     case ControlState::BLUE_CAPTURING:
     case ControlState::BLUE_NEUTRALIZING:
-      frame.red_button_light_on = true;
-      frame.blue_button_light_blink = true;
       frame.blue_area_light_blink = true;
       break;
 
     case ControlState::RED_CAPTURING:
     case ControlState::RED_NEUTRALIZING:
-      frame.blue_button_light_on = true;
-      frame.red_button_light_blink = true;
       frame.red_area_light_blink = true;
       break;
 
     case ControlState::SIGNALING_CAPTURE_COMPLETE:
       if (local_status_.owner == Team::Blue) {
-        frame.blue_button_light_on = true;
         frame.blue_area_light_blink = true;
       } else if (local_status_.owner == Team::Red) {
-        frame.red_button_light_on = true;
         frame.red_area_light_blink = true;
       }
       break;
 
     case ControlState::BLUE_OWNED:
-      frame.blue_button_light_on = true;
       frame.blue_area_light_on = true;
       break;
 
     case ControlState::RED_OWNED:
-      frame.red_button_light_on = true;
       frame.red_area_light_on = true;
       break;
 
     case ControlState::ERROR_OR_DEGRADED_MODE:
-      frame.blue_button_light_blink = true;
-      frame.red_button_light_blink = true;
       frame.blue_area_light_blink = true;
       frame.red_area_light_blink = true;
       break;

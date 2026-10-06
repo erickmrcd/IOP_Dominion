@@ -11,12 +11,15 @@
 
 - Mantener como hardware objetivo el `ESP32 DevKit` clasico con `CP2102`, la `LCD12864-06D` con `ST7565R` y el `RA-02` con `SX1278` a `433 MHz`.
 - Mantener un unico bus SPI compartido entre display y LoRa.
+- El pinout de `include/config/pinout_config.h` refleja el cableado fisico actual de los tres nodos de campo. No cambiarlo sin una decision explicita de hardware.
+- Todo cambio futuro de cableado requiere actualizar `include/config/pinout_config.h`, `docs/pinout.md` y `docs/wiring-final.md`.
 - No proponer sustituciones de hardware salvo como mejora futura no implementada y claramente separada.
 
 ## Reglas de arquitectura
 
 - Preservar la separacion entre `app/`, `board/`, `core/`, `hal/`, `ui/`, `include/config/` y `docs/`.
 - No mezclar logica de juego local con llamadas directas a hardware.
+- La HAL es la unica capa que interactua directamente con GPIO y perifericos; la logica de juego no puede contener GPIO hardcodeados.
 - No incrustar logica de modos globales dentro de `state_machine`.
 - Mantener la configuracion por nodo en `include/config/node_config.h`.
 - Mantener el protocolo LoRa en `include/core/protocol.h` y el transporte radio en `src/hal/lora_manager.*`.
@@ -45,7 +48,8 @@
 
 ## Validacion fisica
 
-- Tratar el pinout actual como pendiente de validacion en bancada.
+- El cableado actual es la referencia fisica; quedan pendientes sus comprobaciones electricas en bancada.
 - No fijar como definitivo el perfil del LCD sin prueba fisica del modulo concreto.
-- Considerar sensibles los pines de strapping del ESP32 si se reutilizan como reservas de salida.
+- Considerar sensibles GPIO2/BUTTON_2, GPIO5/LCD_RESET y GPIO15/LCD_CS durante boot.
+- GPIO34/35/36/39 son solo entrada y requieren pull-ups externos en el teclado.
 - Tratar como pendiente de validacion cualquier sincronizacion de configuracion no probada en radio real.

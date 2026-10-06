@@ -1,6 +1,7 @@
 #include "app/app.h"
 
 #include <Arduino.h>
+#include <stdio.h>
 
 #include "config/app_config.h"
 #include "config/feature_flags.h"
@@ -9,11 +10,14 @@
 namespace iop {
 
 void App::begin() {
-  bringup_ = board_init_.begin(buttons_, status_led_, outputs_, buzzer_, spi_bus_, display_manager_,
+  bringup_ = board_init_.begin(buttons_, keypad_, outputs_, buzzer_, spi_bus_, display_manager_,
                                lora_manager_);
 
   const uint32_t now_ms = millis();
-  display_manager_.showBootBanner("IOP DOMINION", config::node::visibleName(), "ESP32 BRINGUP");
+  boot_banner_since_ms_ = now_ms;
+  char node_line[16];
+  snprintf(node_line, sizeof(node_line), "NODE %u", config::node::current().node_id);
+  display_manager_.showBootBanner("IOP DOMINION", node_line, "DISPLAY OK");
 
   self_test_requested_ = config::flags::kSelfTestAutostart || shouldEnterSelfTest(now_ms);
   self_test_finished_ = !self_test_requested_;
@@ -21,21 +25,26 @@ void App::begin() {
   if (self_test_requested_) {
     self_test_.begin(true, millis(), bringup_);
   }
-
-  initializeRuntime(millis(), self_test_requested_);
 }
 
 void App::update() {
   const uint32_t now_ms = millis();
+  if (now_ms - boot_banner_since_ms_ < config::app::kBootSplashMs) return;
 
   if (self_test_requested_ && !self_test_finished_) {
-    self_test_.update(now_ms, buttons_, status_led_, outputs_, buzzer_, display_manager_, spi_bus_,
+    self_test_.update(now_ms, buttons_, keypad_, outputs_, buzzer_, display_manager_, spi_bus_,
                       lora_manager_);
     if (self_test_.completed()) {
       self_test_finished_ = true;
       initializeRuntime(now_ms, false);
+      runtime_initialized_ = true;
     }
     return;
+  }
+
+  if (!runtime_initialized_) {
+    initializeRuntime(now_ms, false);
+    runtime_initialized_ = true;
   }
 
   if (local_mode_selector_.active()) {
@@ -60,16 +69,13 @@ bool App::shouldEnterSelfTest(const uint32_t now_ms) {
   while (millis() < deadline) {
     const uint32_t current_ms = millis();
     buttons_.update(current_ms);
-    status_led_.set(true, true);
     display_manager_.showBootBanner("SELFTEST", "HOLD BOTH", "KEEP PRESSED");
     if (!buttons_.bothPressed()) {
-      status_led_.set(false, false);
       return false;
     }
     delay(20);
   }
 
-  status_led_.set(false, false);
   return true;
 }
 
@@ -99,7 +105,6 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
     match_config_broadcast_pending_ = true;
   }
 
-  status_led_.apply(game_logic_.buildStatusLedFrame(), now_ms);
   outputs_.apply(game_logic_.buildOutputFrame(), now_ms);
   buzzer_.setMode(game_logic_.buzzerMode());
   buzzer_.update(now_ms);
@@ -218,7 +223,6 @@ void App::runNormalLoop(const uint32_t now_ms) {
     match_config_.organizer_present = game_mode_engine_.state().organizer_present;
   }
 
-  status_led_.apply(game_logic_.buildStatusLedFrame(), now_ms);
   outputs_.apply(game_logic_.buildOutputFrame(), now_ms);
   buzzer_.setMode(game_logic_.buzzerMode());
   buzzer_.update(now_ms);

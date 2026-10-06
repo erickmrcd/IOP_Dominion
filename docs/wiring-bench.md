@@ -1,54 +1,22 @@
-# Wiring Bench
+# Cableado y comprobacion en bancada
 
-## Objetivo
+El nodo ya esta montado. Antes de energizar, contrastar continuidad y ausencia de cortos con `pinout.md` y el esquema de abajo.
 
-Cableado minimo y seguro para validar por fases el nodo antes del montaje final.
+| Bloque | Conexion ESP32 |
+|---|---|
+| LCD | GPIO15 CS, GPIO4 DC, GPIO5 RESET |
+| SPI comun | GPIO18 SCK, GPIO19 MISO, GPIO23 MOSI |
+| RA-02 | GPIO14 RESET, GPIO27 NSS/CS, GPIO26 DIO0 |
+| Botones | GPIO32 BUTTON_1, GPIO2 BUTTON_2 |
+| Luces | GPIO16 GROUP_1, GPIO17 GROUP_2 |
+| Zumbadores | GPIO25 BUZZER_1, GPIO33 BUZZER_2 |
+| Teclado columnas | GPIO13 C1, GPIO21 C2, GPIO22 C3 |
+| Teclado filas | GPIO34 R1, GPIO35 R2, GPIO36 R3, GPIO39 R4 |
 
-## Orden recomendado
+GPIO12, GPIO1/TX0 y GPIO3/RX0 no estan asignados a cargas; TX0/RX0 se usan por el CP2102.
 
-### Paso 1: ESP32 solo
-
-- para primer encendido serio, validar antes el buck de 3.3V alimentado desde la LiPo 3S
-- no conectar la LiPo 3S directamente al ESP32 sin validacion
-- alimentar ESP32 por USB-C o por rail 3.3V ya validado segun la fase de prueba
-- abrir monitor serie
-- no conectar aun salidas de 12V ni drivers finales
-
-### Paso 2: pantalla
-
-- `3V3` del regulador/rail estable a la LCD
-- `GND` comun
-- `SCK`, `MOSI`, `CS_DISPLAY`, `RST_DISPLAY`, `A0_DC_DISPLAY`
-- `MISO` no suele ser necesario en la pantalla, pero el bus comun debe quedar definido
-
-### Paso 3: botones
-
-- un terminal del pulsador a GPIO asignado
-- otro terminal a `GND`
-- usar pull-up interno del ESP32
-
-### Paso 4: LoRa RA-02
-
-- `3V3` dedicado o rail 3.3V con margen real
-- `GND` comun
-- `SCK`, `MISO`, `MOSI`, `CS_LORA`, `RST_LORA`, `DIO0_LORA`
-- antena conectada antes de pruebas serias de TX
-
-### Paso 5: salidas basicas
-
-- para bancada inicial, usar solo LED indicador o driver de prueba
-- no conectar todavia la etapa final de 12V
-
-## Que no conectar todavia
-
-- tiras LED definitivas
-- iluminacion final de pulsadores
-- cargas inductivas o etapas de potencia sin driver validado
-- varias fuentes sin masa comun confirmada
-
-## Criterio de exito por bancada
-
-- pantalla arranca sin corromper el bus
-- botones registran press/release
-- RA-02 inicializa sin colgar el display
-- self-test recorre fases locales sin reinicios espurios
+1. Medir salida del buck desde LiPo 3S sin conectar el nodo: 3.3 V estable, polaridad correcta. Medir tambien con el nodo alimentado; no asumir que el DevKit o RA-02 toleran la LiPo directa.
+2. Confirmar masa comun y 3.3 V en LCD y RA-02. Conectar antena de 433 MHz apropiada antes de cualquier transmision, incluida la del runtime normal.
+3. Confirmar que R1-R4 tienen pull-ups externos a 3.3 V. GPIO34/35/36/39 son solo entrada y `INPUT_PULLUP` no funciona en ellos. Si faltan resistencias, detener la validacion del teclado hasta corregir el circuito.
+4. Confirmar que las cargas de luz y zumbador reciben potencia por MOSFET/driver externo y que GPIO16/17/25/33 solo llevan senal logica.
+5. Grabar `node1_selftest`, abrir Serial a 115200 y seguir `bringup-plan.md`. Probar GPIO2/BUTTON_2 pulsado y suelto durante reset; registrar si altera el arranque.

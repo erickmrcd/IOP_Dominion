@@ -22,6 +22,8 @@ El hardware objetivo de la rama es:
 - `RA-02` con `SX1278` a `433 MHz`
 - bateria `LiPo 3S` como alimentacion principal
 - un unico bus SPI compartido entre display y LoRa
+- cableado fisico comun y fijo para `node1`, `node2` y `node3`, descrito en [`docs/pinout.md`](docs/pinout.md)
+- dos botones, teclado 4x3, dos grupos de luz y dos zumbadores
 - salidas de campo controladas mediante `MOSFET` o driver externo
 
 ## Alcance funcional
@@ -61,7 +63,7 @@ La configuracion de partida escala a un numero variable de nodos activos y conse
 - `src/app/`: arranque, runtime, selector local y self-test
 - `src/board/`: bring-up fisico y autotest
 - `src/core/`: `state_machine`, logica local, `distributed_state`, `match_config`, `game_mode_engine` y selector local
-- `src/hal/`: arbitraje SPI, display, LoRa, botones, buzzer, LEDs y salidas
+- `src/hal/`: arbitraje SPI, display, LoRa, botones, teclado y salidas de luz/zumbador
 - `src/ui/`: pantallas locales para LCD `128x64`
 - `include/config/`: pinout, feature flags y configuracion por nodo
 - `include/core/`: tipos, eventos y protocolo LoRa compartido
@@ -98,6 +100,7 @@ pio test -e native_test
 Implementado:
 
 - pinout y configuracion por nodo centralizados
+- self-test manual por Serial en `node1_selftest` con pulsos individuales y LoRa RX; TX exige bandera y comando explicitos
 - arbitraje del SPI compartido en HAL
 - protocolo LoRa comun y snapshots de estado
 - `distributed_state` como replica incremental de nodos
@@ -106,7 +109,7 @@ Implementado:
 - disponibilidad de objetivo separada de owner y conectividad remota
 - selector local de servicio
 - UI `128x64` para estado local y resumen remoto
-- tests nativos para protocolo, timeout, `ESCALATION`, superioridad y selector
+- tests nativos para protocolo, timeout, `ESCALATION`, superioridad, selector, pinout fisico, HAL GPIO/SPI simulada y comandos/pulsos del self-test; ver `test/README.md`
 
 Estado parcial:
 
@@ -123,6 +126,7 @@ Estado parcial:
 - validacion del selector local con botones y LCD reales
 - medida de estabilidad del rail `3.3V` durante TX del `RA-02`
 - confirmacion del perfil final de la `LCD12864-06D` en `U8x8` o `U8g2`
+- comprobacion de pull-ups externos en las filas GPIO34/35/36/39, polaridad de botones y drivers, y arranque con BUTTON_2/GPIO2 pulsado
 - validacion en radio real de la deshabilitacion progresiva y su pausa en estado degradado
 
 ## Endurecimiento futuro

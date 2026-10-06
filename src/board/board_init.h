@@ -5,9 +5,9 @@
 namespace iop {
 
 class Buttons;
-class StatusLed;
 class Outputs;
 class Buzzer;
+class KeypadManager;
 class SpiBus;
 class DisplayManager;
 class LoRaManager;
@@ -15,7 +15,7 @@ class LoRaManager;
 struct BoardBringupResult {
   bool serial_ready = false;
   bool buttons_ready = false;
-  bool status_led_ready = false;
+  bool keypad_ready = false;
   bool outputs_ready = false;
   bool buzzer_ready = false;
   bool spi_ready = false;
@@ -25,8 +25,7 @@ struct BoardBringupResult {
 
 class BoardInit {
  public:
-  void earlyPinsSafeState() const;
-  BoardBringupResult begin(Buttons& buttons, StatusLed& status_led, Outputs& outputs,
+  BoardBringupResult begin(Buttons& buttons, KeypadManager& keypad, Outputs& outputs,
                            Buzzer& buzzer, SpiBus& spi_bus, DisplayManager& display_manager,
                            LoRaManager& lora_manager);
 };

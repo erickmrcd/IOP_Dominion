@@ -5,6 +5,7 @@
 
 #include <U8x8lib.h>
 
+#include "config/hardware_config.h"
 #include "core/local_mode_selector.h"
 #include "core/types.h"
 
@@ -12,11 +13,11 @@ namespace iop {
 
 class SpiBus;
 
-#if IOP_DISPLAY_DRIVER_ST7565_ERC12864
+#if IOP_DISPLAY_PROFILE == 1
 using DisplayDriver = U8X8_ST7565_ERC12864_4W_HW_SPI;
-#elif IOP_DISPLAY_DRIVER_ST7565_64128N
+#elif IOP_DISPLAY_PROFILE == 2
 using DisplayDriver = U8X8_ST7565_64128N_4W_HW_SPI;
-#elif IOP_DISPLAY_DRIVER_ST7565_JLX12864
+#elif IOP_DISPLAY_PROFILE == 3
 using DisplayDriver = U8X8_ST7565_JLX12864_4W_HW_SPI;
 #else
 #error Unsupported display profile. Adjust feature flags for the final LCD12864-06D module.

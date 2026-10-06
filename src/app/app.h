@@ -14,9 +14,9 @@
 #include "hal/buzzer.h"
 #include "hal/display_manager.h"
 #include "hal/lora_manager.h"
+#include "hal/keypad_manager.h"
 #include "hal/outputs.h"
 #include "hal/spi_bus.h"
-#include "hal/status_led.h"
 
 namespace iop {
 
@@ -36,7 +36,7 @@ class App {
   SelfTest self_test_;
   SpiBus spi_bus_;
   Buttons buttons_;
-  StatusLed status_led_;
+  KeypadManager keypad_;
   Outputs outputs_;
   Buzzer buzzer_;
   DisplayManager display_manager_;
@@ -51,6 +51,8 @@ class App {
   bool self_test_finished_ = true;
   bool match_config_broadcast_pending_ = false;
   bool mode_selector_gesture_latched_ = false;
+  bool runtime_initialized_ = false;
+  uint32_t boot_banner_since_ms_ = 0;
 };
 
 }  // namespace iop

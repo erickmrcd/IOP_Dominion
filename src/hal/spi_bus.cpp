@@ -8,12 +8,17 @@
 namespace iop {
 
 void SpiBus::begin() {
-  pinMode(config::pinout::kDisplayCsPin, OUTPUT);
-  pinMode(config::pinout::kLoRaCsPin, OUTPUT);
+  if (initialized_) return;
+  digitalWrite(config::pinout::PIN_LCD_CS, HIGH);
+  digitalWrite(config::pinout::PIN_LORA_CS, HIGH);
+  pinMode(config::pinout::PIN_LCD_CS, OUTPUT);
+  pinMode(config::pinout::PIN_LORA_CS, OUTPUT);
 
   setChipSelectsHigh();
-  SPI.begin(config::pinout::kSpiSckPin, config::pinout::kSpiMisoPin,
-            config::pinout::kSpiMosiPin);
+  // La version ESP32 de SPIClass::begin() retorna si el bus ya existe.
+  // U8x8 y LoRa llaman begin() internamente, pero no reconfiguran estos pines.
+  SPI.begin(config::pinout::PIN_SPI_SCK, config::pinout::PIN_SPI_MISO,
+            config::pinout::PIN_SPI_MOSI);
   initialized_ = true;
   active_device_ = SpiDevice::None;
 }
@@ -23,6 +28,7 @@ bool SpiBus::available() const {
 }
 
 void SpiBus::prepare(const SpiDevice device) {
+  if (!initialized_) return;
   setChipSelectsHigh();
   active_device_ = device;
 }
@@ -33,26 +39,9 @@ void SpiBus::release() {
 }
 
 bool SpiBus::smokeTest() {
-  if (!initialized_) {
-    return false;
-  }
-
-  SPI.beginTransaction(SPISettings(config::hardware::kDisplaySpiHz, MSBFIRST, SPI_MODE0));
-  setChipSelectLevel(SpiDevice::Display, LOW);
-  SPI.transfer(0x00);
-  delayMicroseconds(4);
-  setChipSelectLevel(SpiDevice::Display, HIGH);
-  SPI.endTransaction();
-
-  SPI.beginTransaction(SPISettings(config::hardware::kLoRaSpiHz, MSBFIRST, SPI_MODE0));
-  setChipSelectLevel(SpiDevice::LoRa, LOW);
-  SPI.transfer(0x00);
-  delayMicroseconds(4);
-  setChipSelectLevel(SpiDevice::LoRa, HIGH);
-  SPI.endTransaction();
-
-  active_device_ = SpiDevice::None;
-  return true;
+  if (!initialized_) return false;
+  release();
+  return true;  // Comprueba inicializacion local, no continuidad electrica.
 }
 
 SPIClass& SpiBus::raw() {
@@ -64,17 +53,17 @@ SpiDevice SpiBus::activeDevice() const {
 }
 
 void SpiBus::setChipSelectsHigh() const {
-  digitalWrite(config::pinout::kDisplayCsPin, HIGH);
-  digitalWrite(config::pinout::kLoRaCsPin, HIGH);
+  digitalWrite(config::pinout::PIN_LCD_CS, HIGH);
+  digitalWrite(config::pinout::PIN_LORA_CS, HIGH);
 }
 
 void SpiBus::setChipSelectLevel(const SpiDevice device, const uint8_t level) const {
   switch (device) {
     case SpiDevice::Display:
-      digitalWrite(config::pinout::kDisplayCsPin, level);
+      digitalWrite(config::pinout::PIN_LCD_CS, level);
       break;
     case SpiDevice::LoRa:
-      digitalWrite(config::pinout::kLoRaCsPin, level);
+      digitalWrite(config::pinout::PIN_LORA_CS, level);
       break;
     case SpiDevice::None:
       break;

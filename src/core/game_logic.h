@@ -20,7 +20,6 @@ class GameLogic {
 
   const LocalNodeStatus& localStatus() const;
 
-  StatusLedFrame buildStatusLedFrame() const;
   OutputFrame buildOutputFrame() const;
   BuzzerMode buzzerMode() const;
   const SystemEvent& lastEvent() const;

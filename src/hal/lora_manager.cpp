@@ -13,15 +13,15 @@ namespace iop {
 bool LoRaManager::begin(SpiBus& spi_bus) {
   spi_bus_ = &spi_bus;
 
-  if (!config::flags::kEnableLoRa) {
+  if (!config::flags::kEnableLoRa || !spi_bus.available()) {
     available_ = false;
     return false;
   }
 
   spi_bus_->prepare(SpiDevice::LoRa);
   LoRa.setSPI(spi_bus_->raw());
-  LoRa.setPins(config::pinout::kLoRaCsPin, config::pinout::kLoRaResetPin,
-               config::pinout::kLoRaDio0Pin);
+  LoRa.setPins(config::pinout::PIN_LORA_CS, config::pinout::PIN_LORA_RST,
+               config::pinout::PIN_LORA_DIO0);
   LoRa.setSPIFrequency(config::hardware::kLoRaSpiHz);
 
   available_ = (LoRa.begin(config::node::current().lora_frequency_hz) == 1);
