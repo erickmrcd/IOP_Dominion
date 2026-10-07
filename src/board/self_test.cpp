@@ -44,6 +44,11 @@ void SelfTest::begin(const bool enabled, const uint32_t now_ms,
   report_.spi_ok = bringup.spi_ready;
   report_.display_initialized = bringup.display_ready;
   report_.lora_ok = bringup.lora_ready;
+  report_.ble_checked = bringup.ble_enabled;
+  report_.ble_initialized = bringup.ble_ready;
+  report_.ble_advertising_verified = bringup.ble_advertising_verified;
+  report_.ble_name_correct = bringup.ble_name_correct;
+  report_.ble_gatt_created = bringup.ble_gatt_created;
 }
 
 bool SelfTest::active() const { return enabled_; }
@@ -103,6 +108,11 @@ void SelfTest::select(const uint8_t test, const uint32_t now_ms,
       display.showSelfTestStep("LORA RX", report_.lora_ok ? "WAITING" : "FAIL", "TX: t + ANTENNA");
       Serial.println("[SELFTEST] LoRa RX active. TX requires antenna and IOP_SELF_TEST_ALLOW_RF_TX=1.");
       break;
+    case 13:
+      display.showSelfTestStep("BLE INIT", !report_.ble_checked ? "DISABLED" :
+        (report_.ble_initialized && report_.ble_advertising_verified && report_.ble_name_correct &&
+         report_.ble_gatt_created ? "OK" : "FAIL"), "NO PHONE REQUIRED");
+      break;
     default: break;
   }
 }
@@ -113,7 +123,7 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, KeypadManager& ke
   if (!enabled_ || completed_) return;
   if (!menu_shown_) {
     menu_shown_ = true;
-    display.showSelfTestStep("IOP DOMINION", "SELFTEST READY", "SERIAL 1..12");
+    display.showSelfTestStep("IOP DOMINION", "SELFTEST READY", "SERIAL 1..13");
     Serial.println("[SELFTEST] [1] ESP32 boot ........ OK");
     logResult("[2] SPI bus", report_.spi_ok);
     logResult("[3] LCD init", report_.display_initialized);
@@ -125,8 +135,14 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, KeypadManager& ke
     Serial.println("[SELFTEST] [9] BUZZER_1: command 9");
     Serial.println("[SELFTEST] [10] BUZZER_2: command 10");
     logResult("[11] LoRa init", report_.lora_ok);
+    if (report_.ble_checked) {
+      logResult("[13] BLE stack", report_.ble_initialized);
+      logResult("BLE advertising", report_.ble_advertising_verified);
+      logResult("BLE node name", report_.ble_name_correct);
+      logResult("BLE GATT", report_.ble_gatt_created);
+    } else Serial.println("[SELFTEST] [13] BLE ...... DISABLED");
     Serial.println("[SELFTEST] [12] LoRa RX: command 12; TX: command t after antenna check");
-    Serial.println("[SELFTEST] Enter 1..12, 0 to exit. Outputs pulse for 150 ms.");
+    Serial.println("[SELFTEST] Enter 1..13, 0 to exit. Outputs pulse for 150 ms.");
     logResult("SPI local", spi_bus.smokeTest());
   }
 
@@ -182,7 +198,7 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, KeypadManager& ke
     const char c = static_cast<char>(Serial.read());
     if (c == '\r' || c == '\n') {
       if (command_invalid_) {
-        Serial.println("[SELFTEST] Enter 0..12 or t");
+        Serial.println("[SELFTEST] Enter 0..13 or t");
         command_length_ = 0;
         command_invalid_ = false;
         continue;
@@ -209,9 +225,9 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, KeypadManager& ke
         bool digits_only = true;
         for (uint8_t i = 0; i < command_length_; ++i)
           digits_only = digits_only && command_[i] >= '0' && command_[i] <= '9';
-        if (digits_only && value >= 0 && value <= 12)
+        if (digits_only && value >= 0 && value <= 13)
           select(static_cast<uint8_t>(value), now_ms, display, outputs, buzzer);
-        else Serial.println("[SELFTEST] Enter 0..12 or t");
+        else Serial.println("[SELFTEST] Enter 0..13 or t");
       }
       command_length_ = 0;
       if (!enabled_) return;  // No procesar salidas despues de salir del self-test.

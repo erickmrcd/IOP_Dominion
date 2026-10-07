@@ -17,6 +17,7 @@ class LocalModeSelector {
   const MatchConfig& workingConfig() const;
   const ModeSelectorState& state() const;
   bool consumeConfirmedConfig(MatchConfig& out_config);
+  void synchronizeConfig(const MatchConfig& config);
 
  private:
   void cycleMode();

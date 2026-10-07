@@ -1,6 +1,6 @@
-# IOP Dominion - Game Nodes Core
+# IOP Dominion - Game Nodes BLE
 
-`feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
+`feature/game-nodes-ble` amplía `feature/game-nodes-core` con una interfaz BLE GATT de configuración local, monitorización, diagnóstico y mantenimiento. Conserva captura local, comunicación LoRa distribuida, UI de punto y compatibilidad con el nodo de organización mediante el protocolo y la topología compartidos.
 
 ## Objetivo de la rama
 
@@ -60,7 +60,8 @@ La configuracion de partida escala a un numero variable de nodos activos y conse
 
 ## Arquitectura
 
-- `src/app/`: arranque, runtime, selector local y self-test
+- `src/ble/`: transporte NimBLE encapsulado, codec binario GATT v1 y política de autorización
+- `src/app/`: arranque, runtime, selector local, self-test y Application API BLE
 - `src/board/`: bring-up fisico y autotest
 - `src/core/`: `state_machine`, logica local, `distributed_state`, `match_config`, `game_mode_engine` y selector local
 - `src/hal/`: arbitraje SPI, display, LoRa, botones, teclado y salidas de luz/zumbador
@@ -137,3 +138,25 @@ Estado parcial:
 - telemetria de red con `RSSI` y `SNR`
 - endurecimiento de temporizacion y consistencia del estado global derivado
 - cierre funcional de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`
+
+## Interfaz BLE GATT v1
+
+IMPLEMENTADO: cinco dominios GATT (Identity, Status, Configuration, Diagnostics y Maintenance), cola estática de comandos, codec Little-endian, respuestas tipadas, notifications por cambio, API de aplicación, autorización central y self-test BLE (Serial `13`). Dependencia única NimBLE-Arduino 2.3.6, aislada de `native_test`.
+
+Advertising `IOP-NODE-01`/`02`/`03` con servicio principal `d0101000-7b3a-4b6e-9f20-494f50444f4d`. Consultas READ y notifications permanecen disponibles durante partida. Cambios de modo, número de nodos, hold, tiempos de captura/neutralización y nombre administrativo requieren selector abierto físicamente, flags habilitados y ausencia de lock/organizador. Owner neutral no desbloquea BLE. Identidad y rol siguen definidos por compilación.
+
+PARCIAL: cambios administrativos volátiles, pairing/passkey opcional configurable, self-test interactivo con salida por Serial y anuncio LoRa limitado al resumen existente. Persistencia, distribución completa de configuración, telemetría RSSI/SNR/batería y aplicación móvil quedan pendientes. No hay comando de reinicio ni activación de salidas por BLE.
+
+PENDIENTE DE VALIDACIÓN FÍSICA: discovery y GATT con Android/iOS, MTU y long reads, notifications/reconexión, pairing/bonding y convivencia BLE/LoRa/LCD sobre ESP32 real.
+
+Documentación:
+
+- [Arquitectura BLE](docs/ble-architecture.md)
+- [Perfil GATT](docs/ble-gatt-profile.md)
+- [Protocolo binario y enums](docs/ble-protocol.md)
+- [Autorización y seguridad](docs/ble-security.md)
+- [Bring-up BLE](docs/ble-bringup.md)
+- [Contrato Flutter](docs/mobile-integration.md)
+- [Registro de implementación y validación](docs/ble-implementation-report.md)
+
+Flags y límites: `include/config/ble_config.h`. BLE, escrituras y diagnóstico habilitados por defecto; security y logging verbose deshabilitados. Security habilitada exige passkey provisionado fuera del repositorio. La política física se mantiene también con pairing activo.

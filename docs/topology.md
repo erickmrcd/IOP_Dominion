@@ -56,3 +56,7 @@ Campos relevantes:
 - los `active_node_ids` se generan por defecto como `1..N`
 - la seleccion de objetivo a deshabilitar en `ESCALATION` es determinista y simple; falta enriquecerla con criterios topologicos mas finos
 - no existe aun sincronizacion obligatoria de topologia por organizador
+
+## Acceso de administración BLE
+
+La configuración BLE usa los helpers de MatchConfig para reconstruir la misma topología derivada al cambiar modo o número de nodos. No escribe descriptores, enlaces ni roles arbitrarios. `node_id` y rol permanecen de compilación; la MAC BLE nunca participa en topología. El snapshot Remotes expone identidad/salud de la tabla distribuida con capacidad `kMaxNetworkNodes`, sin hardcodear tres nodos.

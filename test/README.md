@@ -77,3 +77,9 @@ Objetivo:
 - validar reglas de estado, configuracion y serializacion sin depender de hardware
 - reservar la validacion de bus SPI, LCD y LoRa real para bancada
 - mantener una base rapida para endurecer `ESCALATION` sin tocar firmware de ESP32
+
+## BLE portable
+
+`test_native_ble` cubre codec/golden bytes, framing/versionado/longitudes, validación ASCII/timing/enums, mapping explícito a MatchConfig/NodeRuntimeConfig, reconstrucción de topología, revisión obsoleta, autorización de sesión física y security, rechazo en partida activa, aceptación en maintenance, flags, códigos de resultado, despacho a API y aplicación de tiempos a GameLogic. `test_native_selftest` añade comprobaciones BLE sin móvil y sin GPIO BLE. `native_test` fuerza IOP_ENABLE_BLE=0 y compila el manager sin NimBLE.
+
+Ejecutar `pio test -e native_test`; no hace falta ESP32 ni móvil. Estas suites no prueban el host NimBLE/FreeRTOS ni radio real; ver `docs/ble-bringup.md` para esa validación.

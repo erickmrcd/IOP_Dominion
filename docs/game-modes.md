@@ -81,3 +81,7 @@ Estados posibles:
 - los tickets globales siguen siendo una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
 - `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final
+
+## Configuración por interfaz BLE
+
+BLE v1 permite escoger los modos existentes mediante `setGameMode` durante sesión física de servicio, sin añadir autoridad global ni reglas a la state machine. CONQUEST respeta su feature flag; KOTH/RUSH conservan su estado parcial. Los ajustes actualizan MatchConfig y el estado global derivado por las APIs existentes. Ver [ble-protocol.md](ble-protocol.md).

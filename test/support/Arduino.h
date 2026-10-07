@@ -73,6 +73,7 @@ inline int digitalRead(const uint8_t pin) {
   return pins[pin].input;
 }
 inline uint32_t millis() { return fake_arduino::now_ms; }
+inline void delay(uint32_t ms) { fake_arduino::now_ms += ms; }
 inline void delayMicroseconds(uint32_t) {}
 
 class FakeSerial {

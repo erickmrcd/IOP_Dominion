@@ -20,6 +20,11 @@ struct SelfTestReport {
   bool button1_seen = false;
   bool button2_seen = false;
   bool keypad_seen = false;
+  bool ble_checked = false;
+  bool ble_initialized = false;
+  bool ble_advertising_verified = false;
+  bool ble_name_correct = false;
+  bool ble_gatt_created = false;
 };
 
 class SelfTest {

@@ -90,6 +90,12 @@ bool LocalModeSelector::active() const {
   return state_.active;
 }
 
+void LocalModeSelector::synchronizeConfig(const MatchConfig& config) {
+  if (!state_.active) return;
+  working_config_ = config;
+  state_.dirty = true;
+}
+
 const MatchConfig& LocalModeSelector::workingConfig() const {
   return working_config_;
 }

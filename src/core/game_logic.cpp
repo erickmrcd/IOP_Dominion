@@ -15,10 +15,17 @@ void GameLogic::begin(const uint32_t now_ms) {
   local_status_.self_test_active = false;
 
   state_machine_.begin(local_status_, now_ms);
+  configureLocalTiming(config::node::current().capture_hold_ms, config::node::current().neutralize_hold_ms);
   token_system_.begin(local_status_, now_ms);
 
   broadcast_pending_ = true;
   last_event_ = SystemEvent{};
+}
+
+void GameLogic::configureLocalTiming(uint32_t capture_hold_ms, uint32_t neutralize_hold_ms) {
+  capture_hold_ms_ = capture_hold_ms;
+  neutralize_hold_ms_ = neutralize_hold_ms;
+  state_machine_.setLocalTiming(capture_hold_ms, neutralize_hold_ms);
 }
 
 bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons) {
@@ -198,25 +205,25 @@ bool GameLogic::processButtonEvents(const ButtonSnapshot& buttons, const uint32_
 
 bool GameLogic::processHoldEvents(const ButtonSnapshot& buttons, const uint32_t now_ms) {
   if (local_status_.state == ControlState::BLUE_CAPTURING &&
-      buttons.blue_held_ms >= config::node::current().capture_hold_ms) {
+      buttons.blue_held_ms >= capture_hold_ms_) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Blue, now_ms,
                          buttons.blue_held_ms);
   }
 
   if (local_status_.state == ControlState::RED_CAPTURING &&
-      buttons.red_held_ms >= config::node::current().capture_hold_ms) {
+      buttons.red_held_ms >= capture_hold_ms_) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Red, now_ms,
                          buttons.red_held_ms);
   }
 
   if (local_status_.state == ControlState::BLUE_NEUTRALIZING &&
-      buttons.blue_held_ms >= config::node::current().neutralize_hold_ms) {
+      buttons.blue_held_ms >= neutralize_hold_ms_) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Blue, now_ms,
                          buttons.blue_held_ms);
   }
 
   if (local_status_.state == ControlState::RED_NEUTRALIZING &&
-      buttons.red_held_ms >= config::node::current().neutralize_hold_ms) {
+      buttons.red_held_ms >= neutralize_hold_ms_) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Red, now_ms,
                          buttons.red_held_ms);
   }

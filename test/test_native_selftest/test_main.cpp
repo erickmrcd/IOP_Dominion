@@ -51,7 +51,7 @@ void assertOutputsOff() {
 void test_selftest_rejects_invalid_and_overlong_commands() {
   Bench bench;
   for (const char* command : {"7a\n", "7abc\n", "8xyz\n", "9 \n", "+7\n",
-                              "-0\n", "13\n", "9999\n", "t\n"}) {
+                              "-0\n", "14\n", "9999\n", "t\n"}) {
     bench.command(command, 1000);
     assertOutputsOff();
     TEST_ASSERT_TRUE(bench.test.active());
@@ -99,11 +99,31 @@ void test_selftest_exit_stops_pulse_and_ignores_following_commands() {
   assertOutputsOff();
 }
 
+void test_selftest_ble_health_without_mobile() {
+  Bench bench;
+  BoardBringupResult bringup;
+  bringup.ble_enabled = true; bringup.ble_ready = true;
+  bringup.ble_advertising_verified = true; bringup.ble_name_correct = true;
+  bringup.ble_gatt_created = true;
+  bench.test.begin(true, 0, bringup);
+  bench.command("13\n", 1000);
+  TEST_ASSERT_TRUE(bench.test.report().ble_checked);
+  TEST_ASSERT_TRUE(bench.test.report().ble_initialized);
+  TEST_ASSERT_TRUE(bench.test.report().ble_advertising_verified);
+  TEST_ASSERT_TRUE(bench.test.report().ble_name_correct);
+  TEST_ASSERT_TRUE(bench.test.report().ble_gatt_created);
+  assertOutputsOff();
+  bringup.ble_name_correct = false;
+  bench.test.begin(true, 0, bringup);
+  TEST_ASSERT_FALSE(bench.test.report().ble_name_correct);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_selftest_rejects_invalid_and_overlong_commands);
   RUN_TEST(test_selftest_individual_pulses_stop_after_150_ms);
   RUN_TEST(test_selftest_pulse_stops_when_deadline_wraps_to_zero);
   RUN_TEST(test_selftest_exit_stops_pulse_and_ignores_following_commands);
+  RUN_TEST(test_selftest_ble_health_without_mobile);
   return UNITY_END();
 }

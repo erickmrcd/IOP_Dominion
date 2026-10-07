@@ -62,3 +62,9 @@
 - tambien muestra `CFG MISMATCH` y `MODE LOCKED`
 - la victoria se muestra como mensaje explicito en la fila 4
 - no existe aun un menu grande ni navegacion profunda
+
+## Servicio BLE
+
+La LCD conserva sus pantallas. El self-test añade paso `13` con BLE INIT y OK/FAIL/DISABLED; no hay menú BLE ni UI de pairing. El selector físico existente representa CONFIG_MODE para la API BLE. Una configuración BLE aceptada sincroniza su copia de trabajo para evitar que una confirmación posterior restaure valores anteriores. El nombre administrativo BLE no sustituye automáticamente etiquetas del LCD; el advertising sigue derivando del node_id.
+
+El selector muestrea botones y consume sus edges en el mismo tick de 80 ms; los ticks de entrada intermedios ya no borran una pulsación antes de que llegue al selector. Esta corrección está cubierta por tests de App real con HAL simulada y requiere repetir la prueba de botones/LCD en bancada.

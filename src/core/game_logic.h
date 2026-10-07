@@ -13,6 +13,7 @@ namespace iop {
 class GameLogic {
  public:
   void begin(uint32_t now_ms);
+  void configureLocalTiming(uint32_t capture_hold_ms, uint32_t neutralize_hold_ms);
   bool update(uint32_t now_ms, const ButtonSnapshot& buttons);
   bool setSubsystemHealth(bool display_ready, bool lora_ready, bool degraded_mode,
                           uint32_t now_ms);
@@ -38,6 +39,8 @@ class GameLogic {
   LocalNodeStatus local_status_;
   bool broadcast_pending_ = false;
   SystemEvent last_event_;
+  uint32_t capture_hold_ms_ = 0;
+  uint32_t neutralize_hold_ms_ = 0;
 };
 
 }  // namespace iop

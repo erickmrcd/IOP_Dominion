@@ -61,3 +61,9 @@ Queda preparado para:
 - actuar como observador o arbitro
 
 Hoy no se fuerza nada de eso.
+
+## Adaptación BLE v1
+
+La Application API acepta un DTO compacto validado con revisión esperada. Aplica `setGameMode`, `setActiveNodeCount`, `superiority_hold_ms` y `bumpMatchConfigRevision` sobre una copia de MatchConfig; conserva los campos no expuestos. No hay una segunda configuración de partida BLE. Nombre y tiempos locales se aplican sobre la copia NodeRuntimeConfig de App; permanecen volátiles.
+
+SET_CONFIG requiere selector físico activo, flags y ausencia de lock/organizador. El runtime normal se considera partida activa incluso en neutral. La copia del selector se sincroniza tras aceptar para que confirmar no sobrescriba la configuración BLE; cancelar no revierte ajustes ya aceptados. La capa normal anuncia el resumen por LoRa al volver a runtime; la propagación/adopción completa no está implementada. Contrato: [ble-protocol.md](ble-protocol.md).

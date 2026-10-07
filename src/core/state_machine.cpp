@@ -6,8 +6,14 @@
 namespace iop {
 
 void StateMachine::begin(LocalNodeStatus& status, const uint32_t now_ms) {
+  setLocalTiming(config::node::current().capture_hold_ms, config::node::current().neutralize_hold_ms);
   status.owner = Team::None;
   enterState(ControlState::NEUTRAL_IDLE, now_ms, status);
+}
+
+void StateMachine::setLocalTiming(uint32_t capture_hold_ms, uint32_t neutralize_hold_ms) {
+  capture_hold_ms_ = capture_hold_ms;
+  neutralize_hold_ms_ = neutralize_hold_ms;
 }
 
 StateTransitionResult StateMachine::handleEvent(const SystemEvent& event, const uint32_t now_ms,
@@ -90,22 +96,22 @@ StateTransitionResult StateMachine::tick(const uint32_t now_ms, LocalNodeStatus&
   switch (status.state) {
     case ControlState::BLUE_CAPTURING:
       status.capture_progress_percent =
-          progressPercent(now_ms - status.state_since_ms, config::node::current().capture_hold_ms);
+          progressPercent(now_ms - status.state_since_ms, capture_hold_ms_);
       break;
 
     case ControlState::RED_CAPTURING:
       status.capture_progress_percent =
-          progressPercent(now_ms - status.state_since_ms, config::node::current().capture_hold_ms);
+          progressPercent(now_ms - status.state_since_ms, capture_hold_ms_);
       break;
 
     case ControlState::BLUE_NEUTRALIZING:
       status.capture_progress_percent = progressPercent(now_ms - status.state_since_ms,
-                                                       config::node::current().neutralize_hold_ms);
+                                                       neutralize_hold_ms_);
       break;
 
     case ControlState::RED_NEUTRALIZING:
       status.capture_progress_percent = progressPercent(now_ms - status.state_since_ms,
-                                                       config::node::current().neutralize_hold_ms);
+                                                       neutralize_hold_ms_);
       break;
 
     case ControlState::SIGNALING_CAPTURE_COMPLETE:

@@ -2,7 +2,7 @@
 
 ## Alcance de la rama
 
-- `feature/game-nodes-core` representa la linea de trabajo de nodos de campo.
+- `feature/game-nodes-ble` deriva de `feature/game-nodes-core` y amplía los nodos de campo con administración y monitorización BLE GATT.
 - Tratar la rama como firmware de captura local, red distribuida y UI de punto.
 - No recentrar la rama en la HMI del nodo de organizacion ni en el plano central de control.
 - Mantener compatibilidad con el nodo de organizacion mediante protocolo, configuracion y topologia compartidos.
@@ -53,3 +53,20 @@
 - Considerar sensibles GPIO2/BUTTON_2, GPIO5/LCD_RESET y GPIO15/LCD_CS durante boot.
 - GPIO34/35/36/39 son solo entrada y requieren pull-ups externos en el teclado.
 - Tratar como pendiente de validacion cualquier sincronizacion de configuracion no probada en radio real.
+
+## Capa BLE
+
+- BLE es una interfaz externa local; nunca es autoridad global de partida.
+- BLE nunca accede directamente a GPIO, periféricos ni SPI; la HAL conserva esos accesos.
+- BLE nunca modifica directamente la state machine. Despachar comandos mediante `BleApplicationApi` y APIs de dominio.
+- Mantener BLE desacoplado de LoRa, LCD y lógica distribuida. Ningún bridge BLE->LoRa desde callbacks.
+- NimBLE sólo puede aparecer dentro de `src/ble/ble_manager.cpp`; no mezclar stacks ni añadir Bluetooth Classic.
+- Evitar lógica pesada, delays y render en callbacks. Encolar comandos acotados y procesar desde el loop normal.
+- Centralizar autorización en `BleAccessPolicy`; partida activa bloquea escrituras incluso si owner es neutral.
+- Desbloqueo de configuración por selector físico; no implementar entrada remota que eluda esta política.
+- Reutilizar `MatchConfig` y `NodeRuntimeConfig`, codec explícito sin serializar padding C++.
+- Cambios de protocolo BLE requieren actualizar `docs/ble-protocol.md` y `docs/mobile-integration.md`.
+- Cambios del perfil GATT requieren actualizar `docs/ble-gatt-profile.md` y `docs/mobile-integration.md`.
+- Cambios de seguridad/bring-up requieren actualizar `docs/ble-security.md` / `docs/ble-bringup.md`.
+- Mantener compatibilidad con `native_test` sin stack BLE real; codec, mapping, políticas y Application API deben ser portátiles.
+- Registrar como pendiente cualquier validación móvil, pairing, bonding o coexistencia BLE/LoRa no realizada sobre ESP32 real.

@@ -33,3 +33,9 @@ Para nodo 2/3, usar `node2`/`node3` en runtime; el cableado es identico. El sele
 2. Abrir el selector local manteniendo ambos botones en `NEUTRAL_IDLE` o compilando con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`. Elegir modo y numero de nodos activos; comprobar `MATCH_CONFIG_ANNOUNCE` y la deteccion de `CFG MISMATCH` en otro nodo. La adopcion distribuida completa sigue pendiente.
 3. Con tres nodos, probar capturas de dos puntos para un equipo y uno para el otro. En `ESCALATION` debe detectarse la mayoria 2/3. Desconectar un nodo y comprobar que la calidad global degradada detiene el progreso de superioridad.
 4. En mapas mayores, validar la deshabilitacion progresiva y la pausa del temporizador ante datos remotos degradados. `KING_OF_THE_HILL` y `RUSH_OR_SECTOR` siguen siendo modos parciales.
+
+## Extensión BLE de game-nodes-ble
+
+App inicializa NimBLE después del bring-up de placa. El self-test incluye comando Serial `13`: stack, advertising inicial comprobado, nombre GAP/scan response y perfil GATT. Ninguna comprobación requiere móvil conectado; si BLE está deshabilitado indica DISABLED. Con conexión activa advertising puede detenerse normalmente; Diagnostics separa estado actual de verificación inicial.
+
+RUN_SELF_TEST por BLE sólo se permite en sesión física de servicio y arranca el mismo menú interactivo, sin activar cargas automáticamente. Serial `0` devuelve al selector conservando configuración cuando se invocó desde allí. Pruebas completas móvil/ESP32: [ble-bringup.md](ble-bringup.md).

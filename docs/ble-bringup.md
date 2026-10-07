@@ -1,0 +1,19 @@
+# Bring-up BLE en ESP32 clásico
+
+PENDIENTE DE VALIDACIÓN FÍSICA. Usar DevKit/CP2102, LCD ST7565R y RA-02 433 MHz del pinout actual; el LCD concreto y sincronización de radio aún requieren bancada. Cargas de campo mediante MOSFET/driver externo.
+
+1. Compilar `pio run -e node1_selftest`; cargar con el procedimiento existente. BLE inicializa después del bring-up de placa, antes del self-test. No requiere móvil para arrancar.
+2. Abrir Serial a 115200; comando `13` muestra BLE init. Confirmar cuatro resultados: stack, advertising iniciado/verificado, nombre GAP/scan response correcto y servicios GATT creados. DISABLED cuando BLE se compila a 0. Una conexión activa puede detener advertising; el check registra el advertising comprobado antes de conectar y Diagnostics muestra también el estado actual.
+3. Escanear con un cliente GATT Android/iOS. Filtrar UUID `d0101000-7b3a-4b6e-9f20-494f50444f4d`; confirmar IOP-NODE-01/02/03 por scan response e identidad lógica. No depender de MAC.
+4. Conectar, descubrir perfil, hacer READ de Identity (long read), Status, Config y Diagnostics. Confirmar tamaños, versión 1 y Little-endian con [ble-protocol.md](ble-protocol.md).
+5. Suscribirse a Status/Remotes/Diagnostics/Response. Negociar MTU 64; mínimo 42 para SET_CONFIG. En iOS verificar MTU efectivo/capacidad de escritura del sistema en vez de asumir que una llamada de negociación existe.
+6. Salir del self-test de boot con Serial `0`. En runtime normal probar SET_CONFIG y RUN_SELF_TEST: forbidden_state. Repetir con owner None: debe seguir rechazado.
+7. Abrir selector con ambos botones 1500 ms en neutral (o firmware de servicio con autostart). Ver AccessMode Config. Leer Config, mantener id/role/revision y modificar nombre/hold/tiempos. Escribir frame SET_CONFIG de 39 bytes; esperar Response success y releer. Repetir frame antiguo: rejected. Probar valores fuera de rango: invalid_argument sin cambio parcial.
+8. Confirmar/cancelar selector físicamente. Ver Monitor y bloqueo inmediato. Los cambios BLE aceptados no se revierten al cancelar. Confirmar tiempos de captura/neutralización efectivos y su coherencia con el progreso visual. Verificar que reinicio vuelve a defaults.
+9. En selector solicitar RUN_SELF_TEST; ver Running y resultados iniciales sin pulsos automáticos. Ejecutar pruebas físicas/Serial del self-test existente; `0` retorna al selector con configuración conservada. La app observa checks y fase; Completed no certifica eléctricamente las salidas.
+10. Capturar/neutralizar, cambiar owner, availability, modo, generar pérdida/recovery de LoRa y transición Fresh/Stale/Offline. Confirmar notifications sólo al cambiar, intervalo normal 250 ms y snapshots forzados al suscribir/solicitar. Uptime solo no debe generar polling por notification.
+11. Desconectar/reconectar varias veces; advertising debe volver con loop activo. Probar desconexión con comandos pendientes: no aplicarlos a la siguiente sesión. Intentar segunda conexión: v1 admite una. Probar cola saturada sin bloquear captura/UI; comprobar error flag y recuperación.
+12. Con antenas instaladas, coexistencia BLE + LoRa + LCD durante periodos largos: RSSI radio con herramientas externas si necesario, estabilidad de captura, consumo, RAM, latencia y watchdog. BLE no comparte SPI pero compite por CPU/memoria/alimentación. Validar con los tres nodos.
+13. Si se habilita security con passkey provisionado, validar pairing correcto/incorrecto, cifrado+MITM, reconexión bonded, persistencia del bond y READ abierto con WRITE protegido. Probar Android e iOS. No publicar claves de servicio en repositorio/logs.
+
+No afirmar que advertising/software init demuestra enlace móvil, integridad eléctrica, autonomía o sincronización completa de configuración LoRa. Los artefactos de compilación y tests son evidencia de software; registrar por separado resultados físicos.

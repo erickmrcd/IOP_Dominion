@@ -21,6 +21,11 @@ struct BoardBringupResult {
   bool spi_ready = false;
   bool display_ready = false;
   bool lora_ready = false;
+  bool ble_enabled = false;
+  bool ble_ready = false;
+  bool ble_advertising_verified = false;
+  bool ble_name_correct = false;
+  bool ble_gatt_created = false;
 };
 
 class BoardInit {

@@ -78,3 +78,9 @@ No se inyectan en `state_machine`.
 - la degradacion de red se refleja en `distributed_state`, `game_mode_engine` y UI
 - en `ESCALATION`, un estado global no fiable pausa el temporizador de superioridad y evita deshabilitaciones
 - `ERROR_OR_DEGRADED_MODE` queda reservado para fallos locales serios o endurecimiento futuro
+
+## Tiempos locales configurables mediante Application API
+
+En `feature/game-nodes-ble`, los defaults de captura/neutralización siguen procediendo de `NodeRuntimeConfig` en `include/config/node_config.h`. App puede aplicar ajustes volátiles entre 100 y 3600000 ms durante selector físico mediante `GameLogic::configureLocalTiming`, que mantiene los umbrales de evento y los tiempos de progreso de StateMachine coherentes. No cambia estados, owner, eventos ni reglas de transición. StateMachine no conoce BLE; el codec/política rechaza ajustes durante runtime activo y durante self-test.
+
+El cambio se conserva hasta reinicio; no modifica pinout, señalización física ni temporización de cargas. Verificar los nuevos tiempos y progreso en bancada. Una escritura BLE nunca llama directamente a StateMachine.

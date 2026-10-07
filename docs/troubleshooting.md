@@ -43,3 +43,19 @@ La captura local depende de botones y temporizadores de `game_logic`, no de mens
 ## `CFG MISMATCH`
 
 Verificar el mismo modo, `active_node_count` y revision de configuracion en todos los nodos, incluido cualquier nodo de organizacion conectado. El firmware detecta la discrepancia, pero aun no reconcilia automaticamente la partida.
+
+## BLE no aparece o no conecta
+
+Comprobar `IOP_ENABLE_BLE`, Serial `13` y resultados stack/advertising/name/GATT. Escanear UUID principal y scan response; el nombre IOP-NODE-xx no siempre llega en el primer paquete. v1 permite una conexión. Advertising se detiene durante conexión y el loop lo reinicia al desconectar. Verificar permisos del móvil y repetir discovery tras reconectar. Guía: [ble-bringup.md](ble-bringup.md).
+
+## Escritura BLE rechazada
+
+Un ACK ATT no equivale a aceptación de configuración. Leer Response: forbidden_state exige sesión física de selector, no basta owner neutral. unsupported indica flag apagado, identidad inmutable o comando reservado; rejected puede ser revisión obsoleta, security, test activo o cola llena; invalid_argument exige revisar frame/longitud/ASCII/tiempos. SET_CONFIG son 39 bytes con MTU >=42, no escrituras parciales. Con security habilitada, WRITE requiere pairing cifrado/autenticado; puede fallar en ATT antes de generar respuesta. Contrato: [ble-protocol.md](ble-protocol.md).
+
+## BLE self-test o notifications
+
+Serial `13` comprueba init y advertising verificado sin requerir móvil. Advertising actual puede estar apagado por una conexión sana. Suscribirse CCCD, leer snapshot inicial; no esperar notifications si no cambia el dominio, ni por uptime aislado. RUN_SELF_TEST inicia menú interactivo; Serial `0` sale, y si nació en selector vuelve a éste. BLE no activa pulsos de salidas.
+
+## PlatformIO usa dos instalaciones
+
+Si aparece `Obsolete PIO Core`, cambios repetidos de tool-scons, `FortranCommon` ausente o archivos de dependencia desaparecen durante el build, usar una única instalación de PlatformIO y separar build del automático del IDE. En esta máquina se validó con `C:/Users/erick/.platformio/penv/Scripts/pio.exe` (6.2.0) y `PLATFORMIO_BUILD_DIR=.pio/build-ble`. No cambiar firmware ni borrar herramientas globales para resolverlo. Ejecutar tests/builds secuencialmente sobre la misma caché.
