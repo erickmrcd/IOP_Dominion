@@ -22,16 +22,20 @@ inline bool keys[4][3]{};
 inline uint32_t now_ms = 0;
 inline bool invalid_access = false;
 inline bool unsafe_keypad_drive = false;
-inline uint8_t row_pins[] = {34, 35, 36, 39};
-inline uint8_t column_pins[] = {13, 21, 22};
+// Matriz del esquema fisico, independiente de las constantes del firmware.
+inline uint8_t row_pins[] = {13, 33, 21, 22};
+inline uint8_t column_pins[] = {34, 35, 32};
 
 inline void checkKeypad() {
   unsigned driven = 0;
-  for (const uint8_t pin : column_pins) {
+  for (const uint8_t pin : row_pins) {
     if (pins[pin].mode == OUTPUT) {
       ++driven;
       if (pins[pin].level != LOW) unsafe_keypad_drive = true;
     }
+  }
+  for (const uint8_t pin : column_pins) {
+    if (pins[pin].mode == OUTPUT) unsafe_keypad_drive = true;
   }
   if (driven > 1) unsafe_keypad_drive = true;
 }
@@ -62,13 +66,13 @@ inline void digitalWrite(const uint8_t pin, const uint8_t level) {
 inline int digitalRead(const uint8_t pin) {
   using namespace fake_arduino;
   if (pin >= 40) { invalid_access = true; return HIGH; }
-  for (unsigned row = 0; row < 4; ++row) {
-    if (row_pins[row] != pin) continue;
-    for (unsigned col = 0; col < 3; ++col) {
-      const auto& column = pins[column_pins[col]];
-      if (keys[row][col] && column.mode == OUTPUT && column.level == LOW) return LOW;
+  for (unsigned col = 0; col < 3; ++col) {
+    if (column_pins[col] != pin) continue;
+    for (unsigned row = 0; row < 4; ++row) {
+      const auto& driven_row = pins[row_pins[row]];
+      if (keys[row][col] && driven_row.mode == OUTPUT && driven_row.level == LOW) return LOW;
     }
-    return HIGH;  // Pull-up externo en cada fila.
+    return HIGH;  // Pull-up externo C1/C2, interno C3.
   }
   return pins[pin].input;
 }

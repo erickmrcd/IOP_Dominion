@@ -1,6 +1,35 @@
 # State Machine
 
+## Mision local de descarga
+
+`DATA_DOWNLOAD` usa `core/download_mission` separado de la maquina territorial:
+
+```text
+Pending --credenciales validas--> Downloading --900000 ms activos--> Complete
+                                      |
+                              pausa/formulario/servicio
+                                      v
+                                    Paused --credenciales validas--> Downloading
+```
+
+Solo un destino avanza. Cambiar a otro pausa el anterior conservando el tiempo;
+viajar o introducir credenciales no descuenta. Completar satura el progreso y no
+permite reiniciar el punto. El reloj usa diferencias unsigned de `millis()` y
+soporta rollover. Reset devuelve todos a `Pending`, sin NVS ni persistencia.
+
+La maquina de captura no recibe acciones de mision. Sus tiempos por defecto
+se conservan, pero pueden configurarse desde el movil mediante `LocalGameParameters`.
+Snapshots de radio en mision anuncian neutral, sin owner ni progreso de captura.
+Ver [scripted-mission.md](scripted-mission.md).
+
 ## Que sigue siendo local
+
+`game_logic`, `state_machine` y `token_system` reciben parametros de captura,
+neutralizacion y drenado local sin llamadas a Bluetooth ni NVS. Guardar ajustes
+o reiniciar desde la app exige controles sueltos, ninguna captura/neutralizacion,
+senal de captura completada ni descarga activa, y servicio sin lock/organizador.
+Reset limpia progreso y conserva configuracion; el tick logico local mantiene su
+orden para evitar snapshots obsoletos. Ver [bluetooth-control.md](bluetooth-control.md).
 
 `state_machine` sigue gobernando solo el comportamiento fisico del punto:
 
@@ -21,6 +50,20 @@
 - sincronizacion de configuracion
 
 Todo eso vive en `game_mode_engine` y `match_config`.
+
+## Controles locales
+
+Los controles de equipo se combinan antes de llegar a la logica local:
+
+- azul: BUTTON_1 o tecla `*`
+- rojo: BUTTON_2 o tecla `#`
+- mantener el control durante `8000 ms` captura un punto neutral; soltar antes cancela
+- mantener el control rival durante `8000 ms` neutraliza; despues hay que soltar y volver a pulsar para capturar
+- si boton y tecla del mismo equipo se solapan, el hold continua hasta soltar ambos
+- mantener ambos equipos a la vez cancela captura o neutralizacion en curso; no inicia una captura y permite el gesto del selector desde neutral
+- un boton fisico que ya esta activo al iniciar runtime se ignora hasta su primera liberacion; las teclas siguen operativas
+
+Los tiempos indicados son los defaults de `node_config.h` y `game_config.h`. `control_inputs` conserva los flancos entre el escaneo de HAL y el consumo por logica o selector. La HAL lee y aplica antirrebote a cada fuente; no hay GPIO ni lectura de teclado dentro de `state_machine`.
 
 ## Estados locales
 

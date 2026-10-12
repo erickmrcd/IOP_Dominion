@@ -5,9 +5,18 @@
 namespace iop {
 
 void GameLogic::begin(const uint32_t now_ms) {
+  const auto& node = config::node::current();
+  begin(now_ms, {node.capture_hold_ms, node.neutralize_hold_ms,
+                 node.token_duration_ms, node.total_tokens});
+}
+
+void GameLogic::begin(const uint32_t now_ms, const LocalGameParameters& parameters) {
+  parameters_ = parameters;
+  state_machine_.configure(parameters);
+  token_system_.configure(parameters);
   local_status_.node_id = config::node::current().node_id;
   local_status_.role = config::node::current().role;
-  local_status_.logical_tick = 1;
+  ++local_status_.logical_tick;
   local_status_.last_update_ms = now_ms;
   local_status_.display_ready = false;
   local_status_.lora_ready = false;
@@ -180,6 +189,20 @@ bool GameLogic::dispatchEvent(const SystemEventType type, const Team team, const
 bool GameLogic::processButtonEvents(const ButtonSnapshot& buttons, const uint32_t now_ms) {
   bool changed = false;
 
+  // El gesto de ambos controles cancela la accion local en curso.
+  // Asi el selector puede abrirse aunque el escaneo detecte una tecla antes.
+  if (buttons.blue_pressed && buttons.red_pressed) {
+    if (local_status_.state == ControlState::BLUE_CAPTURING ||
+        local_status_.state == ControlState::BLUE_NEUTRALIZING) {
+      return dispatchEvent(SystemEventType::ButtonReleased, Team::Blue, now_ms);
+    }
+    if (local_status_.state == ControlState::RED_CAPTURING ||
+        local_status_.state == ControlState::RED_NEUTRALIZING) {
+      return dispatchEvent(SystemEventType::ButtonReleased, Team::Red, now_ms);
+    }
+    return false;
+  }
+
   if (buttons.blue_edge_pressed && !buttons.red_pressed) {
     changed = dispatchEvent(SystemEventType::ButtonPressed, Team::Blue, now_ms) || changed;
   }
@@ -198,25 +221,25 @@ bool GameLogic::processButtonEvents(const ButtonSnapshot& buttons, const uint32_
 
 bool GameLogic::processHoldEvents(const ButtonSnapshot& buttons, const uint32_t now_ms) {
   if (local_status_.state == ControlState::BLUE_CAPTURING &&
-      buttons.blue_held_ms >= config::node::current().capture_hold_ms) {
+      buttons.blue_held_ms >= parameters_.capture_hold_ms) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Blue, now_ms,
                          buttons.blue_held_ms);
   }
 
   if (local_status_.state == ControlState::RED_CAPTURING &&
-      buttons.red_held_ms >= config::node::current().capture_hold_ms) {
+      buttons.red_held_ms >= parameters_.capture_hold_ms) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Red, now_ms,
                          buttons.red_held_ms);
   }
 
   if (local_status_.state == ControlState::BLUE_NEUTRALIZING &&
-      buttons.blue_held_ms >= config::node::current().neutralize_hold_ms) {
+      buttons.blue_held_ms >= parameters_.neutralize_hold_ms) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Blue, now_ms,
                          buttons.blue_held_ms);
   }
 
   if (local_status_.state == ControlState::RED_NEUTRALIZING &&
-      buttons.red_held_ms >= config::node::current().neutralize_hold_ms) {
+      buttons.red_held_ms >= parameters_.neutralize_hold_ms) {
     return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Red, now_ms,
                          buttons.red_held_ms);
   }

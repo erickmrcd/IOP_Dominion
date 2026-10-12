@@ -106,6 +106,7 @@ inline bool isKnownGameModeValue(const uint8_t raw_game_mode) {
     case GameModeType::CONQUEST_SUPERIORITY:
     case GameModeType::KING_OF_THE_HILL:
     case GameModeType::RUSH_OR_SECTOR:
+    case GameModeType::DATA_DOWNLOAD:
       return true;
   }
 
@@ -249,7 +250,7 @@ inline uint8_t makeMatchPacketFlags(const MatchConfig* match_config) {
     if (local_active) {
       flags |= kMatchFlagLocalNodeActive;
     }
-    if (local_enabled) {
+    if (local_enabled && match_config->game_mode != GameModeType::DATA_DOWNLOAD) {
       flags |= kMatchFlagLocalNodeEnabled;
     }
   }

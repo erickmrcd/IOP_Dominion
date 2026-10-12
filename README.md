@@ -23,7 +23,7 @@ El hardware objetivo de la rama es:
 - bateria `LiPo 3S` como alimentacion principal
 - un unico bus SPI compartido entre display y LoRa
 - cableado fisico comun y fijo para `node1`, `node2` y `node3`, descrito en [`docs/pinout.md`](docs/pinout.md)
-- dos botones, teclado 4x3, dos grupos de luz y dos zumbadores
+- dos botones, teclado 4x3, dos grupos de luz y dos zumbadores (BUZZER_2 deshabilitado durante la prueba R2/GPIO33)
 - salidas de campo controladas mediante `MOSFET` o driver externo
 
 ## Alcance funcional
@@ -31,6 +31,7 @@ El hardware objetivo de la rama es:
 La rama implementa:
 
 - captura, neutralizacion y senalizacion del punto local
+- en captura, controles equivalentes por botones o teclado: `*` azul y `#` rojo, tambien para el selector local; en mision se usan para introducir datos
 - snapshots de estado y heartbeat de red
 - tabla remota con estados `Fresh`, `Stale` y `Offline`
 - `StatePacket` con resumen de configuracion de partida
@@ -47,6 +48,7 @@ Estado actual por modo:
 - `CONQUEST_SUPERIORITY`: funcional con estado global derivado
 - `KING_OF_THE_HILL`: base estructural parcial
 - `RUSH_OR_SECTOR`: base estructural parcial
+- `DATA_DOWNLOAD`: mision del maletin con coordenadas/clave numericas, tres descargas de 15 minutos y pausa/reanudacion en RAM; [guia y datos DEMO](docs/scripted-mission.md)
 
 ### Semantica actual de `ESCALATION`
 
@@ -58,7 +60,29 @@ Estado actual por modo:
 
 La configuracion de partida escala a un numero variable de nodos activos y conserva la topologia comun del sistema.
 
-## Arquitectura
+## Configuracion desde Android
+
+La app Kotlin [Dominion Control](android/DominionControl/README.md) se abre como
+proyecto independiente en Android Studio. Se conecta por Bluetooth clasico a
+`IOP-Dominion-<id>`; codigo inicial de administracion: `246810`.
+Permite elegir modo, ajustar tiempos/tokens/tickets y editar ubicaciones y claves
+de la guionizada. Incluye consulta de estado, pausa y reinicio de sesion.
+
+Guardar desde el movil conserva configuracion y codigo en NVS del ESP32. La
+configuracion guardada prevalece sobre el modo por defecto del perfil. El progreso
+de juego permanece en RAM. Un guardado reinicia el progreso y exige pausar primero
+si hay una descarga activa. KOTH y RUSH aparecen como experimentales porque su
+motor sigue siendo parcial. [Protocolo y limites](docs/bluetooth-control.md).
+
+La configuracion es por nodo; los parametros nuevos no se sincronizan por LoRa.
+
+## Capas del firmware
+
+En `DATA`, las tres ubicaciones son destinos del maletin independientes de los
+nodos LoRa. `#` confirma y `*` borra o pausa desde el resumen. Luces y zumbador
+permanecen logicamente apagados. El progreso se pierde al reiniciar y no se
+transmite por radio. Los receptores del modo nuevo deben aceptar `game_mode=5`;
+los modos anteriores conservan su contrato. Cambiar los datos DEMO antes del evento.
 
 - `src/app/`: arranque, runtime, selector local y self-test
 - `src/board/`: bring-up fisico y autotest
@@ -79,6 +103,7 @@ Reglas estructurales de la rama:
 
 Entornos operativos de la rama:
 
+- `node1_mission` (por defecto en PlatformIO; arranca en `DATA`)
 - `node1`
 - `node2`
 - `node3`
@@ -88,6 +113,7 @@ Entornos operativos de la rama:
 Comandos habituales:
 
 ```bash
+pio run -e node1_mission
 pio run -e node1
 pio run -e node2
 pio run -e node3
@@ -125,8 +151,8 @@ Estado parcial:
 - validacion de mismatch de configuracion entre nodos reales
 - validacion del selector local con botones y LCD reales
 - medida de estabilidad del rail `3.3V` durante TX del `RA-02`
-- confirmacion del perfil final de la `LCD12864-06D` en `U8x8` o `U8g2`
-- comprobacion de pull-ups externos en las filas GPIO34/35/36/39, polaridad de botones y drivers, y arranque con BUTTON_2/GPIO2 pulsado
+- validacion del perfil `JLX12864` de la `LCD12864-06D` en los otros nodos y durante TX real; texto legible confirmado en una unidad el 2026-10-09
+- comprobacion de pull-ups externos de 10 kohm a 3.3 V en columnas GPIO34/35 y pulsadores GPIO36/39, polaridad de botones y drivers, y validacion de las doce teclas con R2/GPIO33, C3/GPIO32 y BUZZER_2 desconectado
 - validacion en radio real de la deshabilitacion progresiva y su pausa en estado degradado
 
 ## Endurecimiento futuro

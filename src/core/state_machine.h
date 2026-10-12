@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "core/events.h"
+#include "core/game_parameters.h"
 #include "core/types.h"
 
 namespace iop {
@@ -20,12 +21,14 @@ struct StateTransitionResult {
 
 class StateMachine {
  public:
+  void configure(const LocalGameParameters& parameters) { parameters_ = parameters; }
   void begin(LocalNodeStatus& status, uint32_t now_ms);
   StateTransitionResult handleEvent(const SystemEvent& event, uint32_t now_ms,
                                     LocalNodeStatus& status);
   StateTransitionResult tick(uint32_t now_ms, LocalNodeStatus& status);
 
  private:
+  LocalGameParameters parameters_{};
   void enterState(ControlState next_state, uint32_t now_ms, LocalNodeStatus& status);
   uint8_t progressPercent(uint32_t elapsed_ms, uint32_t total_ms) const;
 };

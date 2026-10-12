@@ -23,6 +23,14 @@ El motor de modos interpreta globalmente:
 
 ## Modos preparados
 
+`node1_mission` prioriza `DATA_DOWNLOAD` cuando no hay ajustes guardados. La app
+Android lo presenta primero y permite seleccionar todos los modos, indicando
+KOTH/RUSH como experimentales. Un modo guardado en NVS prevalece tras reiniciar.
+Tiempos locales, superioridad, tickets y credenciales se editan desde el movil;
+guardar reinicia la sesion de juego con los nuevos parametros. Las reglas de cada
+modo conservan el alcance descrito abajo; la app no completa motores parciales.
+Ver [bluetooth-control.md](bluetooth-control.md).
+
 ### `ESCALATION`
 
 - modo operativo base actual
@@ -56,7 +64,19 @@ El motor de modos interpreta globalmente:
 - el motor expone capturabilidad local segun el nodo previo
 - falta la logica completa de sectores y destruccion/avance
 
-## Calidad del estado global
+### `DATA_DOWNLOAD` (`DATA`, valor 5)
+
+- mision guionizada local en `core/download_mission`, separada de captura
+- tres ubicaciones por defecto con coordenadas/clave numericas y 900000 ms cada una
+- una descarga activa; pausa/reanudacion exacta por ubicacion, progreso solo en RAM
+- los estados de las tres ubicaciones permanecen visibles en pantalla
+- sin tickets, superioridad ni victoria territorial; todos completados es el cierre local
+- reloj independiente de snapshots remotos; nodos no capturables ni contribuyentes territoriales
+- luces/buzzer logicamente apagados; LoRa sigue publicando salud/configuracion
+- cantidad de ubicaciones configurable por nodo, independiente de dispositivos de red
+- perfil por defecto `node1_mission`; [guia de mision](scripted-mission.md)
+
+## Calidad del estado global territorial
 
 - `Complete`: todos los nodos activos necesarios tienen snapshot fresco
 - `Partial`: todos se conocen, pero alguno esta `Stale`

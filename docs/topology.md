@@ -11,6 +11,12 @@ La topologia permite desacoplar:
 
 ## Modelo actual
 
+El movil permite configurar 1..8 nodos activos usando la topologia por defecto
+del modo. No cambia identidad ni rol del dispositivo ni edita enlaces arbitrarios.
+Las 1..8 ubicaciones de descarga son destinos de un maletin, independientes de
+la cantidad de nodos LoRa. Guardar ajustes es local a cada ESP32; no replica los
+parametros completos por radio. Ver [bluetooth-control.md](bluetooth-control.md).
+
 `MatchTopology` contiene `NodeDescriptor` por `node_id` hasta el maximo interno.
 
 Campos relevantes:
@@ -50,7 +56,15 @@ Campos relevantes:
 - cada nodo depende del anterior mediante `depends_on_node_id`
 - queda como base para sectores reales futuros
 
-## Limitaciones actuales
+### `DATA_DOWNLOAD`
+
+P1/P2/P3 son destinos del mismo maletin; su cantidad no deriva de `active_node_count`.
+Los nodos conservan identidad y pertenencia a la red, pero los descriptores tienen
+`capturable=false`, `enabled_for_mode=false`, `contributes_to_superiority=false`.
+No hay dependencias territoriales entre ubicaciones. La mision admite 1..8 destinos
+sin cambiar el pinout ni exigir un dispositivo LoRa por destino.
+
+## Limitaciones actuales de topologia de red
 
 - no existe editor visual
 - los `active_node_ids` se generan por defecto como `1..N`

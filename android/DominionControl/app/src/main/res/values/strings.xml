@@ -1,0 +1,4 @@
+<resources>
+    <string name="disconnected_session_continues">Sin conexión. La partida continúa en el maletín.</string>
+    <string name="demo_credentials">Credenciales de prueba (DEMO)</string>
+</resources>

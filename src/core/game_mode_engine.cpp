@@ -424,7 +424,12 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
     }
   }
 
-  if (match_config.game_mode == GameModeType::ESCALATION) {
+  if (match_config.game_mode == GameModeType::DATA_DOWNLOAD) {
+    // Los destinos del maletin son ubicaciones locales, no objetivos territoriales de la red.
+    next_state.global_quality = MatchStateQuality::Complete;
+    next_state.degraded = false;
+    next_state.local_node_capturable = false;
+  } else if (match_config.game_mode == GameModeType::ESCALATION) {
     applyEscalationMode(match_config, observed_owners, observed_connectivity, next_state, now_ms);
   } else {
     next_state.known_active_nodes = 0;

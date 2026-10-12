@@ -14,6 +14,13 @@ Objetivos:
 
 ## Capas
 
+El servicio de configuracion Bluetooth sigue la misma separacion: `core` contiene
+`runtime_settings`, parametros locales, framing, codec y politica de acceso;
+`hal` contiene BluetoothSerial y almacenamiento NVS; `app` autentica y coordina
+guardados/reset en el loop. Los callbacks Bluetooth solo transportan bytes.
+La app Kotlin vive en `android/DominionControl`, separada del firmware PlatformIO.
+No cambia el papel del organizador. Ver [bluetooth-control.md](bluetooth-control.md).
+
 ### `include/config/`
 
 - pinout
@@ -65,7 +72,7 @@ Objetivos:
 
 ## Flujo de datos
 
-1. `buttons` alimenta `game_logic`.
+1. HAL lee `buttons` y `keypad_manager`; `control_inputs` combina boton/tecla por equipo (`*` azul, `#` rojo), conserva flancos y mide el hold para `game_logic` y el selector.
 2. `state_machine` decide solo el punto local.
 3. `distributed_state` replica otros nodos y mantiene conectividad.
 4. `match_config` define nodos activos, topologia y modo.
@@ -73,6 +80,13 @@ Objetivos:
 6. `app` decide que enviar por radio y que renderizar en pantalla.
 
 ## Fronteras obligatorias
+
+En `DATA_DOWNLOAD`, `core/download_mission` mantiene estados y tiempos locales
+sin GPIO. `ui/mission_input` interpreta las teclas como coordenadas/clave y
+`ui/screen_mission` construye las ocho filas. `app` coordina estos componentes
+con HAL de entradas, LCD y LoRa. `state_machine` conserva solo la captura.
+La configuracion por nodo selecciona `include/config/mission_config.h`; las
+ubicaciones del plano no son replicas de nodos de radio.
 
 - `state_machine` no conoce modos globales
 - `game_mode_engine` no toca pines ni drivers

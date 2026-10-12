@@ -40,7 +40,9 @@ bool LocalModeSelector::update(const uint32_t now_ms, const ButtonSnapshot& butt
         changed = true;
       }
       if (buttons.red_edge_pressed) {
-        moveToField(ModeSelectionField::ActiveNodeCount, now_ms);
+        moveToField(working_config_.game_mode == GameModeType::DATA_DOWNLOAD
+                        ? ModeSelectionField::LocalNodeId : ModeSelectionField::ActiveNodeCount,
+                    now_ms);
         changed = true;
       }
       break;
@@ -124,6 +126,9 @@ void LocalModeSelector::cycleMode() {
         next_mode = GameModeType::RUSH_OR_SECTOR;
         break;
       case GameModeType::RUSH_OR_SECTOR:
+        next_mode = GameModeType::DATA_DOWNLOAD;
+        break;
+      case GameModeType::DATA_DOWNLOAD:
       default:
         next_mode = GameModeType::ESCALATION;
         break;

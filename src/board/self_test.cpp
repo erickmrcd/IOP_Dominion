@@ -92,6 +92,11 @@ void SelfTest::select(const uint8_t test, const uint32_t now_ms,
       Serial.println("[SELFTEST] BUZZER1 .... PULSE; verify audibly");
       break;
     case 10:
+      if (!buzzer.secondAvailable()) {
+        display.showSelfTestStep("BUZZER 2", "DISABLED", "");
+        Serial.println("[SELFTEST] BUZZER2 .... DISABLED; no pin assigned");
+        break;
+      }
       display.showSelfTestStep("BUZZER 2", "150 MS PULSE", "SEE HARDWARE");
       buzzer.setIndividual(false, true);
       pulse_until_ms_ = now_ms + kTestPulseMs;
@@ -123,7 +128,8 @@ void SelfTest::update(const uint32_t now_ms, Buttons& buttons, KeypadManager& ke
     Serial.println("[SELFTEST] [7] LIGHT_GROUP_1: command 7");
     Serial.println("[SELFTEST] [8] LIGHT_GROUP_2: command 8");
     Serial.println("[SELFTEST] [9] BUZZER_1: command 9");
-    Serial.println("[SELFTEST] [10] BUZZER_2: command 10");
+    Serial.println(buzzer.secondAvailable() ? "[SELFTEST] [10] BUZZER_2: command 10" :
+                                             "[SELFTEST] [10] BUZZER_2: DISABLED");
     logResult("[11] LoRa init", report_.lora_ok);
     Serial.println("[SELFTEST] [12] LoRa RX: command 12; TX: command t after antenna check");
     Serial.println("[SELFTEST] Enter 1..12, 0 to exit. Outputs pulse for 150 ms.");

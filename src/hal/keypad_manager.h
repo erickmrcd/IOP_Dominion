@@ -15,6 +15,7 @@ class KeypadManager {
   void begin();
   void update(uint32_t now_ms);
   bool popEvent(KeypadEvent& event);
+  bool isPressed(char key) const;
 
  private:
   static constexpr uint8_t kRows = 4;
@@ -27,7 +28,7 @@ class KeypadManager {
   KeypadEvent queue_[kQueueSize]{};
   uint8_t head_ = 0;
   uint8_t tail_ = 0;
-  uint8_t column_ = 0;
+  uint8_t row_ = 0;
   uint32_t last_scan_ms_ = 0;
 };
 

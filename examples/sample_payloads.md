@@ -1,5 +1,23 @@
 # Sample Payloads
 
+## Servicio local Bluetooth
+
+Mensajes JSON terminados en LF, independientes del payload LoRa:
+
+```json
+{"v":1,"id":1,"op":"auth","pin":"246810"}
+{"v":1,"id":1,"ok":true,"op":"auth"}
+{"v":1,"id":2,"op":"get"}
+{"v":1,"id":3,"op":"pause"}
+{"v":1,"id":4,"op":"reset"}
+```
+
+`set` exige `base_revision` actual y `config` completo. Ejemplo completo de ajustes,
+snapshot y limites en [bluetooth-control.md](../docs/bluetooth-control.md).
+Las coordenadas/claves son cadenas numericas para conservar ceros iniciales.
+
+## Radio LoRa
+
 Payload binario base definido en `include/core/protocol.h`:
 
 ```text
@@ -70,7 +88,29 @@ capture_progress   = 0
 match_game_mode    = ESCALATION
 ```
 
-Mensajes reservados para extensiones futuras:
+Ejemplo conceptual de heartbeat del maletin, aun durante descarga de P1:
+
+```text
+protocol_version   = 1
+message_type       = HEARTBEAT
+node_id            = 1
+node_role          = Point
+owner_state        = None
+control_state      = NEUTRAL_IDLE
+active_team        = None
+capture_progress   = 0
+flags              = display_ready | lora_ready
+match_game_mode    = DATA_DOWNLOAD (5)
+match_active_nodes = 3 (nodos de red, no ubicaciones de mision)
+match_config_rev   = 1
+match_flags        = local_selection_enabled | local_node_active
+```
+
+Los campos `sequence`, `logical_tick`, `uptime_ms`, `token_count` y checksum siguen
+presentes: el paquete completo mide 27 bytes. El anuncio inicial usa ese resumen
+con `message_type=MATCH_CONFIG_ANNOUNCE`. No incluye credenciales ni tiempo restante.
+
+Mensajes reservados para extensiones futuras del juego territorial:
 
 - `SUPERIORITY_STARTED`
 - `SUPERIORITY_LOST`

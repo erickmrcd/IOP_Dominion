@@ -3,9 +3,10 @@
 #include <stdint.h>
 
 // Unico selector del constructor U8x8. 1=ERC12864, 2=64128N, 3=JLX12864.
-// El perfil 1 aun requiere confirmacion visual con el LCD12864-06D montado.
+// Perfil 3 confirmado con texto legible en un LCD12864-06D el 2026-10-09.
+// Pendiente comprobar las otras unidades y estabilidad durante TX real.
 #ifndef IOP_DISPLAY_PROFILE
-#define IOP_DISPLAY_PROFILE 1
+#define IOP_DISPLAY_PROFILE 3
 #endif
 
 namespace iop::config::hardware {
@@ -23,14 +24,16 @@ constexpr bool kDirectBatteryToEsp32AllowedWithoutValidation = false;
 enum class InputPull : uint8_t { None, Up, Down };
 enum class Polarity : uint8_t { ActiveHigh, ActiveLow };
 
-// Hipotesis inicial para pulsadores cableados a masa; validar en el montaje.
-constexpr InputPull kButton1Pull = InputPull::Up;
-constexpr InputPull kButton2Pull = InputPull::Up;
+// Pulsadores GPIO36/39 a masa, con pull-ups externos de 10 kohm a 3.3 V.
+// Son solo entrada y no admiten pull interno; validar polaridad en bancada.
+constexpr InputPull kButton1Pull = InputPull::None;
+constexpr InputPull kButton2Pull = InputPull::None;
 constexpr Polarity kButton1Polarity = Polarity::ActiveLow;
 constexpr Polarity kButton2Polarity = Polarity::ActiveLow;
 
-// Las filas 34/35/36/39 son solo entrada y NO admiten pull interno.
-// Se requieren resistencias externas de pull-up en cada fila para este escaneo.
+// Columnas C1/C2 GPIO34/35: pull-ups externos de 10 kohm a 3.3 V.
+// C3 GPIO32 usa pull-up interno. Se conduce una fila baja cada 5 ms.
+// R2 GPIO33 queda en alta impedancia fuera de su lectura; validar en bancada.
 constexpr uint32_t kKeypadDebounceMs = 30;
 
 // Hipotesis inicial de driver activo alto; confirmar antes de conectar cargas.

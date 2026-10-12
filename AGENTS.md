@@ -48,8 +48,9 @@
 
 ## Validacion fisica
 
+- Prueba de bancada del 2026-10-10: por decision del usuario R2 pasa a GPIO33 y C3 permanece en GPIO32. BUZZER_2 queda deshabilitado y sin pin asignado para evitar interferencias; desconectar su driver de GPIO33. GPIO2 queda sin uso de campo. C3 usa pull-up interno; R2 no lleva resistencia adicional. Quedan pendientes la validacion de las doce teclas y el recableado de los otros nodos.
 - El cableado actual es la referencia fisica; quedan pendientes sus comprobaciones electricas en bancada.
 - No fijar como definitivo el perfil del LCD sin prueba fisica del modulo concreto.
-- Considerar sensibles GPIO2/BUTTON_2, GPIO5/LCD_RESET y GPIO15/LCD_CS durante boot.
-- GPIO34/35/36/39 son solo entrada y requieren pull-ups externos en el teclado.
+- Considerar sensibles GPIO5/LCD_RESET y GPIO15/LCD_CS durante boot.
+- GPIO34/35 (columnas C1/C2) y GPIO36/39 (pulsadores) son solo entrada y requieren pull-ups externos de 10 kohm a 3.3 V. GPIO32/C3 usa pull-up interno; el teclado escanea filas GPIO13/33/21/22.
 - Tratar como pendiente de validacion cualquier sincronizacion de configuracion no probada en radio real.

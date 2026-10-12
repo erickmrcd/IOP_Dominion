@@ -15,5 +15,7 @@ constexpr uint32_t kRemoteStateReviewMs = 250;
 constexpr uint32_t kGlobalMatchUpdateMs = 200;
 constexpr uint32_t kModeSelectorPollMs = 80;
 constexpr uint32_t kModeSelectorHoldOpenMs = 1500;
+constexpr char kBlueControlKey = '*';
+constexpr char kRedControlKey = '#';
 
 }  // namespace iop::config::app

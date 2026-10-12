@@ -90,22 +90,22 @@ StateTransitionResult StateMachine::tick(const uint32_t now_ms, LocalNodeStatus&
   switch (status.state) {
     case ControlState::BLUE_CAPTURING:
       status.capture_progress_percent =
-          progressPercent(now_ms - status.state_since_ms, config::node::current().capture_hold_ms);
+          progressPercent(now_ms - status.state_since_ms, parameters_.capture_hold_ms);
       break;
 
     case ControlState::RED_CAPTURING:
       status.capture_progress_percent =
-          progressPercent(now_ms - status.state_since_ms, config::node::current().capture_hold_ms);
+          progressPercent(now_ms - status.state_since_ms, parameters_.capture_hold_ms);
       break;
 
     case ControlState::BLUE_NEUTRALIZING:
       status.capture_progress_percent = progressPercent(now_ms - status.state_since_ms,
-                                                       config::node::current().neutralize_hold_ms);
+                                                       parameters_.neutralize_hold_ms);
       break;
 
     case ControlState::RED_NEUTRALIZING:
       status.capture_progress_percent = progressPercent(now_ms - status.state_since_ms,
-                                                       config::node::current().neutralize_hold_ms);
+                                                       parameters_.neutralize_hold_ms);
       break;
 
     case ControlState::SIGNALING_CAPTURE_COMPLETE:

@@ -18,9 +18,10 @@ void rebuildTopology(MatchConfig& match_config) {
     node.role = (node.node_id == config::node::kOrganizerNodeId) ? NodeRole::Organizer
                                                                  : NodeRole::Point;
     node.active = isNodeActiveInMatch(match_config, node.node_id);
-    node.capturable = node.active;
-    node.enabled_for_mode = node.active;
-    node.contributes_to_superiority = node.active;
+    const bool territorial = match_config.game_mode != GameModeType::DATA_DOWNLOAD;
+    node.capturable = node.active && territorial;
+    node.enabled_for_mode = node.active && territorial;
+    node.contributes_to_superiority = node.active && territorial;
     node.is_hill = false;
     node.is_base = false;
     node.sector_id = 0;

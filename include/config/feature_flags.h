@@ -2,6 +2,10 @@
 
 #include <stdint.h>
 
+#ifndef IOP_ENABLE_BLUETOOTH
+#define IOP_ENABLE_BLUETOOTH 0
+#endif
+
 #ifndef IOP_ENABLE_SERIAL_LOG
 #define IOP_ENABLE_SERIAL_LOG 1
 #endif
@@ -51,6 +55,8 @@
 #endif
 
 namespace iop::config::flags {
+
+constexpr bool kEnableBluetooth = IOP_ENABLE_BLUETOOTH != 0;
 
 constexpr bool kEnableSerialLog = (IOP_ENABLE_SERIAL_LOG != 0);
 constexpr uint8_t kLogLevel = static_cast<uint8_t>(IOP_LOG_LEVEL);

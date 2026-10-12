@@ -1,5 +1,7 @@
 # Power
 
+Actualización de montaje del 2026-10-12: el usuario no ha identificado un convertidor en su nodo. El buck de 3,3 V descrito aquí es un requisito de diseño pendiente de instalar y medir, no un componente cuya presencia o funcionamiento estén confirmados. Ver [guía completa de conexiones](wiring-node-assembly.md) y [láminas imprimibles](diagrams/node-wiring-2026-10-12.pdf). La guía contempla alimentar el DevKit por 3V3/GND tras verificar la placa concreta, aislar OUT+ del buck al probar por USB y confirmar tensiones de relés y cargas antes de conectar su potencia.
+
 ## Fuente principal decidida
 
 La alimentacion principal del nodo se asume como bateria LiPo 3S.

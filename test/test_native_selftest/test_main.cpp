@@ -44,7 +44,7 @@ struct Bench {
 };
 
 void assertOutputsOff() {
-  for (const uint8_t pin : {16, 17, 25, 33})
+  for (const uint8_t pin : {16, 17, 25})
     TEST_ASSERT_EQUAL(LOW, fake_arduino::pins[pin].level);
 }
 
@@ -62,10 +62,10 @@ void test_selftest_rejects_invalid_and_overlong_commands() {
 
 void test_selftest_individual_pulses_stop_after_150_ms() {
   Bench bench;
-  const char* commands[] = {"7\n", "8\n", "9\n", "10\n"};
-  const uint8_t pins[] = {16, 17, 25, 33};
+  const char* commands[] = {"7\n", "8\n", "9\n"};
+  const uint8_t pins[] = {16, 17, 25};
   uint32_t now = 1000;
-  for (unsigned i = 0; i < 4; ++i) {
+  for (unsigned i = 0; i < 3; ++i) {
     bench.command(commands[i], now);
     for (const uint8_t pin : pins)
       TEST_ASSERT_EQUAL(pin == pins[i] ? HIGH : LOW, fake_arduino::pins[pin].level);
@@ -75,6 +75,32 @@ void test_selftest_individual_pulses_stop_after_150_ms() {
     assertOutputsOff();
     now += 200;
   }
+}
+
+void test_selftest_disabled_buzzer2_keeps_r2_keys_working() {
+  Bench bench;
+  bench.command("9\n", 1000);
+  TEST_ASSERT_EQUAL(HIGH, fake_arduino::pins[25].level);
+  bench.command("10\n", 1005);
+  assertOutputsOff();
+  TEST_ASSERT_FALSE(bench.buzzer.secondAvailable());
+  TEST_ASSERT_EQUAL(INPUT, fake_arduino::pins[33].mode);
+  TEST_ASSERT_EQUAL(LOW, fake_arduino::pins[33].level);
+  for (unsigned col = 0; col < 3; ++col) {
+    fake_arduino::keys[1][col] = true;
+    for (unsigned tick = 1; tick <= 20; ++tick)
+      bench.update(1005 + col * 200 + tick * 5);
+    TEST_ASSERT_TRUE(bench.keypad.isPressed("456"[col]));
+    TEST_ASSERT_FALSE(bench.keypad.isPressed("123"[col]));
+    TEST_ASSERT_FALSE(bench.keypad.isPressed("789"[col]));
+    TEST_ASSERT_FALSE(bench.keypad.isPressed("*0#"[col]));
+    fake_arduino::keys[1][col] = false;
+    for (unsigned tick = 21; tick <= 40; ++tick)
+      bench.update(1005 + col * 200 + tick * 5);
+    TEST_ASSERT_FALSE(bench.keypad.isPressed("456"[col]));
+  }
+  TEST_ASSERT_FALSE(fake_arduino::pins[2].configured);
+  TEST_ASSERT_FALSE(fake_arduino::unsafe_keypad_drive);
 }
 
 void test_selftest_pulse_stops_when_deadline_wraps_to_zero() {
@@ -103,6 +129,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_selftest_rejects_invalid_and_overlong_commands);
   RUN_TEST(test_selftest_individual_pulses_stop_after_150_ms);
+  RUN_TEST(test_selftest_disabled_buzzer2_keeps_r2_keys_working);
   RUN_TEST(test_selftest_pulse_stops_when_deadline_wraps_to_zero);
   RUN_TEST(test_selftest_exit_stops_pulse_and_ignores_following_commands);
   return UNITY_END();
