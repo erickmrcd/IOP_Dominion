@@ -14,7 +14,7 @@ void writeRow(U8X8& display, const uint8_t row, const char* text) {
 }  // namespace
 
 void renderModeSelectScreen(U8X8& display, const MatchConfig& match_config,
-                            const ModeSelectorState& selector_state) {
+                            const ModeSelectorState& selector_state, const uint8_t mission_points) {
   char line1[17] = {0};
   char line2[17] = {0};
   char line3[17] = {0};
@@ -26,6 +26,9 @@ void renderModeSelectScreen(U8X8& display, const MatchConfig& match_config,
   snprintf(line2, sizeof(line2), "%cNODES %u",
            selector_state.field == ModeSelectionField::ActiveNodeCount ? '>' : ' ',
            match_config.active_node_count);
+  if (match_config.game_mode == GameModeType::DATA_DOWNLOAD) {
+    snprintf(line2, sizeof(line2), " PUNTOS %u", mission_points);
+  }
   snprintf(line3, sizeof(line3), "%cLOCAL N%u",
            selector_state.field == ModeSelectionField::LocalNodeId ? '>' : ' ',
            match_config.local_node_id);

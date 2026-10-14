@@ -31,6 +31,11 @@ enum class MessageType : uint8_t {
   ADMIN_COMMAND = 13,
   MATCH_CONFIG_ANNOUNCE = 14,
   MATCH_CONFIG_REQUEST = 15,
+  SUPERIORITY_STARTED = 16,
+  SUPERIORITY_LOST = 17,
+  OBJECTIVE_WARNING = 18,
+  OBJECTIVE_DISABLED = 19,
+  MATCH_WON = 20,
 };
 
 enum ProtocolFlags : uint8_t {
@@ -97,10 +102,11 @@ inline bool matchFlagSet(const uint8_t flags, const uint8_t mask) {
 inline bool isKnownGameModeValue(const uint8_t raw_game_mode) {
   switch (static_cast<GameModeType>(raw_game_mode)) {
     case GameModeType::Unknown:
-    case GameModeType::DOMINATION_SIMPLE:
+    case GameModeType::ESCALATION:
     case GameModeType::CONQUEST_SUPERIORITY:
     case GameModeType::KING_OF_THE_HILL:
     case GameModeType::RUSH_OR_SECTOR:
+    case GameModeType::DATA_DOWNLOAD:
       return true;
   }
 
@@ -124,6 +130,11 @@ inline bool isKnownMessageType(const uint8_t raw_message_type) {
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_ANNOUNCE:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::SUPERIORITY_STARTED:
+    case MessageType::SUPERIORITY_LOST:
+    case MessageType::OBJECTIVE_WARNING:
+    case MessageType::OBJECTIVE_DISABLED:
+    case MessageType::MATCH_WON:
       return true;
   }
 
@@ -148,6 +159,11 @@ inline bool isStateBearingMessage(const MessageType message_type) {
     case MessageType::PONG:
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
+    case MessageType::SUPERIORITY_STARTED:
+    case MessageType::SUPERIORITY_LOST:
+    case MessageType::OBJECTIVE_WARNING:
+    case MessageType::OBJECTIVE_DISABLED:
+    case MessageType::MATCH_WON:
       return false;
   }
 
@@ -186,6 +202,16 @@ inline const char* messageTypeShortName(const MessageType message_type) {
       return "CFG";
     case MessageType::MATCH_CONFIG_REQUEST:
       return "REQ";
+    case MessageType::SUPERIORITY_STARTED:
+      return "SUP+";
+    case MessageType::SUPERIORITY_LOST:
+      return "SUP-";
+    case MessageType::OBJECTIVE_WARNING:
+      return "WARN";
+    case MessageType::OBJECTIVE_DISABLED:
+      return "DIS";
+    case MessageType::MATCH_WON:
+      return "WIN";
     default:
       return "UNK";
   }
@@ -224,7 +250,7 @@ inline uint8_t makeMatchPacketFlags(const MatchConfig* match_config) {
     if (local_active) {
       flags |= kMatchFlagLocalNodeActive;
     }
-    if (local_enabled) {
+    if (local_enabled && match_config->game_mode != GameModeType::DATA_DOWNLOAD) {
       flags |= kMatchFlagLocalNodeEnabled;
     }
   }
@@ -285,4 +311,4 @@ inline bool validatePacket(const StatePacket& packet) {
 
 #undef IOP_PROTOCOL_PACKED
 
-static_assert(sizeof(iop::StatePacket) == 26, "StatePacket size must stay stable");
+static_assert(sizeof(iop::StatePacket) == 27, "StatePacket size must stay stable");

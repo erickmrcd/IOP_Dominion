@@ -1,6 +1,7 @@
 #include "app/app.h"
 
 #include <Arduino.h>
+#include <stdio.h>
 
 #include "config/app_config.h"
 #include "config/feature_flags.h"
@@ -9,11 +10,14 @@
 namespace iop {
 
 void App::begin() {
-  bringup_ = board_init_.begin(buttons_, status_led_, outputs_, buzzer_, spi_bus_, display_manager_,
+  bringup_ = board_init_.begin(buttons_, keypad_, outputs_, buzzer_, spi_bus_, display_manager_,
                                lora_manager_);
 
   const uint32_t now_ms = millis();
-  display_manager_.showBootBanner("IOP DOMINION", config::node::visibleName(), "ESP32 BRINGUP");
+  boot_banner_since_ms_ = now_ms;
+  char node_line[16];
+  snprintf(node_line, sizeof(node_line), "NODE %u", config::node::current().node_id);
+  display_manager_.showBootBanner("IOP DOMINION", node_line, "DISPLAY OK");
 
   self_test_requested_ = config::flags::kSelfTestAutostart || shouldEnterSelfTest(now_ms);
   self_test_finished_ = !self_test_requested_;
@@ -21,29 +25,38 @@ void App::begin() {
   if (self_test_requested_) {
     self_test_.begin(true, millis(), bringup_);
   }
-
-  initializeRuntime(millis(), self_test_requested_);
 }
 
 void App::update() {
   const uint32_t now_ms = millis();
+  if (now_ms - boot_banner_since_ms_ < config::app::kBootSplashMs) return;
 
   if (self_test_requested_ && !self_test_finished_) {
-    self_test_.update(now_ms, buttons_, status_led_, outputs_, buzzer_, display_manager_, spi_bus_,
+    self_test_.update(now_ms, buttons_, keypad_, outputs_, buzzer_, display_manager_, spi_bus_,
                       lora_manager_);
     if (self_test_.completed()) {
       self_test_finished_ = true;
       initializeRuntime(now_ms, false);
+      runtime_initialized_ = true;
     }
     return;
   }
+
+  if (!runtime_initialized_) {
+    initializeRuntime(now_ms, false);
+    runtime_initialized_ = true;
+  }
+
+  updateRuntimeInputs(now_ms);
+  updateBluetooth(now_ms);
 
   if (local_mode_selector_.active()) {
     runModeSelectorLoop(now_ms);
     return;
   }
 
-  runNormalLoop(now_ms);
+  if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) runMissionLoop(now_ms);
+  else runNormalLoop(now_ms);
 }
 
 bool App::shouldEnterSelfTest(const uint32_t now_ms) {
@@ -60,16 +73,13 @@ bool App::shouldEnterSelfTest(const uint32_t now_ms) {
   while (millis() < deadline) {
     const uint32_t current_ms = millis();
     buttons_.update(current_ms);
-    status_led_.set(true, true);
     display_manager_.showBootBanner("SELFTEST", "HOLD BOTH", "KEEP PRESSED");
     if (!buttons_.bothPressed()) {
-      status_led_.set(false, false);
       return false;
     }
     delay(20);
   }
 
-  status_led_.set(false, false);
   return true;
 }
 
@@ -79,17 +89,43 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
 
   scheduler_.begin(now_ms);
   buttons_.update(now_ms);
-  game_logic_.begin(now_ms);
+  control_inputs_.begin(now_ms, buttons_.snapshot());
+  if (config::flags::kEnableSerialLog && config::flags::kLogLevel >= 2) {
+    Serial.printf("[INPUT] BOOT BUTTON_BLUE=%u BUTTON_RED=%u\n",
+                  buttons_.snapshot().blue_pressed, buttons_.snapshot().red_pressed);
+  }
+  buildDefaultRuntimeSettings(runtime_settings_);
+  settings_persisted_ = settings_storage_.load(runtime_settings_);
+  game_logic_.begin(now_ms, runtime_settings_.local);
   game_logic_.setSubsystemHealth(display_ready, lora_ready, (!display_ready || !lora_ready), now_ms);
   game_logic_.setSelfTestActive(self_test_active, now_ms);
 
   buildDefaultMatchConfig(match_config_, config::node::current().node_id,
                           config::node::current().role);
+  applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+  match_config_.config_revision = runtime_settings_.revision;
+  download_mission_.begin(runtime_settings_.mission);
+  display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
+  mission_input_.begin();
+  for (auto& state : logged_mission_states_) state = MissionPointState::Pending;
+  if (config::flags::kEnableSerialLog && match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
+    Serial.printf("[MISSION] %u puntos, %lu ms por punto, credenciales %s\n",
+                  download_mission_.status().point_count,
+                  static_cast<unsigned long>(download_mission_.status().duration_ms),
+                  download_mission_.demoCredentials() ? "DEMO" : "configuradas");
+  }
   distributed_state_.begin(config::node::current().node_id, match_config_,
                            config::flags::kEnableDistributedState, lora_ready, now_ms);
   game_mode_engine_.begin(match_config_, config::node::current().node_id, now_ms);
 
   local_mode_selector_.begin(config::flags::kEnableLocalModeSelector);
+  if (config::flags::kEnableBluetooth && !config::flags::kSelfTestAutostart) {
+    const bool bluetooth_ready = bluetooth_.begin(config::node::current().node_id);
+    if (config::flags::kEnableSerialLog) {
+      Serial.printf("[BT] IOP-Dominion-%u %s CONFIG=%s\n", config::node::current().node_id,
+                    bluetooth_ready ? "READY" : "FAIL", settings_persisted_ ? "NVS" : "DEFAULT");
+    }
+  }
   mode_selector_gesture_latched_ = false;
   if (config::flags::kEnableLocalModeSelector && config::flags::kLocalModeSelectorAutostart &&
       config::node::current().role != NodeRole::Organizer) {
@@ -99,15 +135,17 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
     match_config_broadcast_pending_ = true;
   }
 
-  status_led_.apply(game_logic_.buildStatusLedFrame(), now_ms);
-  outputs_.apply(game_logic_.buildOutputFrame(), now_ms);
-  buzzer_.setMode(game_logic_.buzzerMode());
+  const bool mission_mode = match_config_.game_mode == GameModeType::DATA_DOWNLOAD;
+  outputs_.apply(mission_mode ? OutputFrame{} : game_logic_.buildOutputFrame(), now_ms);
+  buzzer_.setMode(mission_mode ? BuzzerMode::Off : game_logic_.buzzerMode());
   buzzer_.update(now_ms);
 
   if (display_manager_.available()) {
     if (local_mode_selector_.active()) {
       display_manager_.showModeSelector(local_mode_selector_.workingConfig(),
                                         local_mode_selector_.state());
+    } else if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
+      display_manager_.showMission(download_mission_, mission_input_, lora_ready, now_ms, true);
     } else {
       game_mode_engine_.update(match_config_, game_logic_.localStatus(),
                                distributed_state_.remoteStatuses(),
@@ -120,15 +158,43 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   }
 }
 
+void App::updateRuntimeInputs(const uint32_t now_ms) {
+  buttons_.update(now_ms);
+  keypad_.update(now_ms);
+  const bool log_inputs = config::flags::kEnableSerialLog && config::flags::kLogLevel >= 2;
+  const ButtonSnapshot& physical = buttons_.snapshot();
+  if (log_inputs && (physical.blue_edge_pressed || physical.blue_edge_released)) {
+    Serial.printf("[INPUT] t=%lu BUTTON_BLUE %s\n", static_cast<unsigned long>(now_ms),
+                  physical.blue_pressed ? "PRESSED" : "RELEASED");
+  }
+  if (log_inputs && (physical.red_edge_pressed || physical.red_edge_released)) {
+    Serial.printf("[INPUT] t=%lu BUTTON_RED %s\n", static_cast<unsigned long>(now_ms),
+                  physical.red_pressed ? "PRESSED" : "RELEASED");
+  }
+  KeypadEvent event{};
+  while (keypad_.popEvent(event)) {
+    const bool mission_mode = match_config_.game_mode == GameModeType::DATA_DOWNLOAD &&
+                              !local_mode_selector_.active();
+    // No registrar teclas que podrian revelar la contraseña de la mision.
+    if (log_inputs && !mission_mode) {
+      Serial.printf("[INPUT] t=%lu KEY=%c %s\n", static_cast<unsigned long>(now_ms), event.key,
+                    event.type == KeypadEventType::Pressed ? "PRESSED" : "RELEASED");
+    }
+    if (mission_mode && event.type == KeypadEventType::Pressed) {
+      mission_input_.onKey(event.key, download_mission_, now_ms);
+    }
+  }
+  control_inputs_.update(buttons_.snapshot(),
+                         keypad_.isPressed(config::app::kBlueControlKey),
+                         keypad_.isPressed(config::app::kRedControlKey), now_ms);
+}
+
 void App::runModeSelectorLoop(const uint32_t now_ms) {
   const ScheduleFlags flags = scheduler_.update(now_ms);
 
-  if (flags.input_tick || flags.selector_tick) {
-    buttons_.update(now_ms);
-  }
-
   if (flags.selector_tick) {
-    local_mode_selector_.update(now_ms, buttons_.snapshot());
+    local_mode_selector_.update(now_ms, control_inputs_.snapshot());
+    control_inputs_.clearEdges();
     if (display_manager_.available()) {
       display_manager_.showModeSelector(local_mode_selector_.workingConfig(),
                                         local_mode_selector_.state());
@@ -138,6 +204,8 @@ void App::runModeSelectorLoop(const uint32_t now_ms) {
   MatchConfig confirmed_config{};
   if (local_mode_selector_.consumeConfirmedConfig(confirmed_config)) {
     match_config_ = confirmed_config;
+    copyMatchToRuntimeSettings(match_config_, runtime_settings_);
+    settings_persisted_ = false;
     distributed_state_.setMatchConfig(match_config_);
     game_mode_engine_.setMatchConfig(match_config_, now_ms);
     game_mode_engine_.update(match_config_, game_logic_.localStatus(),
@@ -146,10 +214,186 @@ void App::runModeSelectorLoop(const uint32_t now_ms) {
     match_config_broadcast_pending_ = true;
 
     if (display_manager_.available()) {
-      display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
+      if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
+        display_manager_.showMission(download_mission_, mission_input_, lora_manager_.available(),
+                                     now_ms, true);
+      } else display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
                               match_config_, game_mode_engine_.state(),
                               distributed_state_.remoteStatuses(),
                               distributed_state_.remoteStatusCount(), now_ms, true);
+    }
+  }
+}
+
+const char* App::editSettingsError() const {
+  const auto& controls = control_inputs_.snapshot();
+  return configurationEditError(local_mode_selector_.active(),
+      match_config_.organizer_present || match_config_.config_locked ||
+          match_config_.local_node_role == NodeRole::Organizer,
+      controls.blue_pressed || controls.red_pressed, game_logic_.localStatus().state,
+      download_mission_.status().active_point != kNoMissionPoint);
+}
+
+void App::resetRuntimeSession(const uint32_t now_ms) {
+  game_logic_.begin(now_ms, runtime_settings_.local);
+  game_logic_.setSubsystemHealth(display_manager_.available(), lora_manager_.available(),
+                                 !display_manager_.available() || !lora_manager_.available(), now_ms);
+  applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+  download_mission_.begin(runtime_settings_.mission);
+  display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
+  mission_input_.begin();
+  for (auto& state : logged_mission_states_) state = MissionPointState::Pending;
+  control_inputs_.begin(now_ms, buttons_.snapshot());
+  local_mode_selector_.begin(config::flags::kEnableLocalModeSelector);
+  distributed_state_.setMatchConfig(match_config_);
+  game_mode_engine_.setMatchConfig(match_config_, now_ms);
+  match_config_broadcast_pending_ = true;
+  outputs_.apply(OutputFrame{}, now_ms);
+  buzzer_.setMode(BuzzerMode::Off);
+}
+
+void App::updateBluetooth(const uint32_t now_ms) {
+  if (!config::flags::kEnableBluetooth) return;
+  bluetooth_.update(now_ms);
+  if (!bluetooth_.connected() || bluetooth_.session() != bluetooth_session_) {
+    bluetooth_access_.disconnect();
+    bluetooth_session_ = bluetooth_.session();
+  }
+  if (!bluetooth_.readFrame(now_ms)) return;
+  if (bluetooth_.session() != bluetooth_session_) {
+    bluetooth_access_.disconnect();
+    return;
+  }
+  const char* error = nullptr;
+  if (bluetooth_.frameOverflowed()) {
+    bluetooth_command_ = BluetoothCommand{};
+    error = "FRAME_SIZE";
+  } else {
+    error = decodeBluetoothCommand(bluetooth_.frame(), runtime_settings_, bluetooth_command_);
+  }
+  const auto operation = bluetooth_command_.operation;
+  if (error == nullptr && operation == BluetoothOperation::Auth) {
+    error = bluetooth_access_.authenticate(bluetooth_command_.pin, runtime_settings_, now_ms);
+  } else if (error == nullptr && !bluetooth_access_.authenticated()) error = "UNAUTHORIZED";
+  else if (error == nullptr && operation == BluetoothOperation::Set) {
+    error = editSettingsError();
+    if (error == nullptr && bluetooth_command_.base_revision != match_config_.config_revision)
+      error = "CONFLICT";
+    bluetooth_command_.settings.revision = match_config_.config_revision == UINT16_MAX
+                                             ? 1 : match_config_.config_revision + 1;
+    if (error == nullptr && !settings_storage_.save(bluetooth_command_.settings)) error = "STORAGE";
+    if (error == nullptr) {
+      runtime_settings_ = bluetooth_command_.settings;
+      settings_persisted_ = true;
+      bumpMatchConfigRevision(match_config_);
+      resetRuntimeSession(now_ms);
+    }
+  } else if (error == nullptr && operation == BluetoothOperation::Pause) {
+    if (match_config_.game_mode != GameModeType::DATA_DOWNLOAD) error = "MODE";
+    else {
+      mission_input_.cancel(download_mission_, now_ms);
+      logMissionChanges(now_ms);
+    }
+  } else if (error == nullptr && operation == BluetoothOperation::Reset) {
+    error = editSettingsError();
+    if (error == nullptr) resetRuntimeSession(now_ms);
+  }
+
+  BluetoothSnapshot snapshot{};
+  snapshot.node_id = config::node::current().node_id;
+  snapshot.revision = match_config_.config_revision;
+  snapshot.persisted = settings_persisted_;
+  snapshot.radio_ready = lora_manager_.available();
+  snapshot.locked = match_config_.organizer_present || match_config_.config_locked;
+  snapshot.capture_state = game_logic_.localStatus().state;
+  snapshot.mission = &download_mission_;
+  const bool include_config = operation == BluetoothOperation::Get || operation == BluetoothOperation::Set;
+  const size_t length = encodeBluetoothReply(bluetooth_.responseBuffer(),
+      config::bluetooth::kMaxFrameBytes + 1, bluetooth_command_, error,
+      include_config && error == nullptr ? &runtime_settings_ : nullptr,
+      operation != BluetoothOperation::Auth && error == nullptr ? &snapshot : nullptr);
+  bluetooth_.sendResponse(length);
+  if (config::flags::kEnableSerialLog && operation != BluetoothOperation::Get) {
+    Serial.printf("[BT] command=%u %s\n", static_cast<unsigned>(operation), error ? error : "OK");
+  }
+}
+
+void App::logMissionChanges(const uint32_t now_ms) {
+  const auto& status = download_mission_.status();
+  for (uint8_t i = 0; i < status.point_count; ++i) {
+    if (logged_mission_states_[i] == status.points[i].state) continue;
+    logged_mission_states_[i] = status.points[i].state;
+    if (config::flags::kEnableSerialLog) {
+      const char* text = status.points[i].state == MissionPointState::Downloading ? "DESCARGANDO"
+                         : status.points[i].state == MissionPointState::Paused ? "PAUSADO"
+                         : status.points[i].state == MissionPointState::Complete ? "COMPLETO" : "PENDIENTE";
+      Serial.printf("[MISSION] t=%lu P%u %s restante=%lu ms\n",
+                    static_cast<unsigned long>(now_ms), i + 1U, text,
+                    static_cast<unsigned long>(download_mission_.remainingMs(i)));
+    }
+  }
+}
+
+void App::runMissionLoop(const uint32_t now_ms) {
+  const ScheduleFlags flags = scheduler_.update(now_ms);
+  const bool lora_ready = lora_manager_.available();
+  distributed_state_.setTransportHealth(lora_ready);
+  if (flags.radio_poll_tick && lora_ready) {
+    StatePacket packet{};
+    while (lora_manager_.pollReceive(packet)) distributed_state_.applyPacket(packet, now_ms);
+  }
+  if (flags.remote_review_tick) distributed_state_.reviewTimeouts(now_ms);
+  if (flags.global_match_tick) {
+    game_mode_engine_.update(match_config_, game_logic_.localStatus(),
+                             distributed_state_.remoteStatuses(),
+                             distributed_state_.remoteStatusCount(), now_ms);
+    match_config_.organizer_present = game_mode_engine_.state().organizer_present;
+  }
+
+  const auto& physical = buttons_.snapshot();
+  const uint32_t both_held_ms = physical.blue_held_ms < physical.red_held_ms
+                                  ? physical.blue_held_ms : physical.red_held_ms;
+  if (!physical.blue_pressed || !physical.red_pressed) mode_selector_gesture_latched_ = false;
+  const bool selector_allowed = config::flags::kEnableLocalModeSelector &&
+                                match_config_.local_node_role != NodeRole::Organizer &&
+                                !match_config_.organizer_present;
+  if (selector_allowed && !mode_selector_gesture_latched_ && physical.blue_pressed && physical.red_pressed &&
+      both_held_ms >= config::app::kModeSelectorHoldOpenMs) {
+    mission_input_.cancel(download_mission_, now_ms);
+    local_mode_selector_.open(match_config_, now_ms);
+    mode_selector_gesture_latched_ = true;
+    if (local_mode_selector_.active()) {
+      logMissionChanges(now_ms);
+      control_inputs_.clearEdges();
+      display_manager_.showModeSelector(local_mode_selector_.workingConfig(), local_mode_selector_.state());
+      return;
+    }
+  }
+  if (physical.red_edge_pressed) mission_input_.cancel(download_mission_, now_ms);
+  else if (physical.blue_edge_pressed) mission_input_.open(download_mission_, now_ms);
+  download_mission_.update(now_ms);
+  logMissionChanges(now_ms);
+  control_inputs_.clearEdges();
+
+  // La mision simula una descarga: las salidas de potencia quedan en reposo.
+  outputs_.apply(OutputFrame{}, now_ms);
+  buzzer_.setMode(BuzzerMode::Off);
+  buzzer_.update(now_ms);
+  display_manager_.showMission(download_mission_, mission_input_, lora_ready, now_ms);
+
+  if (config::flags::kEnableDistributedState && lora_ready &&
+      (match_config_broadcast_pending_ || flags.heartbeat_tick)) {
+    LocalNodeStatus status = game_logic_.localStatus();
+    status.state = ControlState::NEUTRAL_IDLE;
+    status.owner = status.active_team = Team::None;
+    status.capture_progress_percent = 0;
+    status.display_ready = display_manager_.available();
+    status.lora_ready = lora_ready;
+    status.degraded_mode = !status.display_ready || !lora_ready;
+    const MessageType type = match_config_broadcast_pending_
+                                 ? MessageType::MATCH_CONFIG_ANNOUNCE : MessageType::HEARTBEAT;
+    if (lora_manager_.sendPacket(distributed_state_.makePacket(status, match_config_, type, now_ms))) {
+      match_config_broadcast_pending_ = false;
     }
   }
 }
@@ -174,9 +418,7 @@ void App::runNormalLoop(const uint32_t now_ms) {
   }
 
   if (flags.input_tick) {
-    buttons_.update(now_ms);
-
-    const ButtonSnapshot& buttons = buttons_.snapshot();
+    const ButtonSnapshot& buttons = control_inputs_.snapshot();
     if (!buttons.blue_pressed || !buttons.red_pressed) {
       mode_selector_gesture_latched_ = false;
     }
@@ -192,6 +434,7 @@ void App::runNormalLoop(const uint32_t now_ms) {
     if (selector_allowed && !mode_selector_gesture_latched_ && buttons.blue_pressed &&
         buttons.red_pressed && both_held_ms >= config::app::kModeSelectorHoldOpenMs) {
       local_mode_selector_.open(match_config_, now_ms);
+      control_inputs_.clearEdges();
       mode_selector_gesture_latched_ = true;
 
       if (local_mode_selector_.active() && display_manager_.available()) {
@@ -204,10 +447,22 @@ void App::runNormalLoop(const uint32_t now_ms) {
 
   bool local_changed = false;
   if (flags.logic_tick) {
+    const ControlState previous_state = game_logic_.localStatus().state;
     local_changed = game_logic_.setSubsystemHealth(display_ready, lora_ready,
                                                    (!display_ready || !lora_ready), now_ms) ||
                     local_changed;
-    local_changed = game_logic_.update(now_ms, buttons_.snapshot()) || local_changed;
+    local_changed = game_logic_.update(now_ms, control_inputs_.snapshot()) || local_changed;
+    if (config::flags::kEnableSerialLog && config::flags::kLogLevel >= 2 &&
+        previous_state != game_logic_.localStatus().state) {
+      const ButtonSnapshot& controls = control_inputs_.snapshot();
+      Serial.printf("[GAME] t=%lu %s -> %s BLUE=%u RED=%u HOLD=%lu/%lu\n",
+                    static_cast<unsigned long>(now_ms), controlStateShortName(previous_state),
+                    controlStateShortName(game_logic_.localStatus().state),
+                    controls.blue_pressed, controls.red_pressed,
+                    static_cast<unsigned long>(controls.blue_held_ms),
+                    static_cast<unsigned long>(controls.red_held_ms));
+    }
+    control_inputs_.clearEdges();
   }
 
   bool global_changed = false;
@@ -218,7 +473,6 @@ void App::runNormalLoop(const uint32_t now_ms) {
     match_config_.organizer_present = game_mode_engine_.state().organizer_present;
   }
 
-  status_led_.apply(game_logic_.buildStatusLedFrame(), now_ms);
   outputs_.apply(game_logic_.buildOutputFrame(), now_ms);
   buzzer_.setMode(game_logic_.buzzerMode());
   buzzer_.update(now_ms);

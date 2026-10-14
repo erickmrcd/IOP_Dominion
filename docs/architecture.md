@@ -14,6 +14,13 @@ Objetivos:
 
 ## Capas
 
+El servicio de configuracion Bluetooth sigue la misma separacion: `core` contiene
+`runtime_settings`, parametros locales, framing, codec y politica de acceso;
+`hal` contiene BluetoothSerial y almacenamiento NVS; `app` autentica y coordina
+guardados/reset en el loop. Los callbacks Bluetooth solo transportan bytes.
+La app Kotlin vive en `android/DominionControl`, separada del firmware PlatformIO.
+No cambia el papel del organizador. Ver [bluetooth-control.md](bluetooth-control.md).
+
 ### `include/config/`
 
 - pinout
@@ -24,7 +31,7 @@ Objetivos:
 
 ### `include/core/`
 
-- `types.h`: estados locales, remotos, `MatchConfig`, topologia y estado global
+- `types.h`: estados locales, remotos, `MatchConfig`, topologia, disponibilidad de objetivos y estado global
 - `events.h`: eventos locales y remotos separados
 - `protocol.h`: payload binario y tipos de mensaje
 - `constants.h`: limites y dimensiones fijas
@@ -36,7 +43,7 @@ Objetivos:
 - `token_system`: drenado local del punto
 - `distributed_state`: registro remoto incremental y salud de comunicaciones
 - `match_config`: defaults, nodos activos y topologia
-- `game_mode_engine`: interpretacion global del modo y calculo derivado
+- `game_mode_engine`: interpretacion global del modo, superioridad, disponibilidad, tickets y victoria
 - `local_mode_selector`: selector local simple con botones
 - `scheduler`: ticks periodicos
 
@@ -65,20 +72,29 @@ Objetivos:
 
 ## Flujo de datos
 
-1. `buttons` alimenta `game_logic`.
+1. HAL lee `buttons` y `keypad_manager`; `control_inputs` combina boton/tecla por equipo (`*` azul, `#` rojo), conserva flancos y mide el hold para `game_logic` y el selector.
 2. `state_machine` decide solo el punto local.
 3. `distributed_state` replica otros nodos y mantiene conectividad.
 4. `match_config` define nodos activos, topologia y modo.
-5. `game_mode_engine` deriva superioridad, tickets y degradacion global.
+5. `game_mode_engine` deriva superioridad, disponibilidad de objetivos, tickets, victoria y degradacion global.
 6. `app` decide que enviar por radio y que renderizar en pantalla.
 
 ## Fronteras obligatorias
+
+En `DATA_DOWNLOAD`, `core/download_mission` mantiene estados y tiempos locales
+sin GPIO. `ui/mission_input` interpreta las teclas como coordenadas/clave y
+`ui/screen_mission` construye las ocho filas. `app` coordina estos componentes
+con HAL de entradas, LCD y LoRa. `state_machine` conserva solo la captura.
+La configuracion por nodo selecciona `include/config/mission_config.h`; las
+ubicaciones del plano no son replicas de nodos de radio.
 
 - `state_machine` no conoce modos globales
 - `game_mode_engine` no toca pines ni drivers
 - `lora_manager` no interpreta reglas de juego
 - `distributed_state` no altera el punto local
 - el selector local cambia `MatchConfig`, no la maquina de estados
+- la victoria de `ESCALATION` sale del estado global derivado, no de eventos fisicos locales aislados
+- la deshabilitacion progresiva de objetivos no se modela como fallo de hardware ni como perdida de comunicacion
 
 ## Escalabilidad actual
 
@@ -90,5 +106,7 @@ Objetivos:
 
 - single-writer por estado local: cada nodo publica solo su punto
 - agregacion global determinista y local a cada nodo
+- `ESCALATION` usa mayoria directa en mapas pequenos y superioridad sostenida en mapas grandes
+- la disponibilidad de objetivo se deriva globalmente y se mantiene separada de owner y conectividad
 - degradacion explicita cuando faltan snapshots de nodos activos
 - configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria

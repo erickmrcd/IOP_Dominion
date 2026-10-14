@@ -26,12 +26,32 @@ class GameModeEngine {
   bool isNodeCapturable(uint8_t node_id, const MatchConfig& match_config,
                         const LocalNodeStatus& local_status, const RemoteNodeStatus* remote_statuses,
                         size_t remote_count) const;
+  void resetDerivedState(const MatchConfig& match_config, uint32_t now_ms);
+  bool matchConfigChanged(const MatchConfig& match_config) const;
+  void resetEscalationTracking(uint32_t now_ms);
+  void copyObjectiveAvailability(GlobalMatchState& next_state) const;
+  MatchStateQuality evaluateGlobalQuality(const MatchConfig& match_config,
+                                          const NodeConnectivityState* observed_connectivity,
+                                          GlobalMatchState& next_state) const;
+  Team evaluateSuperiorityOwner(const GlobalMatchState& next_state) const;
+  uint8_t selectEscalationDisableTarget(const MatchConfig& match_config, Team superiority_owner,
+                                        const Team* observed_owners) const;
+  void applyEscalationMode(const MatchConfig& match_config, const Team* observed_owners,
+                           const NodeConnectivityState* observed_connectivity,
+                           GlobalMatchState& next_state, uint32_t now_ms);
+  void refreshEscalationCounts(const MatchConfig& match_config, const Team* observed_owners,
+                               const NodeConnectivityState* observed_connectivity,
+                               GlobalMatchState& next_state) const;
   bool applyTicketDrain(const MatchConfig& match_config, GlobalMatchState& next_state,
                         uint32_t now_ms);
 
   uint8_t local_node_id_ = 0;
   MatchConfig current_config_{};
   GlobalMatchState global_state_{};
+  ObjectiveAvailability objective_availability_by_node_[constants::kMaxNetworkNodes]{};
+  Team escalation_superiority_owner_ = Team::None;
+  uint32_t escalation_hold_elapsed_ms_ = 0;
+  uint32_t last_escalation_tick_ms_ = 0;
   uint32_t last_drain_tick_ms_ = 0;
   GlobalSuperiorityState last_drain_source_ = GlobalSuperiorityState::None;
 };

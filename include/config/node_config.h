@@ -4,6 +4,7 @@
 
 #include "core/constants.h"
 #include "config/game_config.h"
+#include "config/mission_config.h"
 #include "core/types.h"
 
 #ifndef IOP_NODE_ID
@@ -12,6 +13,10 @@
 
 #ifndef IOP_NODE_ROLE
 #define IOP_NODE_ROLE 1
+#endif
+
+#ifndef IOP_DEFAULT_DATA_DOWNLOAD
+#define IOP_DEFAULT_DATA_DOWNLOAD 0
 #endif
 
 namespace iop::config::node {
@@ -38,6 +43,10 @@ struct NodeRuntimeConfig {
   uint32_t token_duration_ms;
   uint16_t total_tokens;
   GameModeType default_game_mode;
+  const DownloadMissionConfig* download_mission;
+  uint8_t small_map_threshold;
+  uint32_t superiority_hold_ms;
+  uint32_t disable_warning_ms;
   uint8_t default_active_node_count;
   uint16_t initial_team_tickets;
   uint8_t superiority_drain_step;
@@ -61,7 +70,12 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.neutralize_hold_ms = game::kDefaultNeutralizeHoldMs;
   config.token_duration_ms = game::kDefaultTokenDurationMs;
   config.total_tokens = game::kDefaultTotalTokens;
-  config.default_game_mode = GameModeType::DOMINATION_SIMPLE;
+  config.default_game_mode = IOP_DEFAULT_DATA_DOWNLOAD ? GameModeType::DATA_DOWNLOAD
+                                                      : GameModeType::ESCALATION;
+  config.download_mission = &mission::kDemoMission;
+  config.small_map_threshold = game::kDefaultSmallMapThreshold;
+  config.superiority_hold_ms = game::kDefaultEscalationSuperiorityHoldMs;
+  config.disable_warning_ms = game::kDefaultEscalationWarningMs;
   config.default_active_node_count = constants::kDefaultActiveMatchNodes;
   config.initial_team_tickets = game::kDefaultTeamTickets;
   config.superiority_drain_step = game::kDefaultSuperiorityDrainStep;

@@ -18,9 +18,10 @@ void rebuildTopology(MatchConfig& match_config) {
     node.role = (node.node_id == config::node::kOrganizerNodeId) ? NodeRole::Organizer
                                                                  : NodeRole::Point;
     node.active = isNodeActiveInMatch(match_config, node.node_id);
-    node.capturable = node.active;
-    node.enabled_for_mode = node.active;
-    node.contributes_to_superiority = node.active;
+    const bool territorial = match_config.game_mode != GameModeType::DATA_DOWNLOAD;
+    node.capturable = node.active && territorial;
+    node.enabled_for_mode = node.active && territorial;
+    node.contributes_to_superiority = node.active && territorial;
     node.is_hill = false;
     node.is_base = false;
     node.sector_id = 0;
@@ -72,6 +73,9 @@ void buildDefaultMatchConfig(MatchConfig& match_config, const uint8_t local_node
   match_config.local_node_id = local_node_id;
   match_config.local_node_role = local_role;
   match_config.active_node_count = config::node::current().default_active_node_count;
+  match_config.small_map_threshold = config::node::current().small_map_threshold;
+  match_config.superiority_hold_ms = config::node::current().superiority_hold_ms;
+  match_config.disable_warning_ms = config::node::current().disable_warning_ms;
   match_config.initial_team_tickets = config::node::current().initial_team_tickets;
   match_config.current_blue_tickets = match_config.initial_team_tickets;
   match_config.current_red_tickets = match_config.initial_team_tickets;
@@ -157,8 +161,16 @@ bool isNodeEnabledForMode(const MatchConfig& match_config, const uint8_t node_id
   return node != nullptr && node->enabled_for_mode;
 }
 
+uint8_t majorityThresholdForCount(uint8_t active_node_count) {
+  if (active_node_count == 0U) {
+    return 0U;
+  }
+
+  return static_cast<uint8_t>((active_node_count / 2U) + 1U);
+}
+
 uint8_t majorityThreshold(const MatchConfig& match_config) {
-  return static_cast<uint8_t>((match_config.active_node_count / 2U) + 1U);
+  return majorityThresholdForCount(match_config.active_node_count);
 }
 
 }  // namespace iop

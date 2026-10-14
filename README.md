@@ -1,101 +1,165 @@
-# IOP Dominion
+# IOP Dominion - Game Nodes Core
 
-`master` documenta la estructura global del repositorio. Esta rama no describe el firmware completo de un nodo concreto.
+`feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
-## Que es IOP Dominion
+## Objetivo de la rama
 
-IOP Dominion es un sistema distribuido de control de puntos de juego con comunicacion LoRa, firmware por nodo y una capa central de organizacion.
+La rama concentra el firmware operativo de los puntos de juego:
 
-El sistema se compone de:
+- maquina de estados local de captura
+- radio LoRa comun entre nodos
+- replicacion incremental de estado distribuido
+- configuracion de partida y topologia comun
+- interfaz local en `128x64`
+- selector local de servicio y configuracion embarcada
 
-- nodos de campo encargados de captura local, estado fisico del punto, señalizacion y UI embarcada
-- nodo de organizacion encargado de configuracion de partida, supervision global, monitor de red y control HMI
+## Hardware de nodos de campo
 
-La base compartida del proyecto fija:
+El hardware objetivo de la rama es:
 
-- hardware de nodos de campo sobre `ESP32 DevKit` clasico con `CP2102`, `LCD12864-06D` con `ST7565R` y `RA-02` con `SX1278` a `433 MHz`
-- protocolo comun en [`include/core/protocol.h`](include/core/protocol.h)
-- configuracion de partida comun en [`docs/match-configuration.md`](docs/match-configuration.md)
-- topologia y estado global derivados a partir de snapshots distribuidos
+- `ESP32 DevKit` clasico con `CP2102`
+- `LCD12864-06D` SPI con `ST7565R`
+- `RA-02` con `SX1278` a `433 MHz`
+- bateria `LiPo 3S` como alimentacion principal
+- un unico bus SPI compartido entre display y LoRa
+- cableado fisico comun y fijo para `node1`, `node2` y `node3`, descrito en [`docs/pinout.md`](docs/pinout.md)
+- dos botones, teclado 4x3, dos grupos de luz y dos zumbadores (BUZZER_2 deshabilitado durante la prueba R2/GPIO33)
+- salidas de campo controladas mediante `MOSFET` o driver externo
 
-## Arquitectura general del sistema
+## Alcance funcional
 
-El repositorio mantiene separacion por capas:
+La rama implementa:
 
-- `src/app/`: arranque, runtime y orquestacion
-- `src/board/`: bring-up y autotest
-- `src/core/`: logica local, estado distribuido, modos y configuracion
-- `src/hal/`: transporte radio, arbitraje SPI, display y perifericos
-- `src/ui/`: interfaces locales por tipo de nodo
-- `include/config/`: configuracion por nodo y feature flags
-- `include/core/`: tipos, eventos y protocolo
-- `docs/`: arquitectura, modos, topologia, bring-up y troubleshooting
+- captura, neutralizacion y senalizacion del punto local
+- en captura, controles equivalentes por botones o teclado: `*` azul y `#` rojo, tambien para el selector local; en mision se usan para introducir datos
+- snapshots de estado y heartbeat de red
+- tabla remota con estados `Fresh`, `Stale` y `Offline`
+- `StatePacket` con resumen de configuracion de partida
+- deteccion de mismatch de configuracion entre nodos
+- calculo local de estado global derivado
 
-El modelo distribuido compartido sigue estas reglas:
+La rama mantiene el contrato de integracion con el nodo de organizacion mediante protocolo, topologia y configuracion compartidos. La HMI central y el plano de control del organizador quedan fuera de esta linea de trabajo.
 
-- `distributed_state` replica snapshots de nodos conocidos
-- `game_mode_engine` deriva el estado global a partir de esos snapshots
+## Modos de juego
+
+Estado actual por modo:
+
+- `ESCALATION`: funcional como modo base operativo
+- `CONQUEST_SUPERIORITY`: funcional con estado global derivado
+- `KING_OF_THE_HILL`: base estructural parcial
+- `RUSH_OR_SECTOR`: base estructural parcial
+- `DATA_DOWNLOAD`: mision del maletin con coordenadas/clave numericas, tres descargas de 15 minutos y pausa/reanudacion en RAM; [guia y datos DEMO](docs/scripted-mission.md)
+
+### Semantica actual de `ESCALATION`
+
+- con `3` nodos activos, gana el equipo que controle `2`
+- con mas de `3` nodos activos, el equipo con superioridad territorial sostenida durante `superiority_hold_ms` deshabilita un objetivo rival
+- el objetivo deshabilitado deja de contar como objetivo activo
+- si la calidad global no es fiable, el temporizador de superioridad no avanza y no se deshabilitan objetivos
+- la deshabilitacion progresiva es parte del estado global derivado, no de la `state_machine` local
+
+La configuracion de partida escala a un numero variable de nodos activos y conserva la topologia comun del sistema.
+
+## Configuracion desde Android
+
+La app Kotlin [Dominion Control](android/DominionControl/README.md) se abre como
+proyecto independiente en Android Studio. Se conecta por Bluetooth clasico a
+`IOP-Dominion-<id>`; codigo inicial de administracion: `246810`.
+Permite elegir modo, ajustar tiempos/tokens/tickets y editar ubicaciones y claves
+de la guionizada. Incluye consulta de estado, pausa y reinicio de sesion.
+
+Guardar desde el movil conserva configuracion y codigo en NVS del ESP32. La
+configuracion guardada prevalece sobre el modo por defecto del perfil. El progreso
+de juego permanece en RAM. Un guardado reinicia el progreso y exige pausar primero
+si hay una descarga activa. KOTH y RUSH aparecen como experimentales porque su
+motor sigue siendo parcial. [Protocolo y limites](docs/bluetooth-control.md).
+
+La configuracion es por nodo; los parametros nuevos no se sincronizan por LoRa.
+
+## Capas del firmware
+
+En `DATA`, las tres ubicaciones son destinos del maletin independientes de los
+nodos LoRa. `#` confirma y `*` borra o pausa desde el resumen. Luces y zumbador
+permanecen logicamente apagados. El progreso se pierde al reiniciar y no se
+transmite por radio. Los receptores del modo nuevo deben aceptar `game_mode=5`;
+los modos anteriores conservan su contrato. Cambiar los datos DEMO antes del evento.
+
+- `src/app/`: arranque, runtime, selector local y self-test
+- `src/board/`: bring-up fisico y autotest
+- `src/core/`: `state_machine`, logica local, `distributed_state`, `match_config`, `game_mode_engine` y selector local
+- `src/hal/`: arbitraje SPI, display, LoRa, botones, teclado y salidas de luz/zumbador
+- `src/ui/`: pantallas locales para LCD `128x64`
+- `include/config/`: pinout, feature flags y configuracion por nodo
+- `include/core/`: tipos, eventos y protocolo LoRa compartido
+
+Reglas estructurales de la rama:
+
 - la logica local del punto permanece separada del hardware
-- el nodo de organizacion consume y extiende el mismo modelo comun de partida
+- `distributed_state` replica nodos conocidos
+- `game_mode_engine` deriva estado global, superioridad, disponibilidad de objetivos, tickets y victoria
+- la logica de modos globales no reside dentro de `state_machine`
 
-## Nodos de campo
+## Compilacion
 
-Los nodos de campo constituyen la capa operativa del terreno. Su responsabilidad incluye:
+Entornos operativos de la rama:
 
-- captura y neutralizacion del punto local
-- activacion de salidas de campo mediante `MOSFET` o driver externo
-- visualizacion local en `128x64`
-- emision y recepcion de estado por LoRa
-- publicacion del estado local hacia el resto de la red
+- `node1_mission` (por defecto en PlatformIO; arranca en `DATA`)
+- `node1`
+- `node2`
+- `node3`
+- `node1_selftest`
+- `native_test`
 
-## Nodo de organizacion
+Comandos habituales:
 
-El nodo de organizacion constituye la capa central del sistema. Su responsabilidad incluye:
+```bash
+pio run -e node1_mission
+pio run -e node1
+pio run -e node2
+pio run -e node3
+pio run -e node1_selftest
+pio test -e native_test
+```
 
-- configuracion de partida
-- monitor global de nodos y estado derivado
-- flujo HMI de operacion
-- mensajes de control y supervision
-- integracion del plano central con el protocolo comun
+## Estado real de implementacion
 
-## Ramas activas
+Implementado:
 
-| Rama | Responsabilidad | Estado |
-| --- | --- | --- |
-| `master` | Documentacion global del proyecto y coherencia entre ramas | README global alineado con la arquitectura compartida y el reparto de responsabilidades |
-| `feature/game-nodes-core` | Firmware de nodos de campo | Base funcional de captura local, red distribuida, modos base y UI `128x64`; validacion fisica y endurecimiento pendientes |
-| `feature/hmi-control-node` | Firmware del nodo de organizacion | Arquitectura HMI, configuracion de partida, monitor global y protocolo de control en integracion; validacion de hardware y endurecimiento pendientes |
+- pinout y configuracion por nodo centralizados
+- self-test manual por Serial en `node1_selftest` con pulsos individuales y LoRa RX; TX exige bandera y comando explicitos
+- arbitraje del SPI compartido en HAL
+- protocolo LoRa comun y snapshots de estado
+- `distributed_state` como replica incremental de nodos
+- `match_config` y `game_mode_engine` para configuracion y estado global
+- `ESCALATION` con mayoria `2/3` en mapas pequenos y superioridad sostenida en mapas grandes
+- disponibilidad de objetivo separada de owner y conectividad remota
+- selector local de servicio
+- UI `128x64` para estado local y resumen remoto
+- tests nativos para protocolo, timeout, `ESCALATION`, superioridad, selector, pinout fisico, HAL GPIO/SPI simulada y comandos/pulsos del self-test; ver `test/README.md`
 
-## Responsabilidad de cada rama
+Estado parcial:
 
-- `master`: punto de entrada del repositorio, arquitectura comun y estado de lineas activas
-- `feature/game-nodes-core`: firmware de campo, maquina de estados local, radio comun y UI de punto
-- `feature/hmi-control-node`: firmware del organizador, HMI, configuracion central y supervision global
+- logica completa de `KING_OF_THE_HILL`
+- logica completa de `RUSH_OR_SECTOR`
+- emision y adopcion distribuida de mensajes globales de superioridad o deshabilitacion
+- sincronizacion endurecida de configuracion con el nodo de organizacion
+- diagnostico de red con metricas ampliadas
 
-## Compatibilidad compartida entre ramas
+## Validaciones fisicas pendientes
 
-Las ramas activas comparten el mismo contrato conceptual:
+- validacion en bancada de `MATCH_CONFIG_ANNOUNCE`
+- validacion de mismatch de configuracion entre nodos reales
+- validacion del selector local con botones y LCD reales
+- medida de estabilidad del rail `3.3V` durante TX del `RA-02`
+- validacion del perfil `JLX12864` de la `LCD12864-06D` en los otros nodos y durante TX real; texto legible confirmado en una unidad el 2026-10-09
+- comprobacion de pull-ups externos de 10 kohm a 3.3 V en columnas GPIO34/35 y pulsadores GPIO36/39, polaridad de botones y drivers, y validacion de las doce teclas con R2/GPIO33, C3/GPIO32 y BUZZER_2 desconectado
+- validacion en radio real de la deshabilitacion progresiva y su pausa en estado degradado
 
-- `StatePacket`, `MatchConfig`, `GameModeType` y la topologia logica de partida
-- el dominio LoRa y el protocolo comun
-- la capa incremental basada en `distributed_state`
-- la derivacion de estado global mediante `game_mode_engine`
-- el criterio de escalabilidad a mas nodos sin fijar la arquitectura a `3`
+## Endurecimiento futuro
 
-La separacion por ramas distribuye responsabilidades. No divide el sistema en productos independientes.
-=======
-Tambien comparten limitaciones actuales:
-
-- la validacion fisica de radio, pinout y LCD sigue siendo parcial
-- no hay consenso fuerte ni coordinacion distribuida endurecida
-- la sincronizacion completa desde un organizador sigue siendo trabajo en curso
-
-## Documentacion comun recomendada
-
-- [`docs/architecture.md`](docs/architecture.md)
-- [`docs/game-modes.md`](docs/game-modes.md)
-- [`docs/match-configuration.md`](docs/match-configuration.md)
-- [`docs/topology.md`](docs/topology.md)
-- [`docs/lora-protocol.md`](docs/lora-protocol.md)
-- [`docs/bringup-plan.md`](docs/bringup-plan.md)
-- [`docs/troubleshooting.md`](docs/troubleshooting.md)
+- sincronizacion distribuida de configuracion con trazabilidad de cambios
+- payload dedicado para `SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`, `OBJECTIVE_DISABLED` y `MATCH_WON`
+- `ACK` y reintentos globales
+- telemetria de red con `RSSI` y `SNR`
+- endurecimiento de temporizacion y consistencia del estado global derivado
+- cierre funcional de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`

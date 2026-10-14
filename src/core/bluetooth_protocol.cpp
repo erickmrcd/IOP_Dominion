@@ -1,0 +1,201 @@
+#include "core/bluetooth_protocol.h"
+
+#include <ArduinoJson.h>
+#include <string.h>
+
+namespace iop {
+namespace {
+
+bool readNumber(JsonObjectConst object, const char* key, uint32_t minimum,
+                uint32_t maximum, uint32_t& value) {
+  JsonVariantConst field = object[key];
+  if (!field.is<uint32_t>() || field.is<bool>()) return false;
+  value = field.as<uint32_t>();
+  return value >= minimum && value <= maximum;
+}
+
+bool copyText(JsonVariantConst source, char* destination, size_t capacity) {
+  if (!source.is<const char*>()) return false;
+  const char* text = source.as<const char*>();
+  if (strlen(text) >= capacity) return false;
+  strcpy(destination, text);
+  return true;
+}
+
+bool readSettings(JsonObjectConst object, const RuntimeSettings& current, RuntimeSettings& out) {
+  if (object.isNull()) return false;
+  RuntimeSettings candidate = current;
+  uint32_t value = 0;
+  if (!readNumber(object, "mode", 1, 5, value)) return false;
+  candidate.mode = static_cast<GameModeType>(value);
+  if (!readNumber(object, "active_nodes", 1, constants::kMaxNetworkNodes, value)) return false;
+  candidate.active_nodes = value;
+  if (!readNumber(object, "small_map", 1, constants::kMaxNetworkNodes, value)) return false;
+  candidate.small_map_threshold = value;
+  if (!readNumber(object, "capture_ms", 100, 86400000, candidate.local.capture_hold_ms) ||
+      !readNumber(object, "neutralize_ms", 100, 86400000, candidate.local.neutralize_hold_ms) ||
+      !readNumber(object, "token_ms", 100, 86400000, candidate.local.token_duration_ms) ||
+      !readNumber(object, "superiority_ms", 100, 86400000, candidate.superiority_hold_ms) ||
+      !readNumber(object, "warning_ms", 0, candidate.superiority_hold_ms, candidate.disable_warning_ms) ||
+      !readNumber(object, "drain_ms", 100, 86400000, candidate.drain_interval_ms)) return false;
+  if (!readNumber(object, "tokens", 1, UINT16_MAX, value)) return false;
+  candidate.local.total_tokens = value;
+  if (!readNumber(object, "tickets", 1, UINT16_MAX, value)) return false;
+  candidate.team_tickets = value;
+  if (!readNumber(object, "drain_step", 1, UINT8_MAX, value)) return false;
+  candidate.drain_step = value;
+  JsonObjectConst mission = object["mission"].as<JsonObjectConst>();
+  if (!readNumber(mission, "duration_ms", 100, 86400000, candidate.mission.download_duration_ms) ||
+      !mission["demo"].is<bool>()) return false;
+  candidate.mission.demo_credentials = mission["demo"].as<bool>();
+  JsonArrayConst points = mission["points"].as<JsonArrayConst>();
+  if (points.isNull() || points.size() == 0 || points.size() > kMaxMissionPoints) return false;
+  candidate.mission.point_count = points.size();
+  for (auto& point : candidate.mission.points) point = MissionPointConfig{};
+  for (uint8_t i = 0; i < points.size(); ++i) {
+    if (!copyText(points[i]["coordinates"], candidate.mission.points[i].coordinates,
+                   sizeof(candidate.mission.points[i].coordinates)) ||
+        !copyText(points[i]["password"], candidate.mission.points[i].password,
+                   sizeof(candidate.mission.points[i].password))) return false;
+  }
+  if (object.containsKey("admin_pin") &&
+      !copyText(object["admin_pin"], candidate.admin_pin, sizeof(candidate.admin_pin))) return false;
+  if (validateRuntimeSettings(candidate) != nullptr) return false;
+  out = candidate;
+  return true;
+}
+
+void writeSettings(JsonObject object, const RuntimeSettings& settings, bool include_pin) {
+  object["mode"] = static_cast<uint8_t>(settings.mode);
+  object["active_nodes"] = settings.active_nodes;
+  object["small_map"] = settings.small_map_threshold;
+  object["capture_ms"] = settings.local.capture_hold_ms;
+  object["neutralize_ms"] = settings.local.neutralize_hold_ms;
+  object["token_ms"] = settings.local.token_duration_ms;
+  object["tokens"] = settings.local.total_tokens;
+  object["superiority_ms"] = settings.superiority_hold_ms;
+  object["warning_ms"] = settings.disable_warning_ms;
+  object["tickets"] = settings.team_tickets;
+  object["drain_step"] = settings.drain_step;
+  object["drain_ms"] = settings.drain_interval_ms;
+  if (include_pin) object["admin_pin"] = settings.admin_pin;
+  JsonObject mission = object.createNestedObject("mission");
+  mission["duration_ms"] = settings.mission.download_duration_ms;
+  mission["demo"] = settings.mission.demo_credentials;
+  JsonArray points = mission.createNestedArray("points");
+  for (uint8_t i = 0; i < settings.mission.point_count; ++i) {
+    JsonObject point = points.createNestedObject();
+    point["coordinates"] = settings.mission.points[i].coordinates;
+    point["password"] = settings.mission.points[i].password;
+  }
+}
+
+template <size_t N>
+size_t finish(const StaticJsonDocument<N>& document, char* output, size_t capacity) {
+  if (document.overflowed() || measureJson(document) >= capacity) {
+    if (capacity > 0) output[0] = '\0';
+    return 0;
+  }
+  return serializeJson(document, output, capacity);
+}
+
+const char* operationName(BluetoothOperation operation) {
+  switch (operation) {
+    case BluetoothOperation::Auth: return "auth";
+    case BluetoothOperation::Get: return "get";
+    case BluetoothOperation::Set: return "set";
+    case BluetoothOperation::Pause: return "pause";
+    case BluetoothOperation::Reset: return "reset";
+    default: return "unknown";
+  }
+}
+
+}  // namespace
+
+const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,
+                                   BluetoothCommand& command) {
+  command = BluetoothCommand{};
+  StaticJsonDocument<4096> document;
+  if (deserializeJson(document, frame, DeserializationOption::NestingLimit(6)) ||
+      !document.is<JsonObject>()) return "JSON";
+  JsonObjectConst object = document.as<JsonObjectConst>();
+  uint32_t value;
+  if (!readNumber(object, "id", 1, UINT32_MAX, command.id)) return "ID";
+  if (!readNumber(object, "v", 1, 1, value)) return "VERSION";
+  const char* op = object["op"] | "";
+  if (strcmp(op, "auth") == 0) {
+    command.operation = BluetoothOperation::Auth;
+    if (!copyText(object["pin"], command.pin, sizeof(command.pin))) return "PIN";
+  } else if (strcmp(op, "get") == 0) command.operation = BluetoothOperation::Get;
+  else if (strcmp(op, "pause") == 0) command.operation = BluetoothOperation::Pause;
+  else if (strcmp(op, "reset") == 0) command.operation = BluetoothOperation::Reset;
+  else if (strcmp(op, "set") == 0) {
+    command.operation = BluetoothOperation::Set;
+    if (!readNumber(object, "base_revision", 0, UINT16_MAX, value)) return "REVISION";
+    command.base_revision = value;
+    if (!readSettings(object["config"].as<JsonObjectConst>(), current, command.settings))
+      return "CONFIG";
+  } else return "OPERATION";
+  return nullptr;
+}
+
+size_t encodeBluetoothReply(char* output, const size_t capacity, const BluetoothCommand& command,
+                            const char* error, const RuntimeSettings* settings,
+                            const BluetoothSnapshot* snapshot) {
+  StaticJsonDocument<4096> document;
+  document["v"] = 1;
+  document["id"] = command.id;
+  document["ok"] = error == nullptr;
+  document["op"] = operationName(command.operation);
+  if (error != nullptr) document["error"] = error;
+  if (settings != nullptr && error == nullptr)
+    writeSettings(document.createNestedObject("config"), *settings, false);
+  if (snapshot != nullptr && error == nullptr) {
+    document["node_id"] = snapshot->node_id;
+    document["revision"] = snapshot->revision;
+    document["persisted"] = snapshot->persisted;
+    JsonArray experimental = document.createNestedArray("experimental_modes");
+    experimental.add(3);
+    experimental.add(4);
+    JsonObject status = document.createNestedObject("status");
+    status["radio_ready"] = snapshot->radio_ready;
+    status["locked"] = snapshot->locked;
+    status["capture_state"] = controlStateShortName(snapshot->capture_state);
+    if (snapshot->mission != nullptr) {
+      const auto& mission = *snapshot->mission;
+      status["completed"] = mission.completedCount();
+      status["active_point"] = mission.status().active_point == kNoMissionPoint
+                                     ? -1 : static_cast<int>(mission.status().active_point);
+      JsonArray progress = status.createNestedArray("points");
+      for (uint8_t i = 0; i < mission.status().point_count; ++i) {
+        JsonObject point = progress.createNestedObject();
+        point["state"] = static_cast<uint8_t>(mission.status().points[i].state);
+        point["remaining_ms"] = mission.remainingMs(i);
+      }
+    }
+  }
+  return finish(document, output, capacity);
+}
+
+size_t encodeStoredSettings(const RuntimeSettings& settings, char* output, const size_t capacity) {
+  StaticJsonDocument<4096> document;
+  document["v"] = 1;
+  document["revision"] = settings.revision;
+  writeSettings(document.createNestedObject("config"), settings, true);
+  return finish(document, output, capacity);
+}
+
+bool decodeStoredSettings(char* input, RuntimeSettings& settings) {
+  StaticJsonDocument<4096> document;
+  if (deserializeJson(document, input, DeserializationOption::NestingLimit(6)) ||
+      document["v"] != 1 || !document["config"]["admin_pin"].is<const char*>()) return false;
+  RuntimeSettings candidate = settings;
+  uint32_t revision;
+  if (!readNumber(document.as<JsonObjectConst>(), "revision", 1, UINT16_MAX, revision) ||
+      !readSettings(document["config"].as<JsonObjectConst>(), settings, candidate)) return false;
+  candidate.revision = revision;
+  settings = candidate;
+  return true;
+}
+
+}  // namespace iop

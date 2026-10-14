@@ -2,6 +2,10 @@
 
 #include <stdint.h>
 
+#ifndef IOP_ENABLE_BLUETOOTH
+#define IOP_ENABLE_BLUETOOTH 0
+#endif
+
 #ifndef IOP_ENABLE_SERIAL_LOG
 #define IOP_ENABLE_SERIAL_LOG 1
 #endif
@@ -15,7 +19,7 @@
 #endif
 
 #ifndef IOP_SELF_TEST_BOOT_HOLD
-#define IOP_SELF_TEST_BOOT_HOLD 1
+#define IOP_SELF_TEST_BOOT_HOLD 0
 #endif
 
 #ifndef IOP_ENABLE_DISPLAY
@@ -46,19 +50,13 @@
 #define IOP_ENABLE_CONQUEST_SUPERIORITY 1
 #endif
 
-#ifndef IOP_DISPLAY_DRIVER_ST7565_ERC12864
-#define IOP_DISPLAY_DRIVER_ST7565_ERC12864 1
-#endif
-
-#ifndef IOP_DISPLAY_DRIVER_ST7565_64128N
-#define IOP_DISPLAY_DRIVER_ST7565_64128N 0
-#endif
-
-#ifndef IOP_DISPLAY_DRIVER_ST7565_JLX12864
-#define IOP_DISPLAY_DRIVER_ST7565_JLX12864 0
+#ifndef IOP_SELF_TEST_ALLOW_RF_TX
+#define IOP_SELF_TEST_ALLOW_RF_TX 0
 #endif
 
 namespace iop::config::flags {
+
+constexpr bool kEnableBluetooth = IOP_ENABLE_BLUETOOTH != 0;
 
 constexpr bool kEnableSerialLog = (IOP_ENABLE_SERIAL_LOG != 0);
 constexpr uint8_t kLogLevel = static_cast<uint8_t>(IOP_LOG_LEVEL);
@@ -72,8 +70,6 @@ constexpr bool kLocalModeSelectorAutostart = (IOP_LOCAL_MODE_SELECTOR_AUTOSTART 
 constexpr bool kEnableOrganizerMessages = (IOP_ENABLE_ORGANIZER_MESSAGES != 0);
 constexpr bool kEnableConquestSuperiorityMode = (IOP_ENABLE_CONQUEST_SUPERIORITY != 0);
 
-constexpr bool kDisplayDriverSt7565Erc12864 = (IOP_DISPLAY_DRIVER_ST7565_ERC12864 != 0);
-constexpr bool kDisplayDriverSt7565_64128n = (IOP_DISPLAY_DRIVER_ST7565_64128N != 0);
-constexpr bool kDisplayDriverSt7565Jlx12864 = (IOP_DISPLAY_DRIVER_ST7565_JLX12864 != 0);
+constexpr bool kSelfTestAllowRfTx = (IOP_SELF_TEST_ALLOW_RF_TX != 0);
 
 }  // namespace iop::config::flags

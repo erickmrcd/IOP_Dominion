@@ -6,4 +6,18 @@
 compile_commands.json
 *.code-workspace
 *.log
+.vscode/.ccls-cache/
+.vscode/.cquery-cache/
+.vscode/.vscode-cpptools/
+*.vscode-cpptools
+*.vscode-cpptools-*
+*.vscode-cpptools-*
+.venvs/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
 

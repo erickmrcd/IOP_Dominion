@@ -346,6 +346,21 @@ RemoteEventType DistributedState::classifyPacketEvent(const MessageType message_
     case MessageType::ADMIN_COMMAND:
     case MessageType::MATCH_CONFIG_REQUEST:
       return RemoteEventType::None;
+
+    case MessageType::SUPERIORITY_STARTED:
+      return RemoteEventType::SuperiorityStartedReceived;
+
+    case MessageType::SUPERIORITY_LOST:
+      return RemoteEventType::SuperiorityLostReceived;
+
+    case MessageType::OBJECTIVE_WARNING:
+      return RemoteEventType::ObjectiveWarningReceived;
+
+    case MessageType::OBJECTIVE_DISABLED:
+      return RemoteEventType::ObjectiveDisabledReceived;
+
+    case MessageType::MATCH_WON:
+      return RemoteEventType::MatchWonReceived;
   }
 
   if (previous_health == NodeConnectivityState::Unknown) {

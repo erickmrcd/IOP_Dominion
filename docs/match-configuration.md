@@ -10,6 +10,9 @@
 - `active_node_count`
 - `active_node_ids[]`
 - `MatchTopology`
+- `small_map_threshold`
+- `superiority_hold_ms`
+- `disable_warning_ms`
 - tickets iniciales
 - drenado por superioridad
 - configuracion local de tokens
@@ -18,16 +21,50 @@
 
 ## Defaults actuales
 
+`RuntimeSettings` agrupa los campos editables de `MatchConfig`, tiempos locales,
+configuracion de descarga y codigo de administracion. Los defaults siguen en
+`node_config.h`; al arrancar una configuracion NVS valida los sustituye.
+La app guarda el documento completo validado y su revision antes de aplicarlo.
+No se almacenan propiedad, progreso, tokens consumidos ni tickets actuales.
+Guardar exige condiciones de servicio y reinicia la sesion; `get` no la altera.
+Ver [bluetooth-control.md](bluetooth-control.md) para contrato y limites.
+
 Los defaults salen de `include/config/node_config.h`:
 
-- modo por defecto: `DOMINATION_SIMPLE`
+- modo por defecto: `ESCALATION`
+- excepcion: `node1_mission`, por defecto en PlatformIO, define `IOP_DEFAULT_DATA_DOWNLOAD=1` y arranca en `DATA_DOWNLOAD`
+- umbral de mapa pequeno por defecto: `3`
+- hold de superioridad por defecto: `30000 ms`
+- warning previo por defecto: `5000 ms`
 - nodos activos por defecto: `3`
 - tickets iniciales de equipo: `100`
 - drenado por superioridad: `1` cada `5000 ms`
 
-## Revision de configuracion
+Notas:
+
+- `small_map_threshold` define cuando `ESCALATION` usa victoria directa por mayoria en lugar de deshabilitacion progresiva
+- `superiority_hold_ms` gobierna el tiempo sostenido necesario antes de deshabilitar un objetivo rival en mapas grandes
+- `disable_warning_ms` permite exponer un aviso previo de deshabilitacion sin cambiar aun el estado persistente del objetivo
+- los tickets siguen aplicando solo a `CONQUEST_SUPERIORITY`
+
+## Configuracion de la mision del maletin
+
+`MatchConfig.game_mode=DATA_DOWNLOAD` distingue la mision de los modos territoriales.
+Los defaults de ubicaciones, coordenadas/clave y 900000 ms se definen en
+`DownloadMissionConfig`, en `include/config/mission_config.h`, seleccionado por
+`NodeRuntimeConfig.download_mission` en `node_config.h`. La app permite modificarlos
+y conservarlos en NVS. No cambian identidad de red ni `active_node_count`.
+
+El selector ofrece `DATA` despues de `RUSH` y omite editar nodos activos al
+seleccionarlo. No edita credenciales. La configuracion de mision no se serializa
+ni sincroniza por radio. Cambiar los datos DEMO antes del evento desde la app;
+ver [scripted-mission.md](scripted-mission.md).
+
+## Revision de configuracion por radio
 
 - cada confirmacion del selector local incrementa `config_revision`
+- cada guardado desde el movil exige `base_revision` actual, incrementa la revision
+  y la conserva en NVS; el selector fisico modifica solo RAM (`persisted=false`)
 - esa revision se anuncia por radio
 - si otro nodo reachable anuncia revision o modo distinto, el sistema marca mismatch de configuracion
 

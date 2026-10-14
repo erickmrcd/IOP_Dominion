@@ -9,8 +9,13 @@
 namespace iop {
 
 void Buttons::begin() {
-  configureInput(blue_, config::pinout::kBlueButtonPin);
-  configureInput(red_, config::pinout::kRedButtonPin);
+  blue_ = DebouncedInput{};
+  red_ = DebouncedInput{};
+  snapshot_ = ButtonSnapshot{};
+  configureInput(blue_, config::pinout::PIN_BUTTON_1);
+  configureInput(red_, config::pinout::PIN_BUTTON_2);
+  snapshot_.blue_pressed = blue_.stable_state;
+  snapshot_.red_pressed = red_.stable_state;
 }
 
 void Buttons::update(const uint32_t now_ms) {
@@ -38,10 +43,14 @@ bool Buttons::bothPressed() const {
 
 void Buttons::configureInput(DebouncedInput& input, const uint8_t pin) {
   input.pin = pin;
-  pinMode(pin, config::hardware::kInputsUsePullups ? INPUT_PULLUP : INPUT);
+  const auto pull = pin == config::pinout::PIN_BUTTON_1
+                        ? config::hardware::kButton1Pull : config::hardware::kButton2Pull;
+  pinMode(pin, pull == config::hardware::InputPull::Up
+                   ? INPUT_PULLUP : (pull == config::hardware::InputPull::Down ? INPUT_PULLDOWN : INPUT));
   input.raw_state = readPressed(pin);
   input.stable_state = input.raw_state;
-  input.pressed_since_ms = input.stable_state ? millis() : 0;
+  input.last_bounce_ms = millis();
+  input.pressed_since_ms = input.stable_state ? input.last_bounce_ms : 0;
 }
 
 void Buttons::updateInput(DebouncedInput& input, const uint32_t now_ms, bool& edge_pressed,
@@ -70,7 +79,9 @@ void Buttons::updateInput(DebouncedInput& input, const uint32_t now_ms, bool& ed
 
 bool Buttons::readPressed(const uint8_t pin) const {
   const bool raw_high = digitalRead(pin) == HIGH;
-  return config::hardware::kInputsActiveLow ? !raw_high : raw_high;
+  const auto polarity = pin == config::pinout::PIN_BUTTON_1
+                            ? config::hardware::kButton1Polarity : config::hardware::kButton2Polarity;
+  return polarity == config::hardware::Polarity::ActiveLow ? !raw_high : raw_high;
 }
 
 }  // namespace iop

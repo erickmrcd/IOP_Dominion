@@ -9,11 +9,17 @@ namespace iop {
 namespace {
 
 void drawLine(U8X8& display, const uint8_t row, const MatchConfig& match_config,
-              const RemoteNodeStatus& status) {
+              const GlobalMatchState& global_match_state, const RemoteNodeStatus& status) {
   char line[17] = {0};
+  const ObjectiveAvailability availability =
+      objectiveAvailabilityForNode(global_match_state, status.node_id);
 
   if (!isNodeActiveInMatch(match_config, status.node_id)) {
     snprintf(line, sizeof(line), "R%u INACTIVE", status.node_id);
+  } else if (availability == ObjectiveAvailability::Disabled) {
+    snprintf(line, sizeof(line), "R%u DISABLED", status.node_id);
+  } else if (availability == ObjectiveAvailability::WarningDisable) {
+    snprintf(line, sizeof(line), "R%u WARNING", status.node_id);
   } else if (!status.ever_seen || status.health == NodeConnectivityState::Unknown) {
     snprintf(line, sizeof(line), "R%u UNKNOWN", status.node_id);
   } else if (status.self_test_active) {
@@ -34,6 +40,7 @@ void drawLine(U8X8& display, const uint8_t row, const MatchConfig& match_config,
 void renderRemoteStatusScreen(U8X8& display, const LocalNodeStatus& local_status,
                               const NetworkHealthSummary& network_summary,
                               const MatchConfig& match_config,
+                              const GlobalMatchState& global_match_state,
                               const RemoteNodeStatus* remote_statuses, const size_t remote_count) {
   uint8_t row = 5;
 
@@ -43,7 +50,7 @@ void renderRemoteStatusScreen(U8X8& display, const LocalNodeStatus& local_status
       continue;
     }
 
-    drawLine(display, row, match_config, status);
+    drawLine(display, row, match_config, global_match_state, status);
     ++row;
   }
 

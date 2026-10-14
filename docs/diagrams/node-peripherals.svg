@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="208mm" viewBox="0 0 1600 1120">
+<rect width="1600" height="1120" fill="white" />
+<text x="45" y="55" fill="#102a43" font-family="Arial, sans-serif" font-size="32" font-weight="700">2 / 2 · ESP32, periféricos y salidas de campo</text>
+<text x="45" y="90" fill="#243b53" font-family="Arial, sans-serif" font-size="19" font-weight="400">ESP32 DevKit / CP2102 · LCD12864-06D / ST7565R · RA-02 / SX1278 a 433 MHz</text>
+<rect x="35" y="120" width="1530" height="495" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="60" y="155" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="700">CONEXIONES DEL ESP32 · GPIO = NOMBRE DE SEÑAL, NO NÚMERO DE PATILLA</text>
+<rect x="600" y="190" width="355" height="350" rx="8" fill="#eaf2f8" stroke="#b8c9d6" stroke-width="2" />
+<text x="642" y="233" fill="#2463a0" font-family="Arial, sans-serif" font-size="30" font-weight="700">ESP32 DEVKIT</text>
+<text x="625" y="273" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">18 → SCK compartido</text>
+<text x="625" y="310" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">23 → MOSI compartido</text>
+<text x="625" y="347" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">19 ← MISO solo radio</text>
+<text x="625" y="402" fill="#147d64" font-family="Arial, sans-serif" font-size="23" font-weight="700">3V3 ← buck regulado</text>
+<text x="625" y="437" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="700">GND ← masa común</text>
+<text x="625" y="482" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">16 / 17 / 25 → drivers</text>
+<text x="625" y="518" fill="#b42318" font-family="Arial, sans-serif" font-size="22" font-weight="700">33 → R2; nunca buzzer</text>
+<rect x="65" y="190" width="460" height="350" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="90" y="233" fill="#243b53" font-family="Arial, sans-serif" font-size="25" font-weight="700">LCD12864-06D · 3,3 V</text>
+<text x="90" y="278" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">SCK / CLK ← GPIO18</text>
+<text x="90" y="318" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">SI / SDA SPI ← GPIO23</text>
+<text x="90" y="358" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">CS ← GPIO15</text>
+<text x="90" y="398" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">DC / A0 / RS ← GPIO4</text>
+<text x="90" y="438" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">RESET ← GPIO5</text>
+<text x="90" y="478" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="400">VDD → +3V3 · GND → GND</text>
+<line x1="525" y1="270" x2="600" y2="270" stroke="#2463a0" stroke-width="3" />
+<line x1="525" y1="310" x2="600" y2="310" stroke="#2463a0" stroke-width="3" />
+<rect x="1030" y="190" width="500" height="350" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="1055" y="233" fill="#243b53" font-family="Arial, sans-serif" font-size="25" font-weight="700">RA-02 · 3,3 V · antena 433 MHz</text>
+<text x="1055" y="278" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">SCK ← GPIO18 · MOSI ← GPIO23</text>
+<text x="1055" y="318" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">MISO → GPIO19</text>
+<text x="1055" y="358" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">NSS / CS ← GPIO27</text>
+<text x="1055" y="398" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">RESET ← GPIO14</text>
+<text x="1055" y="438" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">DIO0 ← GPIO26</text>
+<text x="1055" y="478" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">VCC → +3V3 · todos los GND → GND</text>
+<line x1="955" y1="270" x2="1030" y2="270" stroke="#2463a0" stroke-width="3" />
+<line x1="955" y1="310" x2="1030" y2="310" stroke="#2463a0" stroke-width="3" />
+<line x1="955" y1="347" x2="1030" y2="347" stroke="#2463a0" stroke-width="3" />
+<text x="65" y="578" fill="#243b53" font-family="Arial, sans-serif" font-size="21" font-weight="400">Un solo SPI; CS separados. LCD sin MISO. Retroiluminación separada: identificar su alimentación.</text>
+<rect x="35" y="635" width="1530" height="305" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="60" y="671" fill="#243b53" font-family="Arial, sans-serif" font-size="23" font-weight="700">RELÉS EXISTENTES · CONTROL Y CONTACTOS DE POTENCIA</text>
+<rect x="65" y="695" width="460" height="145" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="85" y="728" fill="#2463a0" font-family="Arial, sans-serif" font-size="23" font-weight="700">GPIO16 → etapa luz azul</text>
+<text x="85" y="767" fill="#2463a0" font-family="Arial, sans-serif" font-size="23" font-weight="700">GPIO17 → etapa luz roja</text>
+<text x="85" y="806" fill="#2463a0" font-family="Arial, sans-serif" font-size="23" font-weight="700">GPIO25 → etapa BUZZER_1</text>
+<line x1="525" y1="760" x2="585" y2="760" stroke="#946200" stroke-width="3" stroke-dasharray="9 6" />
+<rect x="585" y="695" width="460" height="145" rx="8" fill="#fff9e6" stroke="#b8c9d6" stroke-width="2" />
+<text x="605" y="728" fill="#946200" font-family="Arial, sans-serif" font-size="22" font-weight="700">IN compatible con 3,3 V: comprobar</text>
+<text x="605" y="767" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">VCC / JD-VCC: según módulo real</text>
+<text x="605" y="806" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">Polaridad y apagado al reset: medir</text>
+<rect x="1105" y="695" width="425" height="145" rx="8" fill="#f5f8fb" stroke="#b8c9d6" stroke-width="2" />
+<text x="1125" y="728" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="700">+V_CARGA → COM relé</text>
+<text x="1125" y="767" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">NO relé → positivo carga</text>
+<text x="1125" y="806" fill="#243b53" font-family="Arial, sans-serif" font-size="22" font-weight="400">Carga − → retorno · NC libre</text>
+<text x="65" y="876" fill="#946200" font-family="Arial, sans-serif" font-size="23" font-weight="700">+V_CARGA = batería solo si carga y módulo admiten todo el rango, hasta 12,6 V.</text>
+<text x="65" y="916" fill="#b42318" font-family="Arial, sans-serif" font-size="22" font-weight="400">SRD-12VDC-SL-C indica bobina de 12 V; no certifica VCC/IN ni la tensión de las lámparas.</text>
+<rect x="35" y="960" width="1530" height="85" rx="8" fill="#fff9e6" stroke="#b8c9d6" stroke-width="2" />
+<text x="60" y="990" fill="#243b53" font-family="Arial, sans-serif" font-size="21" font-weight="700">BUZZER_2 desconectado. GPIO2/12 sin uso de campo. GPIO1/3 reservados a serie / CP2102.</text>
+<text x="60" y="1025" fill="#243b53" font-family="Arial, sans-serif" font-size="21" font-weight="400">GPIO5/15: comprobar boot con LCD. No unir USB y buck externo. Potencia pendiente de identificar.</text>
+<text x="45" y="1084" fill="#243b53" font-family="Arial, sans-serif" font-size="17" font-weight="400">IOP Dominion · 12/10/2026 · Montaje lógico por señales, no por posición física de patillas.</text>
+</svg>

@@ -2,6 +2,13 @@
 
 ## Principio de autoridad
 
+El servicio Bluetooth usa JSON v1 por SPP, un contrato separado documentado en
+[bluetooth-control.md](bluetooth-control.md). No modifica `StatePacket`: sigue
+version 1, 27 bytes. Los guardados anuncian modo, cantidad y revision con los
+mensajes existentes; tiempos, claves y resto de parametros editables no viajan
+por LoRa. Ajustar cada nodo y comprobar coherencia en radio real; igualdad de
+revision por si sola no verifica igualdad de todos los parametros.
+
 - cada nodo publica solo su estado local
 - el estado global de partida se deriva localmente a partir de snapshots replicados
 - LoRa no gobierna la maquina de estados local
@@ -29,10 +36,15 @@
 - `ADMIN_COMMAND`
 - `MATCH_CONFIG_ANNOUNCE`
 - `MATCH_CONFIG_REQUEST`
+- `SUPERIORITY_STARTED`
+- `SUPERIORITY_LOST`
+- `OBJECTIVE_WARNING`
+- `OBJECTIVE_DISABLED`
+- `MATCH_WON`
 
 ## Payload base
 
-`StatePacket` actual: `26 bytes`.
+`StatePacket` actual: `27 bytes`.
 
 ```text
 protocol_version     : 1 byte
@@ -112,7 +124,30 @@ Cada nodo guarda por remoto:
 - hoy no existe adopcion obligatoria automatica de esa configuracion
 - el sistema detecta mismatch, pero no entra en consenso fuerte
 
-## Futuro previsto
+## Reserva para eventos globales derivados
+
+- `SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`, `OBJECTIVE_DISABLED` y `MATCH_WON` quedan reservados en el enum de protocolo
+- el `StatePacket` actual sigue midiendo `27 bytes` y no lleva aun payload dedicado para disponibilidad de objetivos ni estado global derivado
+- el firmware actual no emite esos mensajes; `ESCALATION` sigue derivando superioridad, warning, deshabilitacion y victoria localmente a partir de snapshots
+
+## Mision local `DATA_DOWNLOAD`
+
+`match_game_mode=5` identifica `DATA_DOWNLOAD`. Se conserva version 1 y tamano
+27 bytes, sin nuevos campos ni mensajes. `App` emite `MATCH_CONFIG_ANNOUNCE` y
+`HEARTBEAT` con `NEUTRAL_IDLE`, sin owner, equipo activo ni progreso de captura.
+La pertenencia del nodo sigue activa, pero no se emite `kMatchFlagLocalNodeEnabled`.
+Se mantienen RX y revision de timeout.
+
+Coordenadas, claves, tiempos y estados de ubicaciones quedan locales. La cuenta
+atras simula descarga y no depende de RX; no transfiere archivos ni verifica GPS.
+`RF+` significa inicializacion del driver.
+
+Los validadores previos que solo conocen modos 1..4 rechazan el modo 5. Recompilar
+los participantes, incluido el organizador, con los encabezados comunes actualizados.
+Los valores y layout anteriores siguen compatibles. No se incorpora control central
+del progreso; la sincronizacion de configuracion en radio real sigue pendiente.
+
+## Futuro previsto de transporte
 
 - sincronizacion de config desde nodo organizador
 - request/response de config

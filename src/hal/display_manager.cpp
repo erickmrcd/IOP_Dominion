@@ -14,13 +14,13 @@
 namespace iop {
 
 DisplayManager::DisplayManager()
-    : display_(config::pinout::kDisplayCsPin, config::pinout::kDisplayDcPin,
-               config::pinout::kDisplayResetPin) {}
+    : display_(config::pinout::PIN_LCD_CS, config::pinout::PIN_LCD_DC,
+               config::pinout::PIN_LCD_RST) {}
 
 bool DisplayManager::begin(SpiBus& spi_bus) {
   spi_bus_ = &spi_bus;
 
-  if (!config::flags::kEnableDisplay) {
+  if (!config::flags::kEnableDisplay || !spi_bus.available()) {
     available_ = false;
     return false;
   }
@@ -64,7 +64,7 @@ void DisplayManager::showModeSelector(const MatchConfig& match_config,
   }
 
   spi_bus_->prepare(SpiDevice::Display);
-  renderModeSelectScreen(display_, match_config, selector_state);
+  renderModeSelectScreen(display_, match_config, selector_state, mission_point_count_);
   spi_bus_->release();
 }
 
@@ -87,8 +87,24 @@ void DisplayManager::update(const LocalNodeStatus& local_status,
   display_.clearDisplay();
   renderMainScreen(display_, local_status, network_summary, match_config, global_match_state);
   renderCaptureScreen(display_, local_status, network_summary, match_config, global_match_state);
-  renderRemoteStatusScreen(display_, local_status, network_summary, match_config, remote_statuses,
-                           remote_count);
+  renderRemoteStatusScreen(display_, local_status, network_summary, match_config,
+                           global_match_state, remote_statuses, remote_count);
+  spi_bus_->release();
+  last_refresh_ms_ = now_ms;
+}
+
+void DisplayManager::showMission(const DownloadMission& mission, const MissionInput& input,
+                                 const bool radio_ready, const uint32_t now_ms, const bool force) {
+  if (!available_ || spi_bus_ == nullptr) return;
+  if (!force && last_refresh_ms_ != 0 &&
+      now_ms - last_refresh_ms_ < config::game::kDisplayRefreshMs) return;
+  MissionScreen screen{};
+  buildMissionScreen(mission, input, radio_ready, now_ms, screen);
+  spi_bus_->prepare(SpiDevice::Display);
+  for (uint8_t row = 0; row < 8; ++row) {
+    display_.drawString(0, row, "                ");
+    display_.drawString(0, row, screen.rows[row]);
+  }
   spi_bus_->release();
   last_refresh_ms_ = now_ms;
 }
