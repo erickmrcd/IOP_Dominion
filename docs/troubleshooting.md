@@ -119,6 +119,11 @@ La captura local depende de botones y temporizadores de `game_logic`, no de mens
 
 - Confirmar perfil `node1_mission` o seleccionar `DATA`. Las coordenadas/clave
   actuales son DEMO: `101/1111`, `202/2222`, `303/3333`.
+- Antes de coordenadas, elegir `1 USA` azul o `2 ESP` rojo y confirmar con `#`.
+  Ejemplo P1/USA: `1#101#1111#`; P1/ESP: `2#101#1111#`.
+- El pulsador propio no actua: rojo cancela USA y azul cancela ESP. La cancelacion
+  deja pausado el mismo tiempo; reanudar con ejercito, coordenadas y clave. Si el
+  otro bando muestra tiempo completo, es su progreso independiente, no un borrado.
 - Confirmar con `#` despues de cada campo. `*` borra dentro del formulario y pausa
   en el resumen. Abrir otro formulario pausa incluso antes de validar datos.
 - `CLAVE INCORRECTA` vacia la clave para reintentar; los ceros iniciales cuentan.
@@ -127,7 +132,7 @@ La captura local depende de botones y temporizadores de `game_logic`, no de mens
 - `RF-` no bloquea la simulacion local. No hay verificacion GPS ni descarga de
   archivos. `RF+` tampoco confirma recepcion de otro nodo.
 - Las teclas de mision no aparecen en Serial para no revelar claves. Observar
-  `[MISSION] Pn DESCARGANDO/PAUSADO/COMPLETO` y eventos de botones a 115200 baud.
+  `[MISSION] t=... USA/ESP Pn DESCARGANDO/PAUSADO/COMPLETO` y eventos de botones a 115200 baud.
 - Apagar/reset borra progreso. Un punto `LIST` no se reinicia dentro de esa sesion.
 - Receptor antiguo que solo conoce modos 1..4: actualizar encabezados comunes para
   aceptar modo 5. Ver [scripted-mission.md](scripted-mission.md).
@@ -135,3 +140,37 @@ La captura local depende de botones y temporizadores de `game_logic`, no de mens
 ## `CFG MISMATCH`
 
 Verificar el mismo modo, `active_node_count` y revision de configuracion en todos los nodos, incluido cualquier nodo de organizacion conectado. El firmware detecta la discrepancia, pero aun no reconcilia automaticamente la partida.
+
+## La app nueva no muestra bando o la LCD no muestra la descarga nueva
+
+Comprobar `[FW] scripted-live-2` por Serial y el identificador de firmware en la
+telemetria. Instalar APK y cargar ESP32 son pasos independientes. Con firmware
+anterior la app avisa y deshabilita la seleccion remota. Seleccionar DATA si NVS
+conserva otro modo. Para teclado: `1#` USA o `2#` ESP antes de coordenadas/clave.
+Desde la app, Seleccionar bando ya abre coordenadas: no repetir ese prefijo.
+
+Si hay descarga, pausar antes de seleccionar otro bando o guardar nombres.
+Si no llega telemetria durante dos segundos, comprobar conexion y que la app
+este en primer plano; los ultimos valores no representan una descarga en directo.
+La barra/nombre nuevos aparecen durante la descarga activa; al pausar vuelve el
+resumen. Nombres: 1..16 caracteres ASCII y primer caracter alfanumerico.
+
+## No se puede editar el nombre del lugar
+
+Actualizar app y ESP32 a `scripted-live-3` (`mission_ui:3`). Cada posicion tiene
+su propio campo Nombre del lugar; no confundirlo con Nombre operativo USA/ESP.
+Usar maximo 16 caracteres sin acentos y empezar por letra o cifra. Pausar antes
+de guardar: los cambios no se aplican hasta confirmar y guardar en ESP32.
+Los datos previos sin nombre muestran P1/P2/etc. En LCD, el resumen abrevia nombres;
+descarga y clave los muestran completos. La telemetria usa los nombres guardados,
+no los cambios aun sin guardar en el formulario.
+
+## Bluetooth se corta al bloquear el telefono
+
+Usar Dominion Control Android 1.1.0 o posterior. Esta version conserva el enlace
+en un servicio `connectedDevice` y deja de cerrar Bluetooth en `onStop`.
+Conectar desde la app y permitir notificaciones para ver su control de conexion.
+Al volver debe recuperar estado fresco sin pedir nueva autenticacion. Comprobar
+que no se ha pulsado Desconectar, detenido la app o apagado Bluetooth.
+El log `DominionSession` y el dump del servicio distinguen retirar la pantalla
+(`unbind`, sin cierre del enlace) de una desconexion real, sin registrar claves.

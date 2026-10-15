@@ -53,6 +53,10 @@ la app no lo guarda en el telefono ni el firmware lo devuelve en consultas.
 - En guionizada, editar duracion, coordenadas y claves de 1..8 destinos. Las
   coordenadas son cadenas de 1..20 cifras y las claves de 1..12; se conservan ceros
   iniciales. Desmarcar DEMO cuando se definan los datos reales.
+- El ejercito se elige en el teclado del maletin antes de cada intento: `1#` USA
+  azul o `2#` ESP rojo, seguido de coordenadas y clave. El pulsador rival pausa
+  conservando el avance; cada ejercito y posicion tiene progreso separado.
+  La pantalla alterna cuenta atras/barra simulada cada cuatro segundos.
 - En modos territoriales, editar captura, neutralizacion, tokens, nodos activos,
   umbral/hold/aviso de escalada, tickets y drenado. Los campos comunes se conservan
   al cambiar de modo, aunque algunas reglas solo aplican a ESC o CONQ.
@@ -71,12 +75,16 @@ presentan como misiones completas.
 
 ## Estado y desconexion
 
-Se consulta el estado cada dos segundos. En guionizada muestra tiempo y estado
-por destino; en territorial, estado de captura. LoRa disponible indica que arranco
+Con firmware `scripted-live-2`, se consulta telemetria cada medio segundo. En guionizada muestra tiempo y estado
+por destino para el ejercito seleccionado (USA/ESP); en territorial, estado de captura. LoRa disponible indica que arranco
 su driver, no recepcion comprobada de otro nodo.
 
-La desconexion o pasar la app al fondo cierra el enlace sin pausar ni borrar el
-juego. Volver a conectar requiere autenticar otra vez. Editar no escribe en el
+Desde la version Android 1.1.0, bloquear el telefono o pasar la app al fondo
+conserva Bluetooth mediante un servicio de dispositivo conectado en primer plano.
+La pantalla detiene sus consultas mientras esta oculta; al volver lee estado
+fresco y conserva la autenticacion y los cambios del formulario que sigue abierto.
+Desconectar desde la app o notificacion cierra el enlace sin pausar ni borrar el
+juego. Una nueva conexion requiere autenticar otra vez. Editar no escribe en el
 nodo hasta guardar. Un fallo de guardado mantiene ajustes anteriores. Ante un
 timeout despues de guardar, reconectar y leer antes de repetir: puede haberse
 aplicado el cambio aunque se haya perdido la respuesta.
@@ -89,6 +97,8 @@ Cada nodo se configura individualmente; la app no replica ajustes por LoRa.
 
 - `MainActivity.kt`: formulario, permisos, seleccion de equipo y confirmaciones.
 - `BluetoothClient.kt`: conexion RFCOMM en hilos de trabajo, respuestas por ID y timeout.
+- `BluetoothSessionService.kt`: propietario del enlace y autenticacion, servicio
+  `connectedDevice`, notificacion persistente, abrir app/desconectar y observadores de UI.
 - `Protocol.kt`: contrato v1, validacion y frames NDJSON limitados a 4096 bytes.
 - `ProtocolTest.kt`: tiempos exactos, ceros iniciales, configuracion, fragmentacion,
   respuestas truncadas y distincion de modos experimentales.
@@ -106,3 +116,78 @@ reales; compilar APK y tests de PC no sustituye esa prueba.
 - [Compatibilidad de AGP 8.9](https://developer.android.com/build/releases/agp-8-9-0-release-notes)
 - [Checksums de Gradle](https://gradle.org/release-checksums/)
 - [Espressif: Bluetooth en Arduino ESP32](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/bluetooth.html)
+
+## Seleccion y telemetria en directo
+
+En **Estado en directo**, **Seleccionar USA - azul** / **Seleccionar ESP - rojo**
+preparan el ejercito en el ESP32. Despues se introducen coordenadas y clave en el
+teclado del maletin. Pausar primero si hay una descarga; la app conserva el avance.
+Los controles se muestran antes de la lista de puntos para facilitar la seleccion.
+
+En **Modo y parametros**, editar los nombres operativos de USA y ESP (USOCOM/MOE
+por defecto), maximo 16 caracteres ASCII. Guardar los conserva en NVS y reinicia
+la sesion. La LCD activa muestra nombre, pais, porcentaje, punto y barra/tiempo.
+
+La telemetria muestra ambos bandos con estado, tiempo y barra por punto, firmware,
+uptime, LCD y LoRa. Las muestras llegan cada 500 ms mientras la app esta visible;
+dos segundos sin muestras se marcan como datos sin actualizar. No se estima ni
+inventa progreso al perder conexion y no se reemplazan campos que estes editando.
+La deteccion usa el modo realmente recibido, no el borrador del selector de modo.
+Actualizar tambien el firmware: una app nueva no cambia por si sola el ESP32.
+
+## Nombres de lugares
+
+Con firmware `scripted-live-3`, cada bloque de posicion incorpora **Nombre del
+lugar**: por ejemplo Oficina, Iglesia o Centro de mando (max. 16 caracteres,
+sin acentos). Editarlo, pausar cualquier descarga y guardar en ESP32. Un campo
+vacio vuelve a P1/P2/etc. Los nombres quedan en NVS junto con coordenadas/clave.
+
+La telemetria y el encabezado activo muestran el nombre completo para ambos
+bandos. La LCD muestra el lugar completo durante la descarga y al pedir clave;
+el resumen lo abrevia para dejar sitio al reloj. Las credenciales y el progreso
+por posicion/bando no se relacionan con el nombre visible. No es una busqueda
+por texto: el teclado del maletin sigue esperando coordenadas numericas.
+
+## Cajon de aplicaciones y pantalla bloqueada (Android 1.1.0)
+
+Dominion Control se instala como app normal con nombre e icono propios en el
+cajon de aplicaciones. No depende del ordenador para abrirse. La actualizacion
+conserva el mismo paquete `es.iop.dominion.control`; no genera un segundo icono.
+
+Al conectar desde la app se inicia un servicio en primer plano de tipo
+`connectedDevice`, con notificacion silenciosa. Permitir notificaciones facilita
+ver el estado, abrir la app y desconectar desde la barra. Negarlas no cancela la
+conexion; Android sigue mostrando la actividad de primer plano en sus controles.
+El servicio se inicia solo por una conexion pedida desde la app visible.
+
+Bloquear, cambiar de app o recrear la pantalla no cierra el socket ni autentica de
+nuevo. La clave de administracion se usa solo en RAM para autenticar y no va en
+notificaciones, Intents ni preferencias. Las consultas de telemetria se suspenden
+con la pantalla de la app oculta y se reanudan al volver con una lectura real.
+No se solicita permiso de Internet, arranque automatico ni bloqueo de CPU.
+
+Desconectar explicitamente o perder el enlace detiene el servicio/notificacion.
+Un cierre forzado de Android, apagar Bluetooth/telefono o perder radio puede cerrar
+la sesion; no se repiten comandos ni guardados automaticamente tras esos eventos.
+
+Prueba fisica: conectar, verificar notificacion, bloquear al menos 30 segundos,
+desbloquear y abrir desde el cajon/notificacion. Debe volver al directo sin volver
+a conectar ni introducir codigo. Comprobar tambien Desconectar desde notificacion.
+El diagnostico `dumpsys activity service .../.BluetoothSessionService` muestra
+estado, autenticacion y numero de observadores sin revelar codigo ni credenciales.
+
+Referencias: servicio de [dispositivo conectado](https://developer.android.com/develop/background-work/services/fgs/service-types#connected-device)
+y [conexiones Bluetooth en segundo plano](https://developer.android.com/develop/connectivity/bluetooth/ble/background).
+
+Validacion del 2026-10-15 para Android 1.1.0: APK compilado e instalado,
+11/11 pruebas JUnit y lint sin incidencias. Android resuelve el icono LAUNCHER
+con el mismo paquete instalado, visible y habilitado. En telefono real se verifica
+servicio `connectedDevice` (`types=0x10`), `isForeground=true`, notificacion
+persistente y sesion autenticada. Registro en `.pio/background-bluetooth-android.log`
+y `.pio/background-session-before.log` / `.pio/background-session-watch.log`.
+
+La prueba completa de 30 segundos bloqueado queda pendiente: durante la prueba
+el PC dejo de detectar por USB tanto telefono como ESP32 y el enlace se perdio.
+No se asume que el ESP32 siguiera alimentado ni se da por validada la continuidad
+con pantalla bloqueada hasta comprobarla con alimentacion confirmada del maletin.
+No se ha modificado ni recargado el firmware para este cambio de Android.

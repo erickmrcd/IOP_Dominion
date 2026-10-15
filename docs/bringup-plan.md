@@ -65,14 +65,18 @@ en `.pio/mission-upload-validation.log`. Esta comprobacion confirma el arranque;
 introduccion de credenciales y descarga completa en hardware siguen pendientes.
 
 Compilar/cargar `node1_mission` (nuevo entorno por defecto). Debe arrancar con
-cabecera `DEMO` y tres puntos `PEND 15:00`. Probar `101#1111#`, pausa con `*`,
-`202#2222#` y vuelta a `101#1111#`: solo un reloj avanza y P1 recupera su restante.
+cabecera `DEMO USA` y tres puntos `PEND 15:00`. Probar `1#101#1111#`, pausa con
+rojo, `1#202#2222#` y vuelta a `1#101#1111#`: solo un reloj avanza y P1 recupera
+su restante. USA/azul solo es interrumpido por rojo; para ESP usar `2#101#1111#`
+y comprobar pausa con azul. El boton propio no interrumpe. ESP y USA conservan
+progreso separado por posicion. Validar cuenta atras/barra cada cuatro segundos
+y paginas de ocho segundos al configurar mas de tres destinos (hasta ocho).
 El log muestra `[MISSION]` por cambio de estado, sin registrar credenciales.
 Ver la prueba completa en [scripted-mission.md](scripted-mission.md), incluida
 terminacion real a los 15 minutos y reset sin persistencia. Estos pasos quedan
 pendientes de prueba fisica; tests nativos no confirman LCD ni tiempo real.
 
-En mision ambos botones fisicos abren servicio; `*` y `#` son formulario. Luces y
+En mision mantener ambos botones fisicos 1,5 segundos abre servicio; `*` y `#` son formulario. Luces y
 buzzer reciben apagado logico. Para repetir capturas anteriores cargar `node1`
 explicitamente o seleccionar `ESC`. Receptores de mision deben aceptar modo 5.
 
@@ -82,3 +86,19 @@ explicitamente o seleccionar `ESC`. Receptores de mision deben aceptar modo 5.
 2. Abrir el selector local manteniendo ambos botones en `NEUTRAL_IDLE` o compilando con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`. Elegir modo y numero de nodos activos; comprobar `MATCH_CONFIG_ANNOUNCE` y la deteccion de `CFG MISMATCH` en otro nodo. La adopcion distribuida completa sigue pendiente.
 3. Con tres nodos, probar capturas de dos puntos para un equipo y uno para el otro. En `ESCALATION` debe detectarse la mayoria 2/3. Desconectar un nodo y comprobar que la calidad global degradada detiene el progreso de superioridad.
 4. En mapas mayores, validar la deshabilitacion progresiva y la pausa del temporizador ante datos remotos degradados. `KING_OF_THE_HILL` y `RUSH_OR_SECTOR` siguen siendo modos parciales.
+
+### Verificacion de firmware/app en directo
+
+Confirmar arranque `[FW] scripted-live-2`, modo DATA y mismo identificador en la
+app. Probar seleccion USA/ESP desde Android, introduciendo despues coordenadas y
+clave en el teclado. Verificar nombre operativo editable, barra inicial de 14
+celdas, cuenta atras alterna y porcentaje; confirmar telemetria de ambos bandos
+cada 500 ms. Guardar nombres con descarga pausada y reiniciar para validar NVS.
+Desconectar Bluetooth y comprobar aviso de telemetria antigua sin pausar el juego.
+
+### Nombres de posiciones
+
+Con `scripted-live-3`, leer ajustes antiguos y verificar coordenadas/claves
+conservadas. Pausar, editar nombres de lugar desde la app y guardar. Comprobar
+nombre completo en telemetria, LCD activa y formulario de clave. Reiniciar para
+validar persistencia NVS. El resumen abrevia nombres y conserva reloj/barra.

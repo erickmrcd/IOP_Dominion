@@ -78,8 +78,14 @@ La configuracion es por nodo; los parametros nuevos no se sincronizan por LoRa.
 
 ## Capas del firmware
 
-En `DATA`, las tres ubicaciones son destinos del maletin independientes de los
-nodos LoRa. `#` confirma y `*` borra o pausa desde el resumen. Luces y zumbador
+En `DATA`, de 1 a 8 ubicaciones son destinos del maletin independientes de los
+nodos LoRa. Elegir `1 USA` (azul) o `2 ESP` (rojo) y confirmar con `#` antes de
+coordenadas/clave. El pulsador rival pausa conservando el progreso de ese ejercito
+y posicion; el propio no interrumpe. La pantalla alterna cuenta atras/barra simulada
+cada cuatro segundos. La app permite preparar el bando, editar los nombres
+operativos (USOCOM/MOE por defecto), poner nombre a cada lugar (Oficina, Iglesia,
+Centro de mando) y consultar ambos progresos cada 500 ms.
+`#` confirma y `*` borra o pausa desde el resumen. Luces y zumbador
 permanecen logicamente apagados. El progreso se pierde al reiniciar y no se
 transmite por radio. Los receptores del modo nuevo deben aceptar `game_mode=5`;
 los modos anteriores conservan su contrato. Cambiar los datos DEMO antes del evento.

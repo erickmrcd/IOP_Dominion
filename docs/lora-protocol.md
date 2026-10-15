@@ -138,7 +138,9 @@ Cada nodo guarda por remoto:
 La pertenencia del nodo sigue activa, pero no se emite `kMatchFlagLocalNodeEnabled`.
 Se mantienen RX y revision de timeout.
 
-Coordenadas, claves, tiempos y estados de ubicaciones quedan locales. La cuenta
+Coordenadas, claves, ejercito seleccionado (USA/ESP), tiempos y estados de cada
+pareja ejercito/ubicacion quedan locales. El designador solo se expone por LCD
+y en `status.army` del servicio Bluetooth; no se reutiliza `active_team` de LoRa. La cuenta
 atras simula descarga y no depende de RX; no transfiere archivos ni verifica GPS.
 `RF+` significa inicializacion del driver.
 

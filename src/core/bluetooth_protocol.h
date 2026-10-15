@@ -6,7 +6,7 @@
 
 namespace iop {
 
-enum class BluetoothOperation : uint8_t { Auth, Get, Set, Pause, Reset, Unknown };
+enum class BluetoothOperation : uint8_t { Auth, Get, Set, Pause, Reset, Status, SelectArmy, Unknown };
 
 struct BluetoothCommand {
   uint32_t id = 0;
@@ -14,6 +14,7 @@ struct BluetoothCommand {
   uint16_t base_revision = 0;
   char pin[kAdminPinLength + 1]{};
   RuntimeSettings settings{};
+  MissionArmy army = MissionArmy::USA;
 };
 
 struct BluetoothSnapshot {
@@ -24,6 +25,10 @@ struct BluetoothSnapshot {
   bool locked = false;
   ControlState capture_state = ControlState::NEUTRAL_IDLE;
   const DownloadMission* mission = nullptr;
+  uint32_t now_ms = 0;
+  bool display_ready = false;
+  GameModeType mode = GameModeType::DATA_DOWNLOAD;
+  uint8_t input_stage = 0;
 };
 
 const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,

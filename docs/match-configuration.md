@@ -53,7 +53,12 @@ Notas:
 Los defaults de ubicaciones, coordenadas/clave y 900000 ms se definen en
 `DownloadMissionConfig`, en `include/config/mission_config.h`, seleccionado por
 `NodeRuntimeConfig.download_mission` en `node_config.h`. La app permite modificarlos
-y conservarlos en NVS. No cambian identidad de red ni `active_node_count`.
+y conservarlos en NVS (1..8 posiciones). No cambian identidad de red ni `active_node_count`.
+
+El ejercito se elige en cada intento desde el teclado (`1 USA` azul, `2 ESP` rojo,
+`#` confirma); no se asigna a la posicion ni se guarda en NVS. Ambos ejercitos usan
+las credenciales de la posicion y tienen progreso independiente en RAM. El boton
+rival pausa sin borrar tiempo. El cambio de ejercito pausa cualquier descarga.
 
 El selector ofrece `DATA` despues de `RUSH` y omite editar nodos activos al
 seleccionarlo. No edita credenciales. La configuracion de mision no se serializa
@@ -85,3 +90,15 @@ Queda preparado para:
 - actuar como observador o arbitro
 
 Hoy no se fuerza nada de eso.
+
+En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
+hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito
+sin iniciar descarga ni cambiar topologia/revision; consulta ambos progresos
+cada 500 ms. Los nombres se guardan en NVS con los ajustes. Nada de esto se
+propaga en `StatePacket` LoRa ni cambia el papel del organizador.
+
+Desde `scripted-live-3`, cada posicion DATA puede tener un nombre local de hasta
+16 caracteres, editable desde Android y persistente en NVS. Es una etiqueta
+comun a ambos bandos, independiente de la identidad de red. Las coordenadas
+siguen siendo unicas; cambiar el nombre no cambia credenciales, topologia ni
+payload LoRa. Las configuraciones anteriores recuperan P1/P2/etc.

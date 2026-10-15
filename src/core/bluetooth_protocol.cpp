@@ -2,6 +2,8 @@
 
 #include <ArduinoJson.h>
 #include <string.h>
+#include <stdio.h>
+#include "config/app_config.h"
 
 namespace iop {
 namespace {
@@ -48,6 +50,16 @@ bool readSettings(JsonObjectConst object, const RuntimeSettings& current, Runtim
   if (!readNumber(mission, "duration_ms", 100, 86400000, candidate.mission.download_duration_ms) ||
       !mission["demo"].is<bool>()) return false;
   candidate.mission.demo_credentials = mission["demo"].as<bool>();
+  // Compatibilidad con NVS/app anteriores: recuperar etiquetas por defecto si faltan.
+  static constexpr DownloadMissionConfig defaults{};
+  memcpy(candidate.mission.army_names, defaults.army_names, sizeof(defaults.army_names));
+  if (mission.containsKey("army_names")) {
+    JsonArrayConst names = mission["army_names"].as<JsonArrayConst>();
+    if (names.isNull() || names.size() != kMissionArmyCount) return false;
+    for (uint8_t i = 0; i < kMissionArmyCount; ++i)
+      if (!copyText(names[i], candidate.mission.army_names[i], sizeof(candidate.mission.army_names[i])))
+        return false;
+  }
   JsonArrayConst points = mission["points"].as<JsonArrayConst>();
   if (points.isNull() || points.size() == 0 || points.size() > kMaxMissionPoints) return false;
   candidate.mission.point_count = points.size();
@@ -57,6 +69,13 @@ bool readSettings(JsonObjectConst object, const RuntimeSettings& current, Runtim
                    sizeof(candidate.mission.points[i].coordinates)) ||
         !copyText(points[i]["password"], candidate.mission.points[i].password,
                    sizeof(candidate.mission.points[i].password))) return false;
+    if (points[i].containsKey("name")) {
+      if (!copyText(points[i]["name"], candidate.mission.points[i].name,
+                    sizeof(candidate.mission.points[i].name)) ||
+          candidate.mission.points[i].name[0] == '\0') return false;
+    } else {
+      snprintf(candidate.mission.points[i].name, sizeof(candidate.mission.points[i].name), "P%u", i + 1U);
+    }
   }
   if (object.containsKey("admin_pin") &&
       !copyText(object["admin_pin"], candidate.admin_pin, sizeof(candidate.admin_pin))) return false;
@@ -82,11 +101,17 @@ void writeSettings(JsonObject object, const RuntimeSettings& settings, bool incl
   JsonObject mission = object.createNestedObject("mission");
   mission["duration_ms"] = settings.mission.download_duration_ms;
   mission["demo"] = settings.mission.demo_credentials;
+  JsonArray names = mission.createNestedArray("army_names");
+  for (const auto& name : settings.mission.army_names) names.add(name);
   JsonArray points = mission.createNestedArray("points");
   for (uint8_t i = 0; i < settings.mission.point_count; ++i) {
     JsonObject point = points.createNestedObject();
     point["coordinates"] = settings.mission.points[i].coordinates;
     point["password"] = settings.mission.points[i].password;
+    char name[kMissionPointNameLength + 1];
+    snprintf(name, sizeof(name), "%s", settings.mission.points[i].name);
+    if (name[0] == '\0') snprintf(name, sizeof(name), "P%u", i + 1U);
+    point["name"] = name;
   }
 }
 
@@ -103,6 +128,8 @@ const char* operationName(BluetoothOperation operation) {
   switch (operation) {
     case BluetoothOperation::Auth: return "auth";
     case BluetoothOperation::Get: return "get";
+    case BluetoothOperation::Status: return "status";
+    case BluetoothOperation::SelectArmy: return "select_army";
     case BluetoothOperation::Set: return "set";
     case BluetoothOperation::Pause: return "pause";
     case BluetoothOperation::Reset: return "reset";
@@ -127,6 +154,14 @@ const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,
     command.operation = BluetoothOperation::Auth;
     if (!copyText(object["pin"], command.pin, sizeof(command.pin))) return "PIN";
   } else if (strcmp(op, "get") == 0) command.operation = BluetoothOperation::Get;
+  else if (strcmp(op, "status") == 0) command.operation = BluetoothOperation::Status;
+  else if (strcmp(op, "select_army") == 0) {
+    command.operation = BluetoothOperation::SelectArmy;
+    const char* army = object["army"] | "";
+    if (strcmp(army, "USA") == 0) command.army = MissionArmy::USA;
+    else if (strcmp(army, "ESP") == 0) command.army = MissionArmy::ESP;
+    else return "ARMY";
+  }
   else if (strcmp(op, "pause") == 0) command.operation = BluetoothOperation::Pause;
   else if (strcmp(op, "reset") == 0) command.operation = BluetoothOperation::Reset;
   else if (strcmp(op, "set") == 0) {
@@ -151,6 +186,8 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
   if (settings != nullptr && error == nullptr)
     writeSettings(document.createNestedObject("config"), *settings, false);
   if (snapshot != nullptr && error == nullptr) {
+    document["firmware"] = config::app::kFirmwareBuild;
+    document["mission_ui"] = 3;
     document["node_id"] = snapshot->node_id;
     document["revision"] = snapshot->revision;
     document["persisted"] = snapshot->persisted;
@@ -158,19 +195,45 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
     experimental.add(3);
     experimental.add(4);
     JsonObject status = document.createNestedObject("status");
+    status["sample_ms"] = snapshot->now_ms;
+    status["mode"] = static_cast<uint8_t>(snapshot->mode);
+    status["display_ready"] = snapshot->display_ready;
+    status["input_stage"] = snapshot->input_stage;
     status["radio_ready"] = snapshot->radio_ready;
     status["locked"] = snapshot->locked;
     status["capture_state"] = controlStateShortName(snapshot->capture_state);
     if (snapshot->mission != nullptr) {
       const auto& mission = *snapshot->mission;
+      status["army"] = missionArmyCode(mission.army());
+      status["army_name"] = mission.armyName(mission.army());
+      status["duration_ms"] = mission.status().duration_ms;
+      // get/set ya incluyen los nombres en config; evitar duplicarlos en el mismo frame.
+      if (settings == nullptr) {
+        JsonArray point_names = status.createNestedArray("point_names");
+        for (uint8_t i = 0; i < mission.status().point_count; ++i) point_names.add(mission.pointName(i));
+      }
       status["completed"] = mission.completedCount();
       status["active_point"] = mission.status().active_point == kNoMissionPoint
                                      ? -1 : static_cast<int>(mission.status().active_point);
-      JsonArray progress = status.createNestedArray("points");
-      for (uint8_t i = 0; i < mission.status().point_count; ++i) {
-        JsonObject point = progress.createNestedObject();
-        point["state"] = static_cast<uint8_t>(mission.status().points[i].state);
-        point["remaining_ms"] = mission.remainingMs(i);
+      const auto writeProgress = [](JsonArray progress, const DownloadMissionStatus& state) {
+        for (uint8_t i = 0; i < state.point_count; ++i) {
+          JsonObject point = progress.createNestedObject();
+          point["state"] = static_cast<uint8_t>(state.points[i].state);
+          point["remaining_ms"] = state.duration_ms - state.points[i].elapsed_ms;
+          point["percent"] = missionProgressPercent(state.points[i], state.duration_ms);
+        }
+      };
+      if (command.operation == BluetoothOperation::Status) {
+        JsonArray armies = status.createNestedArray("armies");
+        for (uint8_t a = 0; a < kMissionArmyCount; ++a) {
+          const auto army = static_cast<MissionArmy>(a);
+          JsonObject group = armies.createNestedObject();
+          group["army"] = missionArmyCode(army);
+          group["name"] = mission.armyName(army);
+          writeProgress(group.createNestedArray("points"), mission.status(army));
+        }
+      } else {
+        writeProgress(status.createNestedArray("points"), mission.status());
       }
     }
   }

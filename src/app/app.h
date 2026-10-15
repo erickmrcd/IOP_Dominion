@@ -60,7 +60,7 @@ class App {
   LocalModeSelector local_mode_selector_;
   DownloadMission download_mission_;
   MissionInput mission_input_;
-  MissionPointState logged_mission_states_[kMaxMissionPoints]{};
+  MissionPointState logged_mission_states_[kMissionArmyCount][kMaxMissionPoints]{};
   MatchConfig match_config_;
   Scheduler scheduler_;
   BluetoothManager bluetooth_;

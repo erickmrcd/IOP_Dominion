@@ -62,7 +62,9 @@ P1/P2/P3 son destinos del mismo maletin; su cantidad no deriva de `active_node_c
 Los nodos conservan identidad y pertenencia a la red, pero los descriptores tienen
 `capturable=false`, `enabled_for_mode=false`, `contributes_to_superiority=false`.
 No hay dependencias territoriales entre ubicaciones. La mision admite 1..8 destinos
-sin cambiar el pinout ni exigir un dispositivo LoRa por destino.
+sin cambiar el pinout ni exigir un dispositivo LoRa por destino. Cada destino
+conserva progreso independiente para USA/azul y ESP/rojo. Elegir ejercito no cambia
+la identidad del nodo, su topologia, ni la configuracion anunciada por radio.
 
 ## Limitaciones actuales de topologia de red
 
@@ -70,3 +72,15 @@ sin cambiar el pinout ni exigir un dispositivo LoRa por destino.
 - los `active_node_ids` se generan por defecto como `1..N`
 - la seleccion de objetivo a deshabilitar en `ESCALATION` es determinista y simple; falta enriquecerla con criterios topologicos mas finos
 - no existe aun sincronizacion obligatoria de topologia por organizador
+
+En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
+hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito
+sin iniciar descarga ni cambiar topologia/revision; consulta ambos progresos
+cada 500 ms. Los nombres se guardan en NVS con los ajustes. Nada de esto se
+propaga en `StatePacket` LoRa ni cambia el papel del organizador.
+
+Desde `scripted-live-3`, cada posicion DATA puede tener un nombre local de hasta
+16 caracteres, editable desde Android y persistente en NVS. Es una etiqueta
+comun a ambos bandos, independiente de la identidad de red. Las coordenadas
+siguen siendo unicas; cambiar el nombre no cambia credenciales, topologia ni
+payload LoRa. Las configuraciones anteriores recuperan P1/P2/etc.

@@ -122,6 +122,7 @@ void test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame() {
   for (uint8_t i = 0; i < kMaxMissionPoints; ++i) {
     snprintf(settings.mission.points[i].coordinates, 21, "000000000000000000%02u", i);
     strcpy(settings.mission.points[i].password, "123456789012");
+    snprintf(settings.mission.points[i].name, 17, "Centro de mando%u", i);
   }
   DownloadMission mission;
   TEST_ASSERT_TRUE(mission.begin(settings.mission));
@@ -138,7 +139,9 @@ void test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame() {
   TEST_ASSERT_TRUE(length > 0 && length <= config::bluetooth::kMaxFrameBytes);
   TEST_ASSERT_NULL(strstr(frame, "admin_pin"));
   StaticJsonDocument<4096> doc;
-  TEST_ASSERT_FALSE(deserializeJson(doc, frame));
+  // Igual que el codec del ESP32: leer del buffer mutable sin duplicar todas las cadenas.
+  const auto parse_error = deserializeJson(doc, frame);
+  TEST_ASSERT_FALSE_MESSAGE(parse_error, parse_error.c_str());
   TEST_ASSERT_EQUAL_UINT32(8, doc["status"]["points"].size());
   TEST_ASSERT_EQUAL_UINT32(899000, doc["status"]["points"][0]["remaining_ms"].as<uint32_t>());
   char small[10];
@@ -166,6 +169,36 @@ void test_fragmented_crlf_frames_and_overflow_discard_entire_command() {
   TEST_ASSERT_FALSE(reader.push('}', now + 5001));
   TEST_ASSERT_TRUE(reader.push('\n', now + 5002));
   TEST_ASSERT_TRUE(reader.overflowed());
+}
+
+void test_bluetooth_snapshot_identifies_selected_army_and_its_own_progress() {
+  auto settings = defaults();
+  DownloadMission mission;
+  TEST_ASSERT_TRUE(mission.begin(settings.mission));
+  mission.start("101", "1111", 0);
+  mission.selectArmy(MissionArmy::ESP, 1000);
+  mission.start("202", "2222", 1000);
+  mission.update(3000);
+  BluetoothCommand command;
+  command.id = 1;
+  command.operation = BluetoothOperation::Get;
+  BluetoothSnapshot snapshot;
+  snapshot.mission = &mission;
+  TEST_ASSERT_TRUE(encodeBluetoothReply(frame, sizeof(frame), command, nullptr,
+                                       &settings, &snapshot) > 0);
+  StaticJsonDocument<4096> doc;
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  TEST_ASSERT_EQUAL_STRING("ESP", doc["status"]["army"].as<const char*>());
+  TEST_ASSERT_EQUAL_INT(1, doc["status"]["active_point"].as<int>());
+  TEST_ASSERT_EQUAL_UINT32(900000, doc["status"]["points"][0]["remaining_ms"].as<uint32_t>());
+  TEST_ASSERT_EQUAL_UINT32(898000, doc["status"]["points"][1]["remaining_ms"].as<uint32_t>());
+  mission.selectArmy(MissionArmy::USA, 3000);
+  TEST_ASSERT_TRUE(encodeBluetoothReply(frame, sizeof(frame), command, nullptr,
+                                       &settings, &snapshot) > 0);
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  TEST_ASSERT_EQUAL_STRING("USA", doc["status"]["army"].as<const char*>());
+  TEST_ASSERT_EQUAL_INT(-1, doc["status"]["active_point"].as<int>());
+  TEST_ASSERT_EQUAL_UINT32(899000, doc["status"]["points"][0]["remaining_ms"].as<uint32_t>());
 }
 
 void test_access_requires_pin_reauth_after_disconnect_and_limits_attempts_across_connections() {
@@ -225,8 +258,127 @@ void test_gameplay_uses_runtime_capture_neutralize_and_token_parameters() {
   TEST_ASSERT_EQUAL_UINT16(3, game.localStatus().token_count);
 }
 
+void test_unit_names_persist_and_legacy_nvs_gets_safe_defaults() {
+  auto settings = defaults();
+  strcpy(settings.mission.army_names[0], "USOCOM ALFA");
+  strcpy(settings.mission.army_names[1], "MOE BRAVO");
+  TEST_ASSERT_TRUE(encodeStoredSettings(settings, frame, sizeof(frame)) > 0);
+  auto restored = defaults();
+  TEST_ASSERT_TRUE(decodeStoredSettings(frame, restored));
+  TEST_ASSERT_EQUAL_STRING("USOCOM ALFA", restored.mission.army_names[0]);
+  TEST_ASSERT_EQUAL_STRING("MOE BRAVO", restored.mission.army_names[1]);
+  TEST_ASSERT_TRUE(encodeStoredSettings(settings, frame, sizeof(frame)) > 0);
+  StaticJsonDocument<4096> doc;
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  doc["config"]["mission"].remove("army_names");
+  serializeJson(doc, frame, sizeof(frame));
+  TEST_ASSERT_TRUE(decodeStoredSettings(frame, restored));
+  TEST_ASSERT_EQUAL_STRING("USOCOM", restored.mission.army_names[0]);
+  TEST_ASSERT_EQUAL_STRING("MOE", restored.mission.army_names[1]);
+}
+
+void test_invalid_names_and_army_commands_are_rejected_atomically() {
+  auto settings = defaults();
+  strcpy(settings.mission.army_names[0], "   ");
+  TEST_ASSERT_NOT_NULL(validateRuntimeSettings(settings));
+  strcpy(settings.mission.army_names[0], "<BAD>");
+  TEST_ASSERT_NOT_NULL(validateRuntimeSettings(settings));
+  settings = defaults();
+  setFrame(settings);
+  StaticJsonDocument<4096> doc;
+  deserializeJson(doc, static_cast<const char*>(frame));
+  doc["config"]["mission"]["army_names"][0] = "12345678901234567";
+  serializeJson(doc, frame, sizeof(frame));
+  BluetoothCommand command;
+  TEST_ASSERT_EQUAL_STRING("CONFIG", decodeBluetoothCommand(frame, settings, command));
+  strcpy(frame, "{\"v\":1,\"id\":1,\"op\":\"select_army\",\"army\":\"ESP\"}");
+  TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
+  TEST_ASSERT_EQUAL(BluetoothOperation::SelectArmy, command.operation);
+  TEST_ASSERT_EQUAL(MissionArmy::ESP, command.army);
+  strcpy(frame, "{\"v\":1,\"id\":1,\"op\":\"select_army\",\"army\":\"OTHER\"}");
+  TEST_ASSERT_EQUAL_STRING("ARMY", decodeBluetoothCommand(frame, settings, command));
+  strcpy(frame, "{\"v\":1,\"id\":1,\"op\":\"status\"}");
+  TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
+  TEST_ASSERT_EQUAL(BluetoothOperation::Status, command.operation);
+}
+
+void test_live_status_covers_both_armies_eight_points_and_has_no_credentials() {
+  auto settings = defaults();
+  settings.mission.point_count = kMaxMissionPoints;
+  strcpy(settings.mission.army_names[0], "USOCOM-ALFA-1234");
+  strcpy(settings.mission.army_names[1], "MOE-BRAVO-12345");
+  for (uint8_t i = 0; i < kMaxMissionPoints; ++i) {
+    snprintf(settings.mission.points[i].coordinates, 21, "000000000000000000%02u", i);
+    strcpy(settings.mission.points[i].password, "123456789012");
+    snprintf(settings.mission.points[i].name, 17, "Centro de mando%u", i);
+  }
+  DownloadMission mission;
+  TEST_ASSERT_TRUE(mission.begin(settings.mission));
+  mission.start(settings.mission.points[7].coordinates, settings.mission.points[7].password, 0);
+  mission.selectArmy(MissionArmy::ESP, 450000);
+  mission.start(settings.mission.points[7].coordinates, settings.mission.points[7].password, 450000);
+  mission.update(675000);
+  BluetoothCommand command;
+  command.id = 5;
+  command.operation = BluetoothOperation::Status;
+  BluetoothSnapshot snapshot;
+  snapshot.mission = &mission;
+  snapshot.now_ms = 675000;
+  snapshot.display_ready = true;
+  TEST_ASSERT_TRUE(encodeBluetoothReply(frame, sizeof(frame), command, nullptr, nullptr, &snapshot) > 0);
+  TEST_ASSERT_NULL(strstr(frame, "password"));
+  TEST_ASSERT_NULL(strstr(frame, "admin_pin"));
+  StaticJsonDocument<4096> doc;
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  TEST_ASSERT_EQUAL_UINT32(675000, doc["status"]["sample_ms"].as<uint32_t>());
+  TEST_ASSERT_EQUAL_UINT32(2, doc["status"]["armies"].size());
+  TEST_ASSERT_EQUAL_STRING("Centro de mando7", doc["status"]["point_names"][7].as<const char*>());
+  TEST_ASSERT_EQUAL_UINT32(8, doc["status"]["armies"][0]["points"].size());
+  TEST_ASSERT_EQUAL_UINT32(50, doc["status"]["armies"][0]["points"][7]["percent"].as<uint32_t>());
+  TEST_ASSERT_EQUAL_UINT32(25, doc["status"]["armies"][1]["points"][7]["percent"].as<uint32_t>());
+  TEST_ASSERT_EQUAL_STRING("ESP", doc["status"]["army"].as<const char*>());
+  // El get completo tambien cabe con nombres y credenciales al limite.
+  command.operation = BluetoothOperation::Get;
+  TEST_ASSERT_TRUE(encodeBluetoothReply(frame, sizeof(frame), command, nullptr, &settings, &snapshot) > 0);
+  setFrame(settings);
+  TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
+  TEST_ASSERT_EQUAL_STRING("Centro de mando7", command.settings.mission.points[7].name);
+}
+
+void test_position_names_persist_and_migrate_legacy_points_without_losing_credentials() {
+  auto settings = defaults();
+  strcpy(settings.mission.points[0].name, "Oficina");
+  strcpy(settings.mission.points[1].name, "Iglesia");
+  strcpy(settings.mission.points[2].name, "Centro de mando");
+  TEST_ASSERT_TRUE(encodeStoredSettings(settings, frame, sizeof(frame)) > 0);
+  auto restored = defaults();
+  TEST_ASSERT_TRUE(decodeStoredSettings(frame, restored));
+  TEST_ASSERT_EQUAL_STRING("Oficina", restored.mission.points[0].name);
+  TEST_ASSERT_EQUAL_STRING("Centro de mando", restored.mission.points[2].name);
+  TEST_ASSERT_TRUE(encodeStoredSettings(settings, frame, sizeof(frame)) > 0);
+  StaticJsonDocument<4096> doc;
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  for (JsonObject point : doc["config"]["mission"]["points"].as<JsonArray>()) point.remove("name");
+  serializeJson(doc, frame, sizeof(frame));
+  TEST_ASSERT_TRUE(decodeStoredSettings(frame, restored));
+  TEST_ASSERT_EQUAL_STRING("P1", restored.mission.points[0].name);
+  TEST_ASSERT_EQUAL_STRING("P3", restored.mission.points[2].name);
+  TEST_ASSERT_EQUAL_STRING("101", restored.mission.points[0].coordinates);
+  TEST_ASSERT_EQUAL_STRING("1111", restored.mission.points[0].password);
+  setFrame(settings);
+  TEST_ASSERT_FALSE(deserializeJson(doc, static_cast<const char*>(frame)));
+  doc["config"]["mission"]["points"][0]["name"] = "12345678901234567";
+  serializeJson(doc, frame, sizeof(frame));
+  BluetoothCommand command;
+  TEST_ASSERT_EQUAL_STRING("CONFIG", decodeBluetoothCommand(frame, settings, command));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_position_names_persist_and_migrate_legacy_points_without_losing_credentials);
+  RUN_TEST(test_unit_names_persist_and_legacy_nvs_gets_safe_defaults);
+  RUN_TEST(test_invalid_names_and_army_commands_are_rejected_atomically);
+  RUN_TEST(test_live_status_covers_both_armies_eight_points_and_has_no_credentials);
   RUN_TEST(test_persistent_settings_roundtrip_preserves_credentials_parameters_and_revision);
   RUN_TEST(test_invalid_or_new_schema_storage_leaves_existing_configuration_untouched);
   RUN_TEST(test_set_decoding_is_atomic_and_preserves_pin_when_not_changed);
@@ -234,6 +386,7 @@ int main(int, char**) {
   RUN_TEST(test_protocol_requires_version_identifier_and_known_operation);
   RUN_TEST(test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame);
   RUN_TEST(test_fragmented_crlf_frames_and_overflow_discard_entire_command);
+  RUN_TEST(test_bluetooth_snapshot_identifies_selected_army_and_its_own_progress);
   RUN_TEST(test_access_requires_pin_reauth_after_disconnect_and_limits_attempts_across_connections);
   RUN_TEST(test_mutations_require_paused_mission_released_controls_and_no_organizer_lock);
   RUN_TEST(test_gameplay_uses_runtime_capture_neutralize_and_token_parameters);

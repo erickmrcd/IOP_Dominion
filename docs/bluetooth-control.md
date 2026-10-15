@@ -41,6 +41,8 @@ actualizacion OTA ni ejecucion de codigo por Bluetooth.
 | --- | --- | --- |
 | `auth` | `pin` cadena numerica | autentica esta conexion |
 | `get` | ninguno | consulta configuracion y estado sin alterarlos |
+| `status` | ninguno | telemetria ligera de ambos bandos, sin credenciales |
+| `select_army` | `army`: `USA` o `ESP` | prepara formulario de coordenadas; no inicia descarga |
 | `set` | `base_revision`, `config` completo | valida, guarda NVS y reinicia sesion |
 | `pause` | ninguno | pausa/cancela formulario de guionizada, conserva tiempo |
 | `reset` | ninguno | reinicia progreso/captura con la misma configuracion |
@@ -61,7 +63,9 @@ Las credenciales de mision se entregan solo a conexiones autenticadas para edita
 
 ## Configuracion completa
 
-`config` contiene todos los siguientes campos; solo `admin_pin` es opcional:
+`config` contiene los siguientes campos. `admin_pin` es opcional;
+`mission.army_names` tambien es opcional para leer configuraciones anteriores,
+que recuperan los nombres USOCOM/MOE por defecto.
 
 ```json
 {
@@ -80,6 +84,7 @@ Las credenciales de mision se entregan solo a conexiones autenticadas para edita
   "mission": {
     "duration_ms": 900000,
     "demo": true,
+    "army_names": ["USOCOM", "MOE"],
     "points": [
       {"coordinates": "101", "password": "1111"},
       {"coordinates": "202", "password": "2222"},
@@ -105,6 +110,7 @@ al reset. La respuesta de `get`/`set` no incluye `admin_pin`. Incluye `revision`
   "radio_ready": true,
   "locked": false,
   "capture_state": "NTRL",
+  "army": "USA",
   "completed": 0,
   "active_point": 0,
   "points": [
@@ -117,6 +123,12 @@ al reset. La respuesta de `get`/`set` no incluye `admin_pin`. Incluye `revision`
 
 Estados de punto: 0 pendiente, 1 descargando, 2 pausado, 3 completo.
 `active_point` es indice desde cero o -1 si ninguno esta descargando.
+`army` identifica `USA` (azul) o `ESP` (rojo), seleccionado desde el teclado.
+`completed`, `active_point` y `points` corresponden a ese ejercito; al cambiar
+el bando se consulta su progreso separado en RAM. El comando `pause` conserva
+el avance. La app puede preparar el ejercito mediante `select_army`; las credenciales se
+introducen en el teclado del maletin y la app no inicia descargas.
+El campo de estado `army` es aditivo en v1; NVS y configuracion conservan su esquema.
 
 ## Aplicacion y persistencia
 
@@ -163,3 +175,65 @@ en `.pio/bluetooth-native-validation.log`, `.pio/bluetooth-build-final.log`,
 
 Estas pruebas de telefono, enlace SPP y NVS fisica quedan pendientes hasta ejecutarlas
 en bancada. Los tests nativos y APK solo validan sus respectivas capas de software.
+
+## Telemetria y nombres operativos (`scripted-live-2`)
+
+Las respuestas autenticadas de estado incluyen `firmware:"scripted-live-2"`,
+`mission_ui:2` y `status.mode` real (independiente del modo que se esta editando).
+`status` se consulta cada 500 ms en primer plano, sin reenviar credenciales ni NVS.
+Incluye `sample_ms` (uptime del muestreo), `display_ready`, `radio_ready`,
+`input_stage` (0 resumen, 1 ejercito, 2 coordenadas, 3 clave), `army`, `army_name`,
+`duration_ms`, `active_point` y `completed`. La lectura actualiza el reloj de la
+mision antes de muestrear. No bloquea LCD/LoRa ni escribe flash.
+
+En esta operacion `status.armies` contiene dos grupos, cada uno con `army`, `name`
+y `points`: estado, `remaining_ms` y `percent` por posicion. `get`/`set` mantienen
+`status.points` del bando seleccionado por compatibilidad y para limitar el frame.
+Ambos formatos caben en 4096 bytes con ocho posiciones y longitudes maximas.
+Los comandos de estado necesitan autenticacion igual que `get`.
+
+`select_army` exige DATA, sin descarga activa, controles sueltos, selector cerrado
+y sin bloqueo de organizador. No escribe NVS, no cambia la revision y no borra
+progreso. Deja LCD en coordenadas del bando elegido. Se rechaza con BUSY si hay
+una descarga; usar pausa antes. No existe un comando remoto para iniciar descarga.
+
+`mission.army_names` es un array [nombre USA/azul, nombre ESP/rojo]. Cada nombre
+usa 1..16 caracteres ASCII: primer caracter alfanumerico y despues letras,
+cifras, espacio, punto, guion, guion bajo o barra. Se guarda en NVS con `set`.
+Cambiar nombres no cambia colores, credenciales, topologia ni payload LoRa.
+
+La app marca telemetria sin actualizar tras dos segundos sin muestras validas y
+deshabilita seleccion/pausa con datos antiguos. Desconectar conserva la ultima
+lectura como historica y detiene el directo. Un firmware sin `mission_ui:2`
+muestra aviso de actualizacion y no ofrece seleccion remota como disponible.
+
+## Nombres de posiciones (extension aditiva `mission_ui:3`)
+
+`config.mission.points[i].name` es opcional en clientes/NVS anteriores y usa
+P1/P2/etc si falta. Cuando se proporciona debe tener 1..16 caracteres ASCII,
+primer caracter alfanumerico, seguido de letras/cifras/espacios/punto/guiones/barra.
+Los nombres se validan antes de guardar y no sustituyen coordenadas ni claves.
+
+Las respuestas ligeras (`status`, `select_army`, `pause`, `reset`) incluyen
+`status.point_names`: nombres comunes a los dos bandos, en el mismo orden que
+sus puntos. `get`/`set` ya incluyen esos nombres en `config.mission.points` y no
+los duplican en `status`. La app resuelve cada formato desde la misma respuesta.
+No usa el borrador de configuracion para etiquetar progreso recibido.
+
+Los frames mantienen version 1 y limite de 4096 bytes; estan probados con ocho
+posiciones, nombres de 16 caracteres, coordenadas de 20 y claves de 12. La app
+anterior puede seguir leyendo campos conocidos; la edicion de nombres en la app
+nueva se habilita al recibir `mission_ui>=3`. NVS conserva el esquema version 1.
+El firmware que incorpora esta extension anuncia `scripted-live-3`.
+
+## Conexion Android con pantalla bloqueada (app 1.1.0)
+
+La app aloja RFCOMM y la autenticacion en `BluetoothSessionService`, servicio
+Android `connectedDevice` no exportado y con notificacion. `MainActivity` solo
+se vincula mientras esta visible; `onStop` deja de consultar y retira su observador
+sin cerrar Bluetooth. Al volver, reutiliza la sesion y vuelve a leer el nodo.
+
+El servicio no almacena PIN en disco ni en Intents, no escribe NVS por su cuenta
+y no repite comandos al morir/reiniciar el proceso (`START_NOT_STICKY`). La
+notificacion permite abrir la app o desconectar explicitamente. Perder la conexion
+o desconectar libera el servicio. No cambia firmware, protocolo ni permisos LoRa.

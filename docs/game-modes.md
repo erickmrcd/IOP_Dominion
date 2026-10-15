@@ -68,8 +68,13 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 
 - mision guionizada local en `core/download_mission`, separada de captura
 - tres ubicaciones por defecto con coordenadas/clave numericas y 900000 ms cada una
-- una descarga activa; pausa/reanudacion exacta por ubicacion, progreso solo en RAM
-- los estados de las tres ubicaciones permanecen visibles en pantalla
+- elegir `1 USA` (azul) o `2 ESP` (rojo) antes de coordenadas/clave
+- una descarga activa; progreso independiente por ejercito y ubicacion, solo en RAM
+- pulsador rival cancela conservando el tiempo; pulsador propio no interrumpe
+- reanudar exige seleccionar el mismo ejercito y validar coordenadas/clave
+- de 1 a 8 ubicaciones configurables desde Android; paginas de tres cada ocho segundos
+- cuenta atras y barra de carga simulada alternan cada cuatro segundos por pagina
+- completar todas las ubicaciones cierra la mision para el ejercito seleccionado
 - sin tickets, superioridad ni victoria territorial; todos completados es el cierre local
 - reloj independiente de snapshots remotos; nodos no capturables ni contribuyentes territoriales
 - luces/buzzer logicamente apagados; LoRa sigue publicando salud/configuracion
@@ -101,3 +106,15 @@ Estados posibles:
 - los tickets globales siguen siendo una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
 - `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final
+
+En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
+hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito
+sin iniciar descarga ni cambiar topologia/revision; consulta ambos progresos
+cada 500 ms. Los nombres se guardan en NVS con los ajustes. Nada de esto se
+propaga en `StatePacket` LoRa ni cambia el papel del organizador.
+
+Desde `scripted-live-3`, cada posicion DATA puede tener un nombre local de hasta
+16 caracteres, editable desde Android y persistente en NVS. Es una etiqueta
+comun a ambos bandos, independiente de la identidad de red. Las coordenadas
+siguen siendo unicas; cambiar el nombre no cambia credenciales, topologia ni
+payload LoRa. Las configuraciones anteriores recuperan P1/P2/etc.

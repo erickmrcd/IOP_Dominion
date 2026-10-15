@@ -8,6 +8,9 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -16,6 +19,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.os.IBinder
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
@@ -29,9 +34,21 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var client: BluetoothClient
+    private lateinit var client: BluetoothSessionService
+    private var bound = false
+    private var binding = false
     private lateinit var connectionText: TextView
     private lateinit var statusText: TextView
+    private lateinit var freshnessText: TextView
+    private lateinit var telemetryContainer: LinearLayout
+    private lateinit var usaButton: Button
+    private lateinit var espButton: Button
+    private val telemetryRows = mutableListOf<Pair<TextView, ProgressBar>>()
+    private val armyNameFields = mutableListOf<EditText>()
+    private var liveSupported = false
+    private var lastTelemetryAt = 0L
+    private var actualMode = 0
+    private var downloading = false
     private lateinit var feedbackText: TextView
     private lateinit var pin: EditText
     private lateinit var newPin: EditText
@@ -46,7 +63,9 @@ class MainActivity : Activity() {
     private lateinit var pauseButton: Button
     private lateinit var resetButton: Button
     private val fields = linkedMapOf<String, EditText>()
-    private val pointFields = mutableListOf<Pair<EditText, EditText>>()
+    private data class PointFields(val name: EditText, val coordinates: EditText, val password: EditText)
+    private val pointFields = mutableListOf<PointFields>()
+    private var missionUiVersion = 0
     private var revision = 0
     private var authenticated = false
     private var loaded = false
@@ -60,38 +79,66 @@ class MainActivity : Activity() {
         override fun run() {
             if (authenticated && !busy && !polling) {
                 polling = true
-                client.request("get") { reply, error ->
+                client.request(if (liveSupported) "status" else "get") { reply, error ->
                     polling = false
                     if (error != null) showMessage(error, true)
                     else if (reply != null) receiveSnapshot(reply, false)
                 }
             }
-            handler.postDelayed(this, 2000)
+            updateFreshness()
+            handler.postDelayed(this, if (liveSupported) 500 else 2000)
+        }
+    }
+
+    private val sessionListener: (Boolean, String) -> Unit = { ready, text ->
+        val wasAuthenticated = authenticated
+        connectionText.text = text
+        authenticated = ready
+        if (!ready) {
+            busy = false
+            polling = false
+            setFormEnabled(false)
+            lastTelemetryAt = 0
+            updateFreshness()
+            statusText.setText(R.string.disconnected_session_continues)
+        } else if (!wasAuthenticated) readConfig(!loaded)
+    }
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (!binding) return
+            client = (binder as BluetoothSessionService.LocalBinder).session()
+            bound = true
+            client.addListener(sessionListener)
+        }
+        override fun onServiceDisconnected(name: ComponentName?) {
+            bound = false
+            sessionListener(false, "Servicio Bluetooth detenido; vuelve a conectar")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
-        client = BluetoothClient { connected, text ->
-            connectionText.text = text
-            if (!connected) {
-                authenticated = false
-                busy = false
-                polling = false
-                setFormEnabled(false)
-                statusText.setText(R.string.disconnected_session_continues)
-            } else authenticate()
-        }
     }
 
-    override fun onStart() { super.onStart(); handler.postDelayed(poll, 2000) }
+    override fun onStart() {
+        super.onStart()
+        binding = bindService(Intent(this, BluetoothSessionService::class.java), serviceConnection, Context.BIND_AUTO_CREATE)
+        handler.postDelayed(poll, 500)
+    }
+
     override fun onStop() {
         handler.removeCallbacks(poll)
-        if (::client.isInitialized) client.disconnect("Desconectado; vuelve a conectar al regresar")
+        if (binding) {
+            if (bound) client.removeListener(sessionListener)
+            unbindService(serviceConnection)
+            binding = false
+            bound = false
+        }
+        authenticated = false // Solo la UI; la sesion sigue autenticada en el servicio.
         super.onStop()
     }
-    override fun onDestroy() { client.close(); super.onDestroy() }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun text(value: String, size: Float = 15f, bold: Boolean = false) = TextView(this).apply {
@@ -124,11 +171,11 @@ class MainActivity : Activity() {
     }
 
     private fun input(parent: LinearLayout, label: String, password: Boolean = false,
-                      decimal: Boolean = false, limit: Int = 12): EditText {
+                      decimal: Boolean = false, limit: Int = 12, alpha: Boolean = false): EditText {
         parent.addView(text(label))
         return EditText(this).apply {
             setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_NUMBER or
+            inputType = if (alpha) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS else InputType.TYPE_CLASS_NUMBER or
                 (if (password) InputType.TYPE_NUMBER_VARIATION_PASSWORD else 0) or
                 (if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0)
             filters = arrayOf(InputFilter.LengthFilter(limit))
@@ -176,17 +223,25 @@ class MainActivity : Activity() {
         pin.setText(Protocol.DEFAULT_PIN)
         button(connection, "Conectar a un equipo emparejado") { chooseDevice() }
         button(connection, "Abrir ajustes Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        button(connection, "Desconectar") { client.disconnect() }
+        button(connection, "Desconectar") { if (bound) client.disconnect() }
+        connection.addView(text(getString(R.string.connection_background_hint), 13f))
         connection.addView(text("Código inicial: 246810. Puedes cambiarlo al guardar la configuración.", 13f))
         val status = panel(content, "Estado en directo")
         statusText = text("Conecta para consultar los puntos y la configuración")
         status.addView(statusText)
+        freshnessText = text("Sin telemetría", 13f)
+        status.addView(freshnessText)
+        telemetryContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        usaButton = button(status, "Seleccionar USA · azul") { command("select_army", JSONObject().put("army", "USA")) }
+        espButton = button(status, "Seleccionar ESP · rojo") { command("select_army", JSONObject().put("army", "ESP")) }
+        status.addView(text("Selecciona primero el bando; después introduce coordenadas y clave en el teclado del maletín. Si hay una descarga, pausa antes de cambiar de bando.", 13f))
         pauseButton = button(status, "Pausar descarga") { command("pause") }
         resetButton = button(status, "Reiniciar sesión") {
             confirm("Reiniciar sesión", "Se perderá el progreso actual de todos los puntos y la captura local. La configuración se conserva.") {
                 command("reset")
             }
         }
+        status.addView(telemetryContainer)
         form = panel(content, "Modo y parámetros")
         mode = Spinner(this)
         mode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Protocol.modes)
@@ -202,6 +257,9 @@ class MainActivity : Activity() {
         missionBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         form.addView(missionBox)
         fields["duration_ms"] = input(missionBox, "Descarga por punto (segundos; 900 = 15 minutos)", decimal = true)
+        missionBox.addView(text("En el maletín: elige 1 USA (azul) o 2 ESP (rojo), confirma con # e introduce coordenadas y clave. El pulsador rival pausa la descarga conservando el progreso de ese bando y posición.", 13f))
+        armyNameFields.add(input(missionBox, "Nombre operativo USA / azul (ej. USOCOM)", limit = 16, alpha = true))
+        armyNameFields.add(input(missionBox, "Nombre operativo ESP / rojo (ej. MOE)", limit = 16, alpha = true))
         demo = CheckBox(this).apply { setText(R.string.demo_credentials) }
         missionBox.addView(demo)
         demo.setOnCheckedChangeListener { _, _ -> if (!rendering && loaded) dirty = true }
@@ -242,21 +300,24 @@ class MainActivity : Activity() {
         setFormEnabled(false)
     }
 
-    private fun addPoint(coordinates: String, password: String) {
+    private fun addPoint(coordinates: String, password: String, name: String = "") {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pointContainer.addView(box)
         val number = pointFields.size + 1
+        val label = input(box, "P$number · nombre del lugar (máx. 16, sin acentos)", limit = 16, alpha = true)
         val coordinate = input(box, "P$number · coordenadas numéricas", limit = 20)
         val key = input(box, "P$number · clave", password = true, limit = 12)
+        label.setText(name.ifBlank { "P$number" })
+        label.isEnabled = missionUiVersion >= 3
         coordinate.setText(coordinates); key.setText(password)
-        pointFields.add(coordinate to key)
+        pointFields.add(PointFields(label, coordinate, key))
     }
 
     private fun refreshModeFields() {
         val scripted = (mode.selectedItem as Mode).id == 5
         missionBox.visibility = if (scripted) View.VISIBLE else View.GONE
         territorial.visibility = if (scripted) View.GONE else View.VISIBLE
-        pauseButton.isEnabled = authenticated && !busy && scripted
+        updateMissionActions()
     }
 
     private fun setFormEnabled(enabled: Boolean) {
@@ -265,10 +326,11 @@ class MainActivity : Activity() {
             if (view is android.view.ViewGroup) for (i in 0 until view.childCount) toggle(view.getChildAt(i))
         }
         toggle(form)
+        pointFields.forEach { it.name.isEnabled = enabled && missionUiVersion >= 3 }
         saveButton.isEnabled = enabled
         readButton.isEnabled = enabled
         resetButton.isEnabled = enabled
-        pauseButton.isEnabled = enabled && (mode.selectedItem as Mode).id == 5
+        updateMissionActions()
     }
 
     private fun showMessage(message: String, error: Boolean = false) {
@@ -294,6 +356,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && bound) client.refreshNotification()
         if (requestCode == 100) {
             if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) selectPairedDevice()
             else showMessage("Permite Dispositivos cercanos para conectar por Bluetooth", true)
@@ -325,19 +388,23 @@ class MainActivity : Activity() {
     }
 
     private fun connect(adapter: BluetoothAdapter, device: BluetoothDevice) {
-        loaded = false; dirty = false; latestConfig = null
-        client.connect(adapter, device)
-    }
-
-    private fun authenticate() {
+        if (!bound) { showMessage("El servicio Bluetooth se está iniciando; inténtalo de nuevo", true); return }
         val code = pin.text.toString()
         if (!code.matches(Regex("[0-9]{6,16}"))) {
-            client.disconnect("Introduce el código de administración de 6 a 16 cifras"); return
+            showMessage("Introduce el código de administración de 6 a 16 cifras", true); return
         }
-        client.request("auth", JSONObject().put("pin", code)) { reply, error ->
-            if (error != null) { client.disconnect(error); showMessage(error, true) }
-            else if (reply != null) { authenticated = true; readConfig(true) }
-        }
+        loaded = false; dirty = false; latestConfig = null
+        client.connect(adapter, device, code)
+        requestNotificationPermission()
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val preferences = getSharedPreferences("ui_permissions", MODE_PRIVATE)
+        if (preferences.getBoolean("notification_requested", false)) return
+        preferences.edit().putBoolean("notification_requested", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
     }
 
     private fun readConfig(replaceDraft: Boolean) {
@@ -365,21 +432,73 @@ class MainActivity : Activity() {
             } else if (loaded && remoteRevision != revision) {
                 showMessage("La configuración cambió en el maletín. Lee la configuración antes de guardar.", true)
             }
-            val status = reply.getJSONObject("status")
-            val points = status.getJSONArray("points")
-            val rows = mutableListOf("N${reply.getInt("node_id")} · " +
-                if (status.getBoolean("radio_ready")) "LoRa disponible" else "LoRa no disponible")
-            if (config?.getInt("mode") == 5 || (mode.selectedItem as Mode).id == 5) {
-                rows += "${status.getInt("completed")}/${points.length()} puntos completados"
-                for (index in 0 until points.length()) {
-                    val point = points.getJSONObject(index)
-                    val seconds = (point.getLong("remaining_ms") + 999) / 1000
-                    rows += "P${index + 1} · ${Protocol.pointState(point.getInt("state"))} · %02d:%02d".format(seconds / 60, seconds % 60)
-                }
-            } else rows += "Captura: ${status.getString("capture_state")}"
-            if (status.getBoolean("locked")) rows += "Configuración bloqueada por el organizador"
-            statusText.text = rows.joinToString("\n")
+            missionUiVersion = reply.optInt("mission_ui", 0)
+            liveSupported = missionUiVersion >= 2
+            renderTelemetry(reply)
+
         } catch (error: Exception) { showMessage("Respuesta incompatible: ${error.message}", true) }
+    }
+
+    private fun updateMissionActions() {
+        val fresh = lastTelemetryAt != 0L && SystemClock.elapsedRealtime() - lastTelemetryAt < 2000
+        val allowed = authenticated && loaded && !busy && actualMode == 5 && fresh
+        pauseButton.isEnabled = allowed
+        usaButton.isEnabled = allowed && liveSupported && !downloading
+        espButton.isEnabled = allowed && liveSupported && !downloading
+    }
+
+    private fun updateFreshness() {
+        if (!::freshnessText.isInitialized) return
+        val age = if (lastTelemetryAt == 0L) Long.MAX_VALUE else SystemClock.elapsedRealtime() - lastTelemetryAt
+        freshnessText.text = when {
+            !authenticated || age == Long.MAX_VALUE -> "Sin telemetría · conecta con el maletín"
+            !liveSupported -> "Firmware anterior: actualiza el ESP32 para selección de bando y telemetría en directo"
+            age >= 2000 -> "TELEMETRÍA SIN ACTUALIZAR · última muestra hace ${age / 1000} s"
+            else -> "EN DIRECTO · actualización cada 0,5 s · última muestra hace ${age / 1000.0} s"
+        }
+        freshnessText.setTextColor(if (age >= 2000 || !liveSupported) Color.rgb(170, 43, 43) else Color.rgb(0, 110, 90))
+        updateMissionActions()
+    }
+
+    private fun renderTelemetry(reply: JSONObject) {
+        val status = reply.getJSONObject("status")
+        val sample = Protocol.telemetry(status,
+            reply.optJSONObject("config")?.optJSONObject("mission")?.optJSONArray("points"))
+        actualMode = status.optInt("mode", reply.optJSONObject("config")?.optInt("mode", actualMode) ?: actualMode)
+        downloading = sample.any { it.state == 1 }
+        val selected = status.optString("army", "USA")
+        val armyName = status.optString("army_name", selected)
+        val active = status.optInt("active_point", -1)
+        val rows = mutableListOf("N${reply.getInt("node_id")} · ${reply.optString("firmware", "firmware anterior")}")
+        rows += if (actualMode == 5) {
+            if (active >= 0) "$armyName ($selected) descargando datos · ${sample.firstOrNull { it.army == selected && it.index == active }?.location ?: "P${active + 1}"}"
+            else "$armyName ($selected) seleccionado · sin descarga activa"
+        } else "Captura: ${status.getString("capture_state")}"
+        rows += "LoRa: ${if (status.getBoolean("radio_ready")) "disponible" else "no disponible"} · LCD: ${if (status.optBoolean("display_ready")) "disponible" else "no disponible"}"
+        if (status.has("sample_ms")) rows += "Tiempo encendido: ${status.getLong("sample_ms") / 1000} s"
+        if (status.getBoolean("locked")) rows += "Configuración bloqueada por el organizador"
+        statusText.text = rows.joinToString("\n")
+        if (actualMode == 5) {
+            if (telemetryRows.size != sample.size) {
+                telemetryContainer.removeAllViews(); telemetryRows.clear()
+                repeat(sample.size) {
+                    val label = text("", 14f)
+                    val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+                    telemetryContainer.addView(label)
+                    telemetryContainer.addView(bar, LinearLayout.LayoutParams(-1, dp(12)))
+                    telemetryRows.add(label to bar)
+                }
+            }
+            sample.forEachIndexed { index, point ->
+                val seconds = (point.remainingMs + 999) / 1000
+                telemetryRows[index].first.text = getString(R.string.point_telemetry,
+                    point.name, point.army, point.location, Protocol.pointState(point.state),
+                    seconds / 60, seconds % 60, point.percent)
+                telemetryRows[index].second.progress = point.percent
+            }
+        } else { telemetryContainer.removeAllViews(); telemetryRows.clear() }
+        lastTelemetryAt = SystemClock.elapsedRealtime()
+        updateFreshness()
     }
 
     private fun loadConfig(config: JSONObject) {
@@ -394,11 +513,14 @@ class MainActivity : Activity() {
             val mission = config.getJSONObject("mission")
             fields.getValue("duration_ms").setText(Protocol.millisToSeconds(mission.getLong("duration_ms")))
             demo.isChecked = mission.getBoolean("demo")
+            val names = mission.optJSONArray("army_names")
+            armyNameFields[0].setText(names?.optString(0, "USOCOM") ?: "USOCOM")
+            armyNameFields[1].setText(names?.optString(1, "MOE") ?: "MOE")
             pointContainer.removeAllViews(); pointFields.clear()
             val points = mission.getJSONArray("points")
             for (index in 0 until points.length()) {
                 val point = points.getJSONObject(index)
-                addPoint(point.getString("coordinates"), point.getString("password"))
+                addPoint(point.getString("coordinates"), point.getString("password"), point.optString("name", "P${index + 1}"))
             }
             newPin.setText("")
             refreshModeFields()
@@ -417,10 +539,15 @@ class MainActivity : Activity() {
             } else value.toIntOrNull() ?: throw IllegalArgumentException("Campo vacío o inválido: $key"))
         }
         val points = JSONArray()
-        pointFields.forEach { (coordinates, key) -> points.put(JSONObject()
-            .put("coordinates", coordinates.text.toString()).put("password", key.text.toString())) }
+        pointFields.forEachIndexed { index, point ->
+            val value = JSONObject().put("coordinates", point.coordinates.text.toString())
+                .put("password", point.password.text.toString())
+            if (missionUiVersion >= 3) value.put("name", point.name.text.toString().trim().ifBlank { "P${index + 1}" })
+            points.put(value)
+        }
         config.put("mission", JSONObject().put("duration_ms", Protocol.secondsToMillis(fields.getValue("duration_ms").text.toString()))
-            .put("demo", demo.isChecked).put("points", points))
+            .put("demo", demo.isChecked).put("points", points)
+            .put("army_names", JSONArray().put(armyNameFields[0].text.toString().trim()).put(armyNameFields[1].text.toString().trim())))
         if (newPin.text.isNotEmpty()) config.put("admin_pin", newPin.text.toString())
         Protocol.validateConfig(config)
         return config
@@ -444,12 +571,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun command(op: String) {
+    private fun command(op: String, fields: JSONObject = JSONObject()) {
         if (!authenticated || busy) return
         busy = true; setFormEnabled(false)
-        client.request(op) { reply, error ->
+        client.request(op, fields) { reply, error ->
             busy = false
-            if (reply != null) { receiveSnapshot(reply, false); showMessage(if (op == "pause") "Descarga pausada" else "Sesión reiniciada") }
+            if (reply != null) { receiveSnapshot(reply, false); showMessage(when (op) { "pause" -> "Descarga pausada"; "select_army" -> "Bando preparado. Introduce coordenadas y clave en el maletín."; else -> "Sesión reiniciada" }) }
             else showMessage(error ?: "Operación sin confirmar", true)
             setFormEnabled(authenticated && loaded)
         }

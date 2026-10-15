@@ -121,3 +121,19 @@ No se inyectan en `state_machine`.
 - la degradacion de red se refleja en `distributed_state`, `game_mode_engine` y UI
 - en `ESCALATION`, un estado global no fiable pausa el temporizador de superioridad y evita deshabilitaciones
 - `ERROR_OR_DEGRADED_MODE` queda reservado para fallos locales serios o endurecimiento futuro
+
+## Descarga guionizada local
+
+`core/download_mission` gestiona esta mision fuera de `state_machine` territorial.
+Cada pareja ejercito (USA/ESP) y posicion sigue `Pending -> Downloading -> Complete`,
+con `Downloading -> Paused -> Downloading`. Solo una pareja descarga a la vez.
+El pulsador fisico rival produce `Paused` conservando tiempo; el propio no actua.
+Cambiar de ejercito, abrir otro formulario, `*` en resumen o servicio tambien pausa.
+Reanudar exige ejercito, coordenadas y clave. Una pulsacion procesada al cumplirse
+el plazo no revierte `Complete`. Reiniciar sesion borra el avance de ambos ejercitos.
+La alternancia de cuenta atras/barra es solo presentacion; no modifica el reloj.
+
+La seleccion remota `select_army` solo prepara el formulario de coordenadas con
+la descarga pausada; no dispara `Downloading`, no escribe NVS y no borra progreso.
+Las lecturas `status` actualizan el reloj antes de muestrear ambos bandos. Los
+nombres operativos y la pantalla dedicada no cambian transiciones ni tiempos.

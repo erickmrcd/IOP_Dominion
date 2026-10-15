@@ -107,7 +107,9 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
   mission_input_.begin();
-  for (auto& state : logged_mission_states_) state = MissionPointState::Pending;
+  for (auto& army : logged_mission_states_)
+    for (auto& state : army) state = MissionPointState::Pending;
+  if (config::flags::kEnableSerialLog) Serial.printf("[FW] %s\n", config::app::kFirmwareBuild);
   if (config::flags::kEnableSerialLog && match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
     Serial.printf("[MISSION] %u puntos, %lu ms por punto, credenciales %s\n",
                   download_mission_.status().point_count,
@@ -242,7 +244,8 @@ void App::resetRuntimeSession(const uint32_t now_ms) {
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
   mission_input_.begin();
-  for (auto& state : logged_mission_states_) state = MissionPointState::Pending;
+  for (auto& army : logged_mission_states_)
+    for (auto& state : army) state = MissionPointState::Pending;
   control_inputs_.begin(now_ms, buttons_.snapshot());
   local_mode_selector_.begin(config::flags::kEnableLocalModeSelector);
   distributed_state_.setMatchConfig(match_config_);
@@ -264,6 +267,8 @@ void App::updateBluetooth(const uint32_t now_ms) {
     bluetooth_access_.disconnect();
     return;
   }
+  // Muestrear el tiempo antes de construir telemetria o procesar una mutacion.
+  if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) download_mission_.update(now_ms);
   const char* error = nullptr;
   if (bluetooth_.frameOverflowed()) {
     bluetooth_command_ = BluetoothCommand{};
@@ -288,6 +293,13 @@ void App::updateBluetooth(const uint32_t now_ms) {
       bumpMatchConfigRevision(match_config_);
       resetRuntimeSession(now_ms);
     }
+  } else if (error == nullptr && operation == BluetoothOperation::SelectArmy) {
+    if (match_config_.game_mode != GameModeType::DATA_DOWNLOAD) error = "MODE";
+    else {
+      error = editSettingsError();
+      if (error == nullptr && !mission_input_.prepareArmy(bluetooth_command_.army, download_mission_, now_ms))
+        error = "BUSY";
+    }
   } else if (error == nullptr && operation == BluetoothOperation::Pause) {
     if (match_config_.game_mode != GameModeType::DATA_DOWNLOAD) error = "MODE";
     else {
@@ -307,28 +319,33 @@ void App::updateBluetooth(const uint32_t now_ms) {
   snapshot.locked = match_config_.organizer_present || match_config_.config_locked;
   snapshot.capture_state = game_logic_.localStatus().state;
   snapshot.mission = &download_mission_;
+  snapshot.now_ms = now_ms;
+  snapshot.display_ready = display_manager_.available();
+  snapshot.mode = match_config_.game_mode;
+  snapshot.input_stage = static_cast<uint8_t>(mission_input_.stage());
   const bool include_config = operation == BluetoothOperation::Get || operation == BluetoothOperation::Set;
   const size_t length = encodeBluetoothReply(bluetooth_.responseBuffer(),
       config::bluetooth::kMaxFrameBytes + 1, bluetooth_command_, error,
       include_config && error == nullptr ? &runtime_settings_ : nullptr,
       operation != BluetoothOperation::Auth && error == nullptr ? &snapshot : nullptr);
   bluetooth_.sendResponse(length);
-  if (config::flags::kEnableSerialLog && operation != BluetoothOperation::Get) {
+  if (config::flags::kEnableSerialLog && operation != BluetoothOperation::Get && operation != BluetoothOperation::Status) {
     Serial.printf("[BT] command=%u %s\n", static_cast<unsigned>(operation), error ? error : "OK");
   }
 }
 
 void App::logMissionChanges(const uint32_t now_ms) {
   const auto& status = download_mission_.status();
+  auto& logged = logged_mission_states_[static_cast<uint8_t>(download_mission_.army())];
   for (uint8_t i = 0; i < status.point_count; ++i) {
-    if (logged_mission_states_[i] == status.points[i].state) continue;
-    logged_mission_states_[i] = status.points[i].state;
+    if (logged[i] == status.points[i].state) continue;
+    logged[i] = status.points[i].state;
     if (config::flags::kEnableSerialLog) {
       const char* text = status.points[i].state == MissionPointState::Downloading ? "DESCARGANDO"
                          : status.points[i].state == MissionPointState::Paused ? "PAUSADO"
                          : status.points[i].state == MissionPointState::Complete ? "COMPLETO" : "PENDIENTE";
-      Serial.printf("[MISSION] t=%lu P%u %s restante=%lu ms\n",
-                    static_cast<unsigned long>(now_ms), i + 1U, text,
+      Serial.printf("[MISSION] t=%lu %s P%u %s restante=%lu ms\n",
+                    static_cast<unsigned long>(now_ms), missionArmyCode(download_mission_.army()), i + 1U, text,
                     static_cast<unsigned long>(download_mission_.remainingMs(i)));
     }
   }
@@ -369,8 +386,11 @@ void App::runMissionLoop(const uint32_t now_ms) {
       return;
     }
   }
-  if (physical.red_edge_pressed) mission_input_.cancel(download_mission_, now_ms);
-  else if (physical.blue_edge_pressed) mission_input_.open(download_mission_, now_ms);
+  // Mantener el boton propio no bloquea una pulsacion rival, incluso con ambos activos.
+  if (physical.blue_edge_pressed)
+    mission_input_.onArmyButton(MissionArmy::USA, download_mission_, now_ms);
+  if (physical.red_edge_pressed)
+    mission_input_.onArmyButton(MissionArmy::ESP, download_mission_, now_ms);
   download_mission_.update(now_ms);
   logMissionChanges(now_ms);
   control_inputs_.clearEdges();
