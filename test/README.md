@@ -1,5 +1,42 @@
 # Tests
 
+Carga del nodo 1 del 2026-10-16: `node1_mission` compilado e instalado en COM9
+con hash verificado, usando `.pio/build-node1-blink` para aislar el directorio de
+compilacion. Arranque con cuatro ubicaciones NVS, Bluetooth READY y sin brownouts
+durante 15 segundos. Usa la logica de luces ya cubierta por los 70 casos nativos;
+el usuario confirma visualmente el parpadeo durante descarga en esta unidad.
+La finalizacion fisica de 15 minutos sigue pendiente de observacion.
+Logs: `.pio/node1-blink-isolated-upload.log` y `.pio/node1-blink-boot.log`.
+
+Actualizacion de parpadeo y credenciales del 2026-10-16: 70/70 casos aprobados.
+Se prueban las dos fases de HAL, luz fija al completar cada ubicacion, pausa del
+siguiente destino sin heredar la luz fija, indicacion por bando y rollover.
+Los defaults de campo usan las nuevas coordenadas/claves y C. Mando.; los tests
+del contrato de persistencia conservan una fixture DEMO explicita. Compilaron los
+perfiles normal y USB y el USB se cargo en COM9 con hash verificado. Arranque
+con datos de campo, USA fijo, Bluetooth desactivado y 15 s sin brownout. La
+finalizacion fisica de 15 minutos no se da por realizada.
+Logs: `.pio/node2-blink-*.log`.
+
+Validacion de nombres y luces del 2026-10-16: 68/68 tests nativos aprobados.
+La prueba integra el motor de descarga, formulario y HAL GPIO simulada para
+ambos bandos: credenciales incorrectas, descarga, boton propio, pausa rival,
+reanudar, abrir formulario, cancelar, completar y reset. Tambien comprueba
+Oficina/Bunker/Centro de mando en LCD manteniendo autenticacion numerica.
+Ambos perfiles de mision compilaron y el perfil USB se instalo en COM9 con hash
+verificado, nombres correctos y 15 segundos sin brownout. El usuario confirmo
+la luz azul encendida en descarga de Oficina y apagada al pausar; Serial registro
+la descarga, boton propio sin interrupcion y pausa rival con tiempo conservado.
+La finalizacion fisica de 15 minutos y el grupo rojo siguen pendientes.
+Logs: `.pio/node2-lights-*.log`.
+
+Validacion de bando fijo del 2026-10-16: 66/66 casos nativos aprobados,
+`node2_mission` y `node2_mission_usb` compilados. El perfil USB se cargo en COM9
+con hash verificado: un solo arranque y cero brownouts durante 30 segundos,
+Bluetooth desactivado y USA fijo. No valida entradas ni descarga fisica completa.
+Logs: `.pio/node2-usb-native.log`, `.pio/node2-usb-build.log`,
+`.pio/node2-usb-upload.log` y `.pio/node2-usb-boot.log`.
+
 ## Entornos
 
 La app dispone ademas de seis tests JUnit del contrato y validacion en
@@ -8,6 +45,11 @@ La app dispone ademas de seis tests JUnit del contrato y validacion en
 
 - `native_test`: pruebas del nucleo portable y de botones, teclado, luces, zumbadores y arbitraje SPI en PC. La HAL se compila contra dobles de Arduino/SPI en `test/support`, exclusivos de este entorno; no requiere placa ESP32.
 - `node1_selftest`: prueba embebida de bring-up para bancada con hardware real.
+- `node2_selftest`: mismo diagnostico con ID 2 / BRAVO para el segundo maletin.
+- `node2_mission`: perfil DATA del segundo maletin; [instalacion y prueba](../docs/second-case.md).
+- `node2_mission_usb`: DATA con USA fijo y Bluetooth desactivado. Los tests de
+  mision verifican entrada directa, ambos valores de bando fijo, rechazo del
+  bando contrario, pausa/reanudacion, backspace, clave incorrecta y vuelta al selector normal.
 - `node1_mission`: perfil del maletin, arranque directo en `DATA` con datos DEMO; prueba fisica en [scripted-mission.md](../docs/scripted-mission.md).
 - pruebas manuales de integracion siguiendo [bringup-plan.md](/c:/Users/erick/Documents/IOP_Dominion/docs/bringup-plan.md).
 
@@ -68,10 +110,10 @@ Ejecutar tests nativos:
 pio test -e native_test
 ```
 
-Despues, compilar los cinco perfiles del cableado comun:
+Despues, compilar los ocho perfiles del cableado comun:
 
 ```bash
-pio run -e node1_mission -e node1 -e node2 -e node3 -e node1_selftest
+pio run -e node1_mission -e node1 -e node2 -e node2_mission -e node2_mission_usb -e node2_selftest -e node3 -e node1_selftest
 ```
 
 Si Windows tiene dos instalaciones de PlatformIO, usar un unico Core para ambas
@@ -82,7 +124,7 @@ Para evitar interferencias con artefactos del IDE, la validacion puede usar:
 $env:PATH = (Join-Path $env:USERPROFILE '.platformio\penv\Scripts') + ';' + $env:PATH
 $env:PLATFORMIO_BUILD_DIR = '.pio/build-wiring'
 pio test -e native_test
-pio run -e node1_mission -e node1 -e node2 -e node3 -e node1_selftest
+pio run -e node1_mission -e node1 -e node2 -e node2_mission -e node2_mission_usb -e node2_selftest -e node3 -e node1_selftest
 ```
 
 Estos ajustes afectan solo a la consola actual; los binarios quedan en

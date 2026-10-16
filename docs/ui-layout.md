@@ -1,5 +1,22 @@
 # UI Layout
 
+Los tres destinos de campo por defecto son Oficina, Bunker y C. Mando.
+La LCD abrevia los nombres en el resumen; en descarga y clave se muestran
+completos. La autenticacion sigue usando coordenadas numericas y clave.
+La luz del bando activo parpadea al descargar y queda fija al completar cada
+ubicacion. Pausa/formulario/servicio la apagan. Nombres guardados en NVS
+prevalecen sobre defaults de compilacion. Datos actuales en [guia](scripted-mission.md).
+
+## Variante de un solo bando
+
+`node2_mission_usb` arranca con USA fijo en el formulario de coordenadas y sin
+Bluetooth. Omite la pantalla de eleccion de ejercito en todos los intentos:
+P1 DEMO se introduce como `101#1111#`. Tras iniciar o pausar vuelve al resumen
+USA; una cifra abre coordenadas conservando esa primera cifra. `*` con
+coordenadas vacias vuelve al resumen. La pantalla de descarga y la cancelacion
+por rojo conservan su comportamiento. Los perfiles normales mantienen el selector
+USA/ESP. No cambia el layout 128x64 ni la asignacion de teclas.
+
 ## Restriccion de pantalla
 
 - 128x64

@@ -1,5 +1,16 @@
 # Match Configuration
 
+Defaults DATA: Oficina, Bunker y C. Mando. con las coordenadas/clave de campo
+de `kFieldMission`; `kDemoMission` queda para pruebas. NVS conserva prioridad.
+La luz de descarga parpadea y queda fija al completar cada ubicacion. Se deriva
+del progreso y no agrega campos al modelo de partida ni al protocolo.
+
+En `node2_mission_usb`, `IOP_MISSION_FIXED_ARMY=1` fuerza DATA en los ajustes
+de ejecucion tras leer NVS, sin persistir esa sustitucion. Coordenadas, claves,
+nombres y duracion guardados conservan prioridad. El bando fijo es configuracion
+local de `node_config.h`; no anade campos a `MatchConfig`, NVS o payload LoRa.
+Los perfiles normales conservan la prioridad del modo NVS.
+
 ## Modelo
 
 `MatchConfig` describe una partida localmente calculable y distribuible:

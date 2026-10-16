@@ -32,6 +32,7 @@ bool validDisplayName(const char* name, const size_t max_length) {
 
 bool DownloadMission::begin(const DownloadMissionConfig& config) {
   for (auto& status : army_status_) status = DownloadMissionStatus{};
+  for (auto& light : completed_light_) light = false;
   army_ = MissionArmy::USA;
   config_ = DownloadMissionConfig{};
   last_update_ms_ = 0;
@@ -60,6 +61,21 @@ bool DownloadMission::begin(const DownloadMissionConfig& config) {
   return true;
 }
 
+OutputFrame DownloadMission::buildOutputFrame() const {
+  OutputFrame frame{};
+  const auto& current = status();
+  if (!current.configured) return frame;
+  if (current.active_point < current.point_count &&
+      current.points[current.active_point].state == MissionPointState::Downloading) {
+    frame.blue_area_light_blink = army_ == MissionArmy::USA;
+    frame.red_area_light_blink = army_ == MissionArmy::ESP;
+  } else if (completed_light_[static_cast<uint8_t>(army_)]) {
+    frame.blue_area_light_on = army_ == MissionArmy::USA;
+    frame.red_area_light_on = army_ == MissionArmy::ESP;
+  }
+  return frame;
+}
+
 bool DownloadMission::update(const uint32_t now_ms) {
   auto& current = army_status_[static_cast<uint8_t>(army_)];
   if (current.active_point == kNoMissionPoint) return false;
@@ -71,6 +87,7 @@ bool DownloadMission::update(const uint32_t now_ms) {
     point.elapsed_ms = current.duration_ms;
     point.state = MissionPointState::Complete;
     current.active_point = kNoMissionPoint;
+    completed_light_[static_cast<uint8_t>(army_)] = true;
     return true;
   }
   point.elapsed_ms += delta_ms;
@@ -115,6 +132,7 @@ MissionStartResult DownloadMission::start(const char* coordinates, const char* p
   pause(now_ms);
   const bool resumed = current.points[index].state == MissionPointState::Paused;
   current.points[index].state = MissionPointState::Downloading;
+  completed_light_[static_cast<uint8_t>(army_)] = false;
   current.active_point = index;
   last_update_ms_ = now_ms;
   return resumed ? MissionStartResult::Resumed : MissionStartResult::Started;

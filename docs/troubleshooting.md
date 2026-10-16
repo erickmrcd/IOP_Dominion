@@ -1,5 +1,53 @@
 # Diagnostico del hardware montado
 
+## Segundo maletin
+
+Con `node2_mission_usb`, Bluetooth esta desactivado por compilacion: `[BT] DISABLED`
+es el resultado esperado y el equipo no aparece en Android. La mision arranca
+con USA fijo; escribir coordenadas/clave directamente (`40825557#7971#` para Oficina).
+`node2_mission` recupera Bluetooth y el selector USA/ESP. El perfil sin Bluetooth
+mantiene el detector de brownout y no demuestra por si solo que la alimentacion
+o la radio externa esten validadas.
+
+Prueba del 2026-10-16: el usuario comunica 3.25 V con LCD desconectado. Tras
+instalar `node2_mission_usb` con hash verificado, la captura de 30 segundos muestra
+un solo arranque, USA fijo, Bluetooth DISABLED y cero brownouts. Con Bluetooth
+activo la captura previa registraba 11 brownouts en 20 segundos. Esto confirma
+el arranque estable observado del perfil sin Bluetooth; la medida de multimetro
+no caracteriza los transitorios ni identifica la causa electrica concreta.
+Registro: `.pio/node2-usb-boot.log`.
+
+Usar `node2_selftest` para diagnostico y `node2_mission` para DATA. Si aparece
+`IOP-Dominion-1`, revisar el entorno seleccionado: el default sigue siendo el
+primer maletin. El segundo anuncia `IOP-Dominion-2`; self-test no inicia Bluetooth,
+tampoco al salir con `0`. Una configuracion NVS valida prevalece sobre el perfil.
+Consultar [carga y pruebas del segundo maletin](second-case.md), incluida la
+comprobacion de R2/GPIO33 y driver de BUZZER_2 desconectado. El montaje de una
+segunda unidad no implica que LCD, entradas o radio esten validados fisicamente.
+
+## Reinicios por brownout en el segundo maletin
+
+El 2026-10-16 se cargo `node2_mission` en COM9 con hash verificado. El arranque
+confirmo `scripted-live-3` y tres destinos DEMO de 900000 ms, pero registro
+reinicios repetidos con `Brownout detector was triggered`, sin anuncio Bluetooth
+READY. Esto indica deteccion de baja tension; falta medir el rail para determinar
+la causa concreta. Probar cable USB de datos conocido y conexion directa al PC,
+con bateria/cargas desconectadas, y revisar alimentacion de 3.3 V y masa. No
+deshabilitar la proteccion ni cambiar GPIO para ocultar el fallo.
+
+El mismo registro muestra `BOOT BUTTON_BLUE=1 BUTTON_RED=1`: confirmar controles
+sueltos y comprobar contactos NO a GND/pull-ups GPIO36/39 si siguen activos.
+La carga esta verificada; el funcionamiento estable y Bluetooth quedan pendientes.
+Logs locales: `.pio/node2-upload-manual.log` y `.pio/node2-boot-validation.log`.
+
+Comparacion posterior: `node2_selftest` permanecio 20 segundos sin brownouts;
+LoRa init dio FAIL y la pantalla no se verifico visualmente. Tras restaurar
+`node2_mission` con hash verificado, se registraron 11 brownouts en 20 segundos
+sin Bluetooth READY y con botones sueltos. Esto acota el fallo al arranque del
+runtime, cerca del inicio de Bluetooth, sin demostrar la causa electrica. No
+se deshabilito el detector ni se cambiaron pines. Si los perifericos estan
+desconectados, LoRa FAIL no demuestra una averia del modulo.
+
 ## App Android y Bluetooth
 
 Emparejar `IOP-Dominion-<id>` desde ajustes Android y conceder dispositivos cercanos
@@ -93,6 +141,15 @@ La foto `WhatsApp Image 2026-10-11 at 11.58.26.jpeg` muestra dos reles `SRD-12VD
 
 ## Luz o zumbador no responde
 
+En DATA, la luz del bando activo parpadea con credenciales validas y descarga
+en curso; queda fija al completar cada ubicacion. Pausa, formulario y servicio
+la apagan. USA usa GPIO16
+y ESP GPIO17, siempre como senales a MOSFET/driver externo. El perfil USB fija
+USA: `40825557#7971#` debe descargar Oficina y pedir parpadeo azul. El log DESCARGANDO
+confirma la logica, no que la lampara tenga alimentacion. Comprobar tension
+nominal de lamparas, alimentacion del modulo de rele, masa e interfaz logica;
+no conectar cargas directamente a GPIO o 3V3. El buzzer sigue apagado en DATA.
+
 El usuario confirmo el 2026-10-11 que los reles controlan luces y buzzer. La lectura de los pulsadores funciona por USB con sus contactos NO a GND del ESP32, independientemente de la alimentacion de bobinas y cargas. El firmware pide luces y buzzer apagados en NEUTRAL_IDLE; durante captura o neutralizacion hace parpadear el grupo correspondiente y pulsa el buzzer; en SIGN mantiene el buzzer durante la senal y en BOWN/ROWN deja fija la luz del propietario con buzzer apagado. ERROR_OR_DEGRADED_MODE hace parpadear ambos grupos y pulsa el buzzer. La ultima captura observada termino en ROWN, por lo que pide el grupo rojo encendido; esto no demuestra que el rele o la carga tengan alimentacion. La polaridad de salida configurada sigue siendo ActiveHigh, pendiente de medida en el modulo real. BUZZER_2 permanece deshabilitado.
 
 Los comandos de self-test `7`/`8`/`9` dan pulsos de 150 ms a GPIO16/17/25 respectivamente. `10` muestra BUZZER_2 DISABLED y no activa salida: GPIO33 esta reservado a R2. Medir primero la senal logica. Revisar polaridad individual de cada driver en `hardware_config.h`, masa comun, alimentacion externa y MOSFET/driver. No conectar carga de potencia directamente al ESP32.
@@ -117,10 +174,11 @@ La captura local depende de botones y temporizadores de `game_logic`, no de mens
 
 ## Mision `DATA`: formulario o reloj no avanza
 
-- Confirmar perfil `node1_mission` o seleccionar `DATA`. Las coordenadas/clave
-  actuales son DEMO: `101/1111`, `202/2222`, `303/3333`.
+- Confirmar perfil de mision o seleccionar `DATA`. Defaults actuales:
+  Oficina `40825557/7971`, Bunker `40835556/3782`, C. Mando. `40885555/7219`.
 - Antes de coordenadas, elegir `1 USA` azul o `2 ESP` rojo y confirmar con `#`.
-  Ejemplo P1/USA: `1#101#1111#`; P1/ESP: `2#101#1111#`.
+  Ejemplo Oficina/USA: `1#40825557#7971#`; ESP: `2#40825557#7971#`.
+  En `node2_mission_usb` omitir bando: `40825557#7971#`.
 - El pulsador propio no actua: rojo cancela USA y azul cancela ESP. La cancelacion
   deja pausado el mismo tiempo; reanudar con ejercito, coordenadas y clave. Si el
   otro bando muestra tiempo completo, es su progreso independiente, no un borrado.

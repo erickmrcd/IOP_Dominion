@@ -3,23 +3,37 @@
 namespace iop {
 
 void MissionInput::begin() {
+  fixed_army_ = false;
+  resetForm();
+}
+
+void MissionInput::begin(const MissionArmy fixed_army) {
+  fixed_army_ = true;
+  fixed_army_value_ = fixed_army;
+  resetForm();
+}
+
+void MissionInput::resetForm() {
   stage_ = MissionInputStage::Overview;
   notice_ = MissionNotice::None;
   coordinate_length_ = password_length_ = 0;
   coordinates_[0] = password_[0] = '\0';
   selected_point_ = kNoMissionPoint;
-  army_choice_ = '\0';
+  army_choice_ = fixed_army_ ? (fixed_army_value_ == MissionArmy::USA ? '1' : '2') : '\0';
 }
 
 void MissionInput::open(DownloadMission& mission, const uint32_t now_ms) {
   mission.pause(now_ms);
-  begin();
-  stage_ = MissionInputStage::Army;
+  resetForm();
+  if (fixed_army_) {
+    mission.selectArmy(fixed_army_value_, now_ms);
+    stage_ = MissionInputStage::Coordinates;
+  } else stage_ = MissionInputStage::Army;
 }
 
 void MissionInput::cancel(DownloadMission& mission, const uint32_t now_ms) {
   const bool paused = mission.pause(now_ms);
-  begin();
+  resetForm();
   if (paused) notice_ = MissionNotice::Paused;
 }
 
@@ -45,7 +59,7 @@ void MissionInput::onKey(const char key, DownloadMission& mission, const uint32_
   }
   if (key == '*') {
     if (stage_ == MissionInputStage::Overview) { cancel(mission, now_ms); return; }
-    if (stage_ == MissionInputStage::Army) { begin(); return; }
+    if (stage_ == MissionInputStage::Army) { resetForm(); return; }
     char* buffer = stage_ == MissionInputStage::Coordinates ? coordinates_ : password_;
     uint8_t& length = stage_ == MissionInputStage::Coordinates ? coordinate_length_ : password_length_;
     notice_ = MissionNotice::None;
@@ -54,8 +68,11 @@ void MissionInput::onKey(const char key, DownloadMission& mission, const uint32_
       stage_ = MissionInputStage::Coordinates;
       selected_point_ = kNoMissionPoint;
     } else {
-      stage_ = MissionInputStage::Army;
-      army_choice_ = '\0';
+      if (fixed_army_) resetForm();
+      else {
+        stage_ = MissionInputStage::Army;
+        army_choice_ = '\0';
+      }
     }
     return;
   }
@@ -87,7 +104,7 @@ void MissionInput::onKey(const char key, DownloadMission& mission, const uint32_
     notice_ = MissionNotice::InvalidPassword;
     return;
   }
-  begin();
+  resetForm();
   if (result == MissionStartResult::AlreadyComplete) notice_ = MissionNotice::AlreadyComplete;
   else if (result == MissionStartResult::Resumed) notice_ = MissionNotice::Resumed;
   else if (result == MissionStartResult::Started || result == MissionStartResult::AlreadyRunning)
@@ -98,15 +115,16 @@ void MissionInput::onKey(const char key, DownloadMission& mission, const uint32_
 void MissionInput::onArmyButton(const MissionArmy pressing_army, DownloadMission& mission,
                                const uint32_t now_ms) {
   if (!mission.interrupt(pressing_army, now_ms)) return;
-  begin();
+  resetForm();
   notice_ = MissionNotice::Interrupted;
 }
 
 bool MissionInput::prepareArmy(const MissionArmy army, DownloadMission& mission,
                                const uint32_t now_ms) {
+  if (fixed_army_ && army != fixed_army_value_) return false;
   if (mission.status().active_point != kNoMissionPoint || !mission.selectArmy(army, now_ms))
     return false;
-  begin();
+  resetForm();
   army_choice_ = army == MissionArmy::USA ? '1' : '2';
   stage_ = MissionInputStage::Coordinates;
   return true;

@@ -1,5 +1,10 @@
 # Game Modes
 
+El perfil de prueba `node2_mission_usb` ejecuta el modo existente DATA con USA
+fijo y Bluetooth desactivado. Omite solo la eleccion local de bando; conserva
+coordenadas/clave, tiempos y pausa por rival. No incorpora un modo de radio nuevo.
+Ver [guia del segundo maletin](second-case.md).
+
 ## Principio
 
 Los modos de juego viven en `src/core/game_mode_engine.*`. No pertenecen a `state_machine`.
@@ -77,7 +82,9 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 - completar todas las ubicaciones cierra la mision para el ejercito seleccionado
 - sin tickets, superioridad ni victoria territorial; todos completados es el cierre local
 - reloj independiente de snapshots remotos; nodos no capturables ni contribuyentes territoriales
-- luces/buzzer logicamente apagados; LoRa sigue publicando salud/configuracion
+- luz del bando activo parpadeando durante descarga, fija al completar cada
+  ubicacion; pausa/formulario/servicio la apagan; buzzer apagado y LoRa sigue
+  publicando salud/configuracion
 - cantidad de ubicaciones configurable por nodo, independiente de dispositivos de red
 - perfil por defecto `node1_mission`; [guia de mision](scripted-mission.md)
 

@@ -2,6 +2,104 @@
 
 `feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
+## Actualizar la mision del nodo 1
+
+Usar `node1_mission` para ID 1 / ALFA, con Bluetooth `IOP-Dominion-1`. La luz
+del bando que descarga parpadea y queda fija al completar cada ubicacion;
+pausa, formulario y servicio la apagan. Las ubicaciones y claves guardadas en
+NVS conservan prioridad sobre los defaults de campo del codigo.
+
+```powershell
+pio run -e node1_mission -t upload --upload-port COM9
+```
+
+COM9 es el puerto observado en la prueba; comprobarlo con `pio device list`.
+Mantiene Bluetooth y el selector USA/ESP del nodo 1. El perfil sin Bluetooth
+y USA fijo del segundo maletin se describe a continuacion.
+
+## Instalar y probar el segundo maletin
+
+**Prueba actual sin Bluetooth:** usar `node2_mission_usb`. Arranca directamente
+en DATA con **USA/azul fijo**, en el formulario de coordenadas. Para Oficina
+introducir **`40825557#7971#`**, sin `1#`/`2#`. Rojo pausa y la misma secuencia reanuda.
+Serial muestra `[BT] DISABLED`; no aparece en Android. Este perfil fuerza DATA
+solo en RAM y conserva las credenciales/duracion guardadas en NVS, si existen.
+
+```powershell
+pio run -e node2_mission_usb -t upload --upload-port COM7
+```
+
+COM7 es un ejemplo; identificar el puerto real con `pio device list`. El perfil
+normal descrito a continuacion conserva Bluetooth y la eleccion de ambos bandos.
+
+Destinos de campo actuales:
+
+| Punto | Lugar | Secuencia con USA fijo |
+| --- | --- | --- |
+| P1 | Oficina | `40825557#7971#` |
+| P2 | Bunker | `40835556#3782#` |
+| P3 | C. Mando. | `40885555#7219#` |
+
+Durante una descarga, la luz del bando activo parpadea (350 ms encendida y
+350 ms apagada). Al completar cada ubicacion queda fija. Pausa, formulario o
+servicio la apagan; la siguiente descarga vuelve a parpadear. Con USA fijo se
+activa el grupo azul (GPIO16 hacia el driver); el rojo queda apagado. Las lamparas
+requieren su alimentacion nominal y rele/MOSFET/driver externo. El firmware no
+las alimenta desde 3V3. El zumbador permanece apagado.
+
+El segundo maletin usa **ID 2 / BRAVO** y Bluetooth **IOP-Dominion-2**. Cargar
+`node2_selftest` para comprobar el montaje y `node2_mission` para la mision DATA.
+El primer maletin conserva ID 1; no cargarle estos perfiles.
+
+1. Abrir esta carpeta en VS Code con PlatformIO IDE. Ejecutar los comandos desde
+   **PlatformIO: Open Core CLI**. La primera compilacion necesita Internet.
+2. Verificar el [pinout comun](docs/pinout.md): R2=GPIO33, C3=GPIO32 y driver de
+   BUZZER_2 desconectado de GPIO33. Conservar pull-ups externos de 10 kohm a 3.3 V
+   en GPIO34/35/36/39 y masa comun. Las cargas usan MOSFET o driver externo.
+3. Conectar antena al RA-02 antes del firmware operativo, que transmite
+   automaticamente. Empezar por USB de datos, con bateria/cargas desconectadas.
+   Identificar el puerto CP2102 con `pio device list`; COM7 es solo ejemplo:
+
+   ```powershell
+   pio run -e node2_selftest
+   pio run -e node2_selftest -t upload --upload-port COM7
+   pio device monitor --port COM7 --baud 115200 --echo --eol LF
+   ```
+
+4. Pulsar EN/RESET. Enviar numeros y Enter por Serial: `3` comprueba LCD,
+   `4`/`5` pulsadores, `6` teclado y `11` LoRa. Pulsar y soltar las doce teclas
+   una a una: cada accion debe producir solo su pareja `PRESSED`/`RELEASED`.
+   Seguir la [prueba completa de bancada](docs/second-case.md) para las salidas y RX.
+5. Cerrar monitor con Ctrl+C y cargar la mision:
+
+   ```powershell
+   pio run -e node2_mission
+   pio run -e node2_mission -t upload --upload-port COM7
+   pio device monitor --port COM7 --baud 115200
+   ```
+
+6. Tras EN/RESET, comprobar `[FW] scripted-live-3`,
+   `[INPUT] BOOT BUTTON_BLUE=0 BUTTON_RED=0` y
+   `[BT] IOP-Dominion-2 READY CONFIG=DEFAULT` (o `CONFIG=NVS`). Sin ajustes
+   guardados, arranca DATA con tres puntos de 15 minutos.
+7. En el teclado introducir `1#40825557#7971#`: USA comienza P1. Azul no interrumpe;
+   rojo pausa conservando el tiempo. Repetir la secuencia reanuda. Probar
+   `2#40825557#7971#`: ESP tiene progreso independiente y azul lo pausa.
+   En DATA la luz parpadea al descargar y queda fija al completar cada lugar; buzzer apagado.
+
+Para configurar desde Android, emparejar **IOP-Dominion-2** y abrir
+[Dominion Control](android/DominionControl/README.md), con codigo inicial
+**246810** si no se ha cambiado. Elegir Guionizada y guardar si NVS conserva
+otro modo. La configuracion del primer maletin no se copia automaticamente:
+preparar cada unidad. Guardar reinicia progreso; apagar tambien lo borra, pero
+conserva configuracion. Comprobar los ajustes del evento antes de usarlo.
+
+`default_envs` sigue siendo `node1_mission`: en Project Tasks elegir explicitamente
+**node2_selftest** o **node2_mission**; en terminal usar siempre `-e`.
+Los binarios quedan en `.pio/build/<entorno>/firmware.bin`. Para captura territorial
+usar `node2` (default ESC), teniendo en cuenta la prioridad de NVS.
+[Instalacion, pruebas y fallos habituales](docs/second-case.md).
+
 ## Objetivo de la rama
 
 La rama concentra el firmware operativo de los puntos de juego:
@@ -84,11 +182,11 @@ coordenadas/clave. El pulsador rival pausa conservando el progreso de ese ejerci
 y posicion; el propio no interrumpe. La pantalla alterna cuenta atras/barra simulada
 cada cuatro segundos. La app permite preparar el bando, editar los nombres
 operativos (USOCOM/MOE por defecto), poner nombre a cada lugar (Oficina, Iglesia,
-Centro de mando) y consultar ambos progresos cada 500 ms.
-`#` confirma y `*` borra o pausa desde el resumen. Luces y zumbador
-permanecen logicamente apagados. El progreso se pierde al reiniciar y no se
+C. Mando.) y consultar ambos progresos cada 500 ms.
+`#` confirma y `*` borra o pausa desde el resumen. La luz del bando activo se
+enciende con parpadeo al descargar y queda fija al completar cada lugar; el zumbador permanece apagado. El progreso se pierde al reiniciar y no se
 transmite por radio. Los receptores del modo nuevo deben aceptar `game_mode=5`;
-los modos anteriores conservan su contrato. Cambiar los datos DEMO antes del evento.
+los modos anteriores conservan su contrato. Comprobar los datos del evento antes de usarlo.
 
 - `src/app/`: arranque, runtime, selector local y self-test
 - `src/board/`: bring-up fisico y autotest
@@ -112,6 +210,9 @@ Entornos operativos de la rama:
 - `node1_mission` (por defecto en PlatformIO; arranca en `DATA`)
 - `node1`
 - `node2`
+- `node2_mission` (segundo maletin; arranca en `DATA` sin configuracion NVS)
+- `node2_mission_usb` (segundo maletin; DATA, USA fijo y Bluetooth desactivado)
+- `node2_selftest` (diagnostico del segundo maletin)
 - `node3`
 - `node1_selftest`
 - `native_test`
@@ -122,6 +223,9 @@ Comandos habituales:
 pio run -e node1_mission
 pio run -e node1
 pio run -e node2
+pio run -e node2_mission
+pio run -e node2_mission_usb
+pio run -e node2_selftest
 pio run -e node3
 pio run -e node1_selftest
 pio test -e native_test

@@ -6,12 +6,15 @@
 #include <initializer_list>
 
 #include "config/mission_config.h"
+#include "config/game_config.h"
+#include "core/runtime_settings.h"
 #include "core/download_mission.h"
 #include "core/game_mode_engine.h"
 #include "core/local_mode_selector.h"
 #include "core/match_config.h"
 #include "core/protocol.h"
 #include "hal/keypad_manager.h"
+#include "hal/outputs.h"
 #include "ui/mission_input.h"
 #include "ui/screen_mission.h"
 
@@ -31,6 +34,195 @@ void checkScreen(const MissionScreen& screen) {
   for (const auto& row : screen.rows) TEST_ASSERT_LESS_OR_EQUAL_UINT32(16, strlen(row));
 }
 }  // namespace
+
+void test_download_lights_blink_then_stay_on_for_each_completed_location() {
+  for (const MissionArmy army : {MissionArmy::USA, MissionArmy::ESP}) {
+    DownloadMission mission;
+    MissionInput input;
+    Outputs outputs;
+    outputs.begin();
+    mission.begin(config::mission::kDemoMission);
+    input.begin(army);
+    input.prepareArmy(army, mission, 0);
+    // 0=apagado, 1=parpadeo, 2=fijo. Verificar ambas fases en la HAL real simulada.
+    auto checkLights = [&](uint8_t mode, uint32_t now) {
+      const OutputFrame frame = mission.buildOutputFrame();
+      TEST_ASSERT_EQUAL(mode == 1 && army == MissionArmy::USA, frame.blue_area_light_blink);
+      TEST_ASSERT_EQUAL(mode == 1 && army == MissionArmy::ESP, frame.red_area_light_blink);
+      TEST_ASSERT_EQUAL(mode == 2 && army == MissionArmy::USA, frame.blue_area_light_on);
+      TEST_ASSERT_EQUAL(mode == 2 && army == MissionArmy::ESP, frame.red_area_light_on);
+      const uint32_t interval = config::game::kAuxOutputBlinkIntervalMs;
+      const uint32_t phase_start = (now / (2U * interval)) * (2U * interval);
+      for (uint8_t phase = 0; phase < 2; ++phase) {
+        outputs.apply(frame, phase_start + phase * interval);
+        const bool lit = mode == 2 || (mode == 1 && phase == 0);
+        TEST_ASSERT_EQUAL(lit && army == MissionArmy::USA ? HIGH : LOW,
+                         fake_arduino::pins[16].level);
+        TEST_ASSERT_EQUAL(lit && army == MissionArmy::ESP ? HIGH : LOW,
+                         fake_arduino::pins[17].level);
+      }
+    };
+    checkLights(false, 0);
+    enter(input, mission, "101#0000#", 10);
+    checkLights(false, 100);
+    enter(input, mission, "1111#", 110);
+    checkLights(true, 120);
+    input.onArmyButton(army, mission, 200);
+    checkLights(true, 200);
+    input.onArmyButton(army == MissionArmy::USA ? MissionArmy::ESP : MissionArmy::USA,
+                      mission, 300);
+    checkLights(false, 300);
+    enter(input, mission, "101#1111#", 400);
+    checkLights(true, 410);
+    input.onKey('#', mission, 500);  // Abrir formulario pausa la descarga.
+    checkLights(false, 500);
+    input.cancel(mission, 600);  // Tambien representa entrada en servicio.
+    checkLights(false, 600);
+    enter(input, mission, "101#1111#", 700);
+    checkLights(true, 710);
+    mission.update(901000);
+    checkLights(2, 901000);
+    input.onArmyButton(army == MissionArmy::USA ? MissionArmy::ESP : MissionArmy::USA,
+                      mission, 901100);
+    checkLights(2, 901100);  // Una interrupcion tardia no apaga la finalizacion.
+    enter(input, mission, "202#2222#", 902000);
+    checkLights(1, 902010);
+    input.cancel(mission, 903000);
+    checkLights(0, 903000);  // La pausa del siguiente punto no hereda la luz fija.
+    mission.begin(config::mission::kDemoMission);
+    checkLights(false, 901001);
+    DownloadMissionConfig invalid{};
+    TEST_ASSERT_FALSE(mission.begin(invalid));
+    checkLights(false, 901002);
+  }
+}
+
+void test_field_defaults_use_requested_coordinates_passwords_and_short_name() {
+  RuntimeSettings settings;
+  buildDefaultRuntimeSettings(settings);
+  DownloadMission mission;
+  TEST_ASSERT_TRUE(mission.begin(settings.mission));
+  TEST_ASSERT_FALSE(mission.demoCredentials());
+  const char* names[] = {"Oficina", "Bunker", "C. Mando."};
+  const char* coordinates[] = {"40825557", "40835556", "40885555"};
+  const char* passwords[] = {"7971", "3782", "7219"};
+  MissionInput input;
+  input.begin(MissionArmy::USA);
+  for (uint8_t i = 0; i < 3; ++i) {
+    TEST_ASSERT_EQUAL_STRING(names[i], mission.pointName(i));
+    TEST_ASSERT_EQUAL_STRING(coordinates[i], mission.pointCoordinates(i));
+    TEST_ASSERT_EQUAL(MissionStartResult::InvalidPassword,
+                      mission.start(coordinates[i], "1111", 1000U * i));
+    char keys[40];
+    snprintf(keys, sizeof(keys), "%s#%s#", coordinates[i], passwords[i]);
+    enter(input, mission, keys, 1000U * i + 10);
+    TEST_ASSERT_EQUAL_UINT8(i, mission.status().active_point);
+    MissionScreen screen;
+    buildMissionScreen(mission, input, false, 1000U * i + 50, screen);
+    TEST_ASSERT_EQUAL_STRING(names[i], screen.rows[4]);
+    checkScreen(screen);
+    input.cancel(mission, 1000U * i + 100);
+  }
+  TEST_ASSERT_EQUAL_UINT8(kNoMissionPoint, mission.findPoint("101"));
+}
+
+void test_completed_light_is_per_army_and_survives_clock_wrap() {
+  auto config = config::mission::kDemoMission;
+  config.download_duration_ms = 1000;
+  DownloadMission mission;
+  mission.begin(config);
+  mission.selectArmy(MissionArmy::ESP, UINT32_MAX - 500U);
+  mission.start("101", "1111", UINT32_MAX - 500U);
+  TEST_ASSERT_TRUE(mission.buildOutputFrame().red_area_light_blink);
+  TEST_ASSERT_TRUE(mission.update(499));
+  TEST_ASSERT_TRUE(mission.buildOutputFrame().red_area_light_on);
+  TEST_ASSERT_FALSE(mission.buildOutputFrame().red_area_light_blink);
+  mission.selectArmy(MissionArmy::USA, 500);
+  TEST_ASSERT_FALSE(mission.buildOutputFrame().blue_area_light_on);
+  TEST_ASSERT_FALSE(mission.buildOutputFrame().red_area_light_on);
+  mission.selectArmy(MissionArmy::ESP, 501);
+  TEST_ASSERT_TRUE(mission.buildOutputFrame().red_area_light_on);
+  mission.begin(config);
+  TEST_ASSERT_FALSE(mission.buildOutputFrame().red_area_light_on);
+}
+
+void test_demo_location_names_are_visible_and_keep_numeric_credentials() {
+  DownloadMission mission;
+  MissionInput input;
+  mission.begin(config::mission::kDemoMission);
+  input.begin(MissionArmy::USA);
+  const char* names[] = {"Oficina", "Bunker", "Centro de mando"};
+  const char* keys[] = {"101#1111#", "202#2222#", "303#3333#"};
+  for (uint8_t i = 0; i < 3; ++i) {
+    TEST_ASSERT_EQUAL_STRING(names[i], mission.pointName(i));
+    TEST_ASSERT_EQUAL_UINT8(kNoMissionPoint, mission.findPoint(names[i]));
+    enter(input, mission, keys[i], 1000U * i);
+    MissionScreen screen;
+    buildMissionScreen(mission, input, true, 1000U * i + 10, screen);
+    TEST_ASSERT_EQUAL_STRING(names[i], screen.rows[4]);
+    checkScreen(screen);
+    input.cancel(mission, 1000U * i + 20);
+  }
+}
+
+void test_fixed_army_skips_choice_and_preserves_army_through_interrupt_and_resume() {
+  for (const MissionArmy army : {MissionArmy::USA, MissionArmy::ESP}) {
+    DownloadMission mission;
+    MissionInput input;
+    mission.begin(config::mission::kDemoMission);
+    input.begin(army);
+    TEST_ASSERT_TRUE(input.prepareArmy(army, mission, 0));
+    TEST_ASSERT_EQUAL(MissionInputStage::Coordinates, input.stage());
+    enter(input, mission, "101#1111#", 100);
+    TEST_ASSERT_EQUAL(army, mission.army());
+    TEST_ASSERT_EQUAL_UINT8(0, mission.status().active_point);
+    const MissionArmy rival = army == MissionArmy::USA ? MissionArmy::ESP : MissionArmy::USA;
+    input.onArmyButton(army, mission, 1000);
+    TEST_ASSERT_EQUAL_UINT8(0, mission.status().active_point);
+    input.onArmyButton(rival, mission, 10100);
+    TEST_ASSERT_EQUAL(MissionNotice::Interrupted, input.notice());
+    TEST_ASSERT_EQUAL(MissionInputStage::Overview, input.stage());
+    const uint32_t remaining = mission.remainingMs(0);
+    TEST_ASSERT_FALSE(input.prepareArmy(rival, mission, 15000));
+    enter(input, mission, "101#1111#", 20000);
+    TEST_ASSERT_EQUAL(MissionNotice::Resumed, input.notice());
+    TEST_ASSERT_EQUAL(army, mission.army());
+    TEST_ASSERT_EQUAL_UINT32(remaining, mission.remainingMs(0));
+    TEST_ASSERT_EQUAL(MissionPointState::Pending, mission.status(rival).points[0].state);
+    input.onKey('*', mission, 21000);
+    TEST_ASSERT_EQUAL(MissionNotice::Paused, input.notice());
+    enter(input, mission, "202#2222#", 22000);
+    TEST_ASSERT_EQUAL(army, mission.army());
+    TEST_ASSERT_EQUAL_UINT8(1, mission.status().active_point);
+  }
+}
+
+void test_fixed_army_backspace_retry_and_return_to_normal_selector() {
+  DownloadMission mission;
+  MissionInput input;
+  mission.begin(config::mission::kDemoMission);
+  input.begin(MissionArmy::USA);
+  TEST_ASSERT_TRUE(input.prepareArmy(MissionArmy::USA, mission, 0));
+  input.onKey('*', mission, 1);
+  TEST_ASSERT_EQUAL(MissionInputStage::Overview, input.stage());
+  input.onKey('2', mission, 2);
+  TEST_ASSERT_EQUAL(MissionInputStage::Coordinates, input.stage());
+  TEST_ASSERT_EQUAL_STRING("2", input.coordinates());
+  enter(input, mission, "**", 3);
+  TEST_ASSERT_EQUAL(MissionInputStage::Overview, input.stage());
+  enter(input, mission, "101#0000#", 100);
+  TEST_ASSERT_EQUAL(MissionNotice::InvalidPassword, input.notice());
+  TEST_ASSERT_EQUAL(MissionInputStage::Password, input.stage());
+  enter(input, mission, "1111#", 200);
+  TEST_ASSERT_EQUAL(MissionNotice::Started, input.notice());
+  input.cancel(mission, 300);
+  input.begin();
+  input.onKey('#', mission, 400);
+  TEST_ASSERT_EQUAL(MissionInputStage::Army, input.stage());
+  enter(input, mission, "2#101#1111#", 500);
+  TEST_ASSERT_EQUAL(MissionArmy::ESP, mission.army());
+  TEST_ASSERT_EQUAL_UINT8(0, mission.status().active_point);
+}
 
 void test_pause_visit_other_point_and_resume_exact_remaining_time() {
   DownloadMission mission;
@@ -170,7 +362,7 @@ void test_input_bounds_navigation_and_persistent_three_point_screen() {
   MissionScreen screen;
   buildMissionScreen(mission, input, false, 100, screen);
   checkScreen(screen);
-  for (uint8_t i = 0; i < 3; ++i) TEST_ASSERT_NOT_NULL(strstr(screen.rows[i + 1], "PEND 15:00"));
+  for (uint8_t i = 0; i < 3; ++i) TEST_ASSERT_NOT_NULL(strstr(screen.rows[i + 1], "P 15:00"));
   input.cancel(mission, 200);
   enter(input, mission, "1#303#3333333333333", 300);
   TEST_ASSERT_EQUAL_UINT8(kMissionPasswordLength, input.inputLength());
@@ -249,8 +441,8 @@ void test_screen_reports_completion_when_one_download_finishes() {
   TEST_ASSERT_TRUE(mission.update(900010));
   MissionScreen screen;
   buildMissionScreen(mission, input, true, 900010, screen);
-  TEST_ASSERT_NOT_NULL(strstr(screen.rows[1], "LIST [======]"));
-  TEST_ASSERT_NOT_NULL(strstr(screen.rows[2], "PEND [......]"));
+  TEST_ASSERT_NOT_NULL(strstr(screen.rows[1], "Oficina [======]"));
+  TEST_ASSERT_NOT_NULL(strstr(screen.rows[2], "Bunker [......]"));
   TEST_ASSERT_EQUAL_STRING("PUNTO COMPLETO", screen.rows[4]);
   enter(input, mission, "1#202#2222#", 900011);
   mission.update(1800021);
@@ -354,6 +546,7 @@ void test_eight_positions_show_countdown_and_their_own_simulated_bar_on_every_pa
   for (uint8_t i = 0; i < kMaxMissionPoints; ++i) {
     snprintf(config.points[i].coordinates, sizeof(config.points[i].coordinates), "%u", i + 1);
     strcpy(config.points[i].password, "1234");
+    config.points[i].name[0] = '\0';  // Probar etiquetas P1..P8 sin nombre personalizado.
   }
   DownloadMission mission;
   MissionInput input;
@@ -458,7 +651,7 @@ void test_active_download_shows_editable_unit_name_full_bar_and_countdown() {
   TEST_ASSERT_EQUAL_STRING("USOCOM ALFA", screen.rows[0]);
   TEST_ASSERT_EQUAL_STRING("DESCARGA DATOS", screen.rows[1]);
   TEST_ASSERT_EQUAL_STRING("[..............]", screen.rows[3]);
-  TEST_ASSERT_EQUAL_STRING("P1", screen.rows[4]);
+  TEST_ASSERT_EQUAL_STRING("Oficina", screen.rows[4]);
   mission.update(450010);
   buildMissionScreen(mission, input, true, 450010, screen);
   TEST_ASSERT_NOT_NULL(strstr(screen.rows[2], "50%"));
@@ -523,13 +716,21 @@ void test_location_name_is_visible_without_changing_coordinate_authentication() 
   TEST_ASSERT_EQUAL_UINT32(900000, mission.remainingMs(0));
   strcpy(config.points[0].name, "<Invalid>");
   TEST_ASSERT_FALSE(mission.begin(config));
-  TEST_ASSERT_TRUE(mission.begin(config::mission::kDemoMission));
+  config = config::mission::kDemoMission;
+  config.points[0].name[0] = '\0';
+  TEST_ASSERT_TRUE(mission.begin(config));
   TEST_ASSERT_EQUAL_STRING("P1", mission.pointName(0));
   TEST_ASSERT_EQUAL_STRING("", mission.pointName(kNoMissionPoint));
 }
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_download_lights_blink_then_stay_on_for_each_completed_location);
+  RUN_TEST(test_field_defaults_use_requested_coordinates_passwords_and_short_name);
+  RUN_TEST(test_completed_light_is_per_army_and_survives_clock_wrap);
+  RUN_TEST(test_demo_location_names_are_visible_and_keep_numeric_credentials);
+  RUN_TEST(test_fixed_army_skips_choice_and_preserves_army_through_interrupt_and_resume);
+  RUN_TEST(test_fixed_army_backspace_retry_and_return_to_normal_selector);
   RUN_TEST(test_location_name_is_visible_without_changing_coordinate_authentication);
   RUN_TEST(test_active_download_shows_editable_unit_name_full_bar_and_countdown);
   RUN_TEST(test_app_army_preparation_never_starts_or_interrupts_a_download);

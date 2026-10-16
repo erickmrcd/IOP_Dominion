@@ -17,6 +17,17 @@ viajar o introducir credenciales no descuenta. Completar satura el progreso y no
 permite reiniciar el punto. El reloj usa diferencias unsigned de `millis()` y
 soporta rollover. Reset devuelve todos a `Pending`, sin NVS ni persistencia.
 
+`download_mission` deriva un `OutputFrame` sin acceder a GPIO. En `Downloading`
+pide parpadeo del bando seleccionado; HAL alterna 350 ms encendido / 350 ms apagado.
+Al completar cada ubicacion conserva luz fija por bando en RAM. Iniciar otro
+destino borra esa indicacion y vuelve a parpadear; pausarlo apaga la luz aunque
+existieran otros destinos completados. Una interrupcion tardia no borra la
+finalizacion. Configuracion invalida y reset dejan ambas apagadas.
+Formularios y servicio fuerzan apagado desde app. Al cerrar un formulario puede
+volver la indicacion fija anterior si no se inicio otra descarga. Los drivers
+externos reciben el frame desde HAL y el zumbador permanece apagado. La duracion
+de descarga y la maquina territorial conservan sus tiempos.
+
 La maquina de captura no recibe acciones de mision. Sus tiempos por defecto
 se conservan, pero pueden configurarse desde el movil mediante `LocalGameParameters`.
 Snapshots de radio en mision anuncian neutral, sin owner ni progreso de captura.

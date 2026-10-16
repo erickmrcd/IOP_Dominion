@@ -13,6 +13,7 @@ enum class MissionNotice : uint8_t {
 class MissionInput {
  public:
   void begin();
+  void begin(MissionArmy fixed_army);
   void open(DownloadMission& mission, uint32_t now_ms);
   void cancel(DownloadMission& mission, uint32_t now_ms);
   void onKey(char key, DownloadMission& mission, uint32_t now_ms);
@@ -26,6 +27,9 @@ class MissionInput {
   char armyChoice() const;
 
  private:
+  void resetForm();
+  bool fixed_army_ = false;
+  MissionArmy fixed_army_value_ = MissionArmy::USA;
   MissionInputStage stage_ = MissionInputStage::Overview;
   MissionNotice notice_ = MissionNotice::None;
   char coordinates_[kMissionCoordinateLength + 1]{};

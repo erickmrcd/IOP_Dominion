@@ -19,7 +19,15 @@
 #define IOP_DEFAULT_DATA_DOWNLOAD 0
 #endif
 
+#ifndef IOP_MISSION_FIXED_ARMY
+#define IOP_MISSION_FIXED_ARMY 0
+#endif
+
 namespace iop::config::node {
+
+// 0: selector normal; 1: USA/azul; 2: ESP/rojo.
+static_assert(IOP_MISSION_FIXED_ARMY >= 0 && IOP_MISSION_FIXED_ARMY <= 2,
+              "IOP_MISSION_FIXED_ARMY must be 0, 1 or 2");
 
 struct DistributedRuntimeConfig {
   uint8_t protocol_version;
@@ -44,6 +52,7 @@ struct NodeRuntimeConfig {
   uint16_t total_tokens;
   GameModeType default_game_mode;
   const DownloadMissionConfig* download_mission;
+  uint8_t fixed_mission_army;
   uint8_t small_map_threshold;
   uint32_t superiority_hold_ms;
   uint32_t disable_warning_ms;
@@ -72,7 +81,8 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.total_tokens = game::kDefaultTotalTokens;
   config.default_game_mode = IOP_DEFAULT_DATA_DOWNLOAD ? GameModeType::DATA_DOWNLOAD
                                                       : GameModeType::ESCALATION;
-  config.download_mission = &mission::kDemoMission;
+  config.download_mission = &mission::kFieldMission;
+  config.fixed_mission_army = IOP_MISSION_FIXED_ARMY;
   config.small_map_threshold = game::kDefaultSmallMapThreshold;
   config.superiority_hold_ms = game::kDefaultEscalationSuperiorityHoldMs;
   config.disable_warning_ms = game::kDefaultEscalationWarningMs;

@@ -1,5 +1,14 @@
 # Topology
 
+Oficina, Bunker y C. Mando. son nombres de destinos DATA, no nuevos nodos.
+La luz del bando que descarga usa el grupo local existente y no replica progreso
+ni cambia la topologia de radio.
+
+`node2_mission_usb` conserva ID 2 / BRAVO y la topologia LoRa existente. El bando
+USA fijo es una opcion de interfaz local, no cambia identidades ni destinos del
+plano. Bluetooth desactivado no desactiva LoRa. Progreso y credenciales DATA
+siguen siendo locales al maletin. Ver [guia](second-case.md).
+
 ## Objetivo
 
 La topologia permite desacoplar:

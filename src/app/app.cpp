@@ -96,6 +96,9 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   }
   buildDefaultRuntimeSettings(runtime_settings_);
   settings_persisted_ = settings_storage_.load(runtime_settings_);
+  // El perfil de un solo bando fuerza DATA en RAM, sin reescribir ajustes NVS.
+  if (config::node::current().fixed_mission_army != 0)
+    runtime_settings_.mode = GameModeType::DATA_DOWNLOAD;
   game_logic_.begin(now_ms, runtime_settings_.local);
   game_logic_.setSubsystemHealth(display_ready, lora_ready, (!display_ready || !lora_ready), now_ms);
   game_logic_.setSelfTestActive(self_test_active, now_ms);
@@ -106,7 +109,7 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   match_config_.config_revision = runtime_settings_.revision;
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
-  mission_input_.begin();
+  initializeMissionInput(now_ms);
   for (auto& army : logged_mission_states_)
     for (auto& state : army) state = MissionPointState::Pending;
   if (config::flags::kEnableSerialLog) Serial.printf("[FW] %s\n", config::app::kFirmwareBuild);
@@ -115,6 +118,11 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
                   download_mission_.status().point_count,
                   static_cast<unsigned long>(download_mission_.status().duration_ms),
                   download_mission_.demoCredentials() ? "DEMO" : "configuradas");
+    if (config::node::current().fixed_mission_army != 0)
+      Serial.printf("[MISSION] BANDO FIJO %s; entrada directa de coordenadas\n",
+                    missionArmyCode(download_mission_.army()));
+    for (uint8_t i = 0; i < download_mission_.status().point_count; ++i)
+      Serial.printf("[MISSION] P%u %s\n", i + 1U, download_mission_.pointName(i));
   }
   distributed_state_.begin(config::node::current().node_id, match_config_,
                            config::flags::kEnableDistributedState, lora_ready, now_ms);
@@ -127,6 +135,8 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
       Serial.printf("[BT] IOP-Dominion-%u %s CONFIG=%s\n", config::node::current().node_id,
                     bluetooth_ready ? "READY" : "FAIL", settings_persisted_ ? "NVS" : "DEFAULT");
     }
+  } else if (!config::flags::kEnableBluetooth && config::flags::kEnableSerialLog) {
+    Serial.println("[BT] DISABLED");
   }
   mode_selector_gesture_latched_ = false;
   if (config::flags::kEnableLocalModeSelector && config::flags::kLocalModeSelectorAutostart &&
@@ -138,7 +148,8 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   }
 
   const bool mission_mode = match_config_.game_mode == GameModeType::DATA_DOWNLOAD;
-  outputs_.apply(mission_mode ? OutputFrame{} : game_logic_.buildOutputFrame(), now_ms);
+  outputs_.apply(mission_mode ? download_mission_.buildOutputFrame()
+                              : game_logic_.buildOutputFrame(), now_ms);
   buzzer_.setMode(mission_mode ? BuzzerMode::Off : game_logic_.buzzerMode());
   buzzer_.update(now_ms);
 
@@ -158,6 +169,17 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
                               distributed_state_.remoteStatusCount(), now_ms, true);
     }
   }
+}
+
+void App::initializeMissionInput(const uint32_t now_ms) {
+  const uint8_t fixed_army = config::node::current().fixed_mission_army;
+  if (fixed_army == 0) {
+    mission_input_.begin();
+    return;
+  }
+  const MissionArmy army = fixed_army == 1 ? MissionArmy::USA : MissionArmy::ESP;
+  mission_input_.begin(army);
+  mission_input_.prepareArmy(army, download_mission_, now_ms);
 }
 
 void App::updateRuntimeInputs(const uint32_t now_ms) {
@@ -243,7 +265,7 @@ void App::resetRuntimeSession(const uint32_t now_ms) {
   applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
-  mission_input_.begin();
+  initializeMissionInput(now_ms);
   for (auto& army : logged_mission_states_)
     for (auto& state : army) state = MissionPointState::Pending;
   control_inputs_.begin(now_ms, buttons_.snapshot());
@@ -382,6 +404,9 @@ void App::runMissionLoop(const uint32_t now_ms) {
     if (local_mode_selector_.active()) {
       logMissionChanges(now_ms);
       control_inputs_.clearEdges();
+      outputs_.apply(OutputFrame{}, now_ms);
+      buzzer_.setMode(BuzzerMode::Off);
+      buzzer_.update(now_ms);
       display_manager_.showModeSelector(local_mode_selector_.workingConfig(), local_mode_selector_.state());
       return;
     }
@@ -395,8 +420,9 @@ void App::runMissionLoop(const uint32_t now_ms) {
   logMissionChanges(now_ms);
   control_inputs_.clearEdges();
 
-  // La mision simula una descarga: las salidas de potencia quedan en reposo.
-  outputs_.apply(OutputFrame{}, now_ms);
+  // Parpadeo en descarga y fijo al completar; formularios y servicio sin luz.
+  outputs_.apply(mission_input_.stage() == MissionInputStage::Overview
+                     ? download_mission_.buildOutputFrame() : OutputFrame{}, now_ms);
   buzzer_.setMode(BuzzerMode::Off);
   buzzer_.update(now_ms);
   display_manager_.showMission(download_mission_, mission_input_, lora_ready, now_ms);

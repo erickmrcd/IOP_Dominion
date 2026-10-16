@@ -1,5 +1,26 @@
 # Mision guionizada del maletin
 
+## Configuracion de campo vigente
+
+Defaults de `kFieldMission`, con 15 minutos por ubicacion y sin marca DEMO:
+
+| Lugar | Coordenadas | Clave | USA fijo, sin Bluetooth |
+| --- | --- | --- | --- |
+| Oficina | 40825557 | 7971 | `40825557#7971#` |
+| Bunker | 40835556 | 3782 | `40835556#3782#` |
+| C. Mando. | 40885555 | 7219 | `40885555#7219#` |
+
+En perfiles con selector de bando, anteponer `1#` para USA o `2#` para ESP.
+Una NVS valida conserva prioridad. `kDemoMission` mantiene los datos cortos de
+bancada de las secciones DEMO y las pruebas; ya no es el default de los nodos.
+
+La luz del bando activo parpadea 350 ms encendida / 350 ms apagada mientras
+descarga. Al completar cada ubicacion queda fija. Al iniciar otra vuelve a
+parpadear; al pausarla se apaga, aunque una ubicacion anterior este completada.
+Formularios y servicio apagan la luz. Al cerrar un formulario sin iniciar otra
+descarga puede volver la indicacion fija de la ultima finalizacion del bando.
+Reiniciar borra progreso e indicacion fija. El zumbador permanece apagado.
+
 `DATA_DOWNLOAD` (`DATA` en el selector) simula una descarga de 15 minutos en cada
 una de las ubicaciones del plano (tres DEMO, configurables de 1 a 8). Se elige
 el ejercito antes de introducir coordenadas numericas y clave. Solo una descarga
@@ -10,6 +31,8 @@ en RAM. La pantalla muestra los puntos del ejercito seleccionado.
 
 `node1_mission` es el entorno por defecto de `platformio.ini` y arranca en la
 mision si no hay configuracion guardada. Un modo guardado en NVS prevalece.
+Para el segundo maletin usar `node2_mission`: mismo flujo, ID 2 / BRAVO y
+Bluetooth `IOP-Dominion-2`. [Instalacion y prueba](second-case.md).
 `node1`, `node2` y `node3` tienen default `ESCALATION`; tambien
 pueden seleccionar `DATA` desde el selector local de servicio.
 
@@ -19,20 +42,32 @@ pio run -e node1_mission -t upload --upload-port COM9
 pio device monitor --port COM9 --baud 115200
 ```
 
-El pinout no cambia. En mision las luces y el zumbador reciben orden logica de
-apagado desde el arranque. La polaridad real de los drivers sigue pendiente de
-validacion de bancada; no hay efectos de luz o sonido definidos para esta mision.
+El pinout no cambia. Las luces arrancan apagadas y solo parpadea la del bando
+que descarga: USA/azul o ESP/rojo; al completar cada ubicacion queda fija. Al
+pausar, abrir formulario o entrar en servicio se apaga; reanudar devuelve el parpadeo. El zumbador permanece
+apagado. Las salidas controlan MOSFET/driver externo, no alimentan lamparas.
+La polaridad y alimentacion real de cada driver requieren validacion de bancada.
 
-## Credenciales DEMO
+## Credenciales DEMO (fixture de pruebas, no defaults de campo)
+
+El perfil `node2_mission_usb` es una variante de prueba: Bluetooth desactivado,
+USA/azul fijo y entrada directa de coordenadas desde boot. En ese perfil usar
+`101#1111#`, sin el prefijo de bando de la tabla siguiente. Pausa y reanudacion
+conservan el bando fijo. Fuerza DATA en RAM sin reescribir modo ni credenciales
+de NVS. El perfil normal sigue ofreciendo ambos bandos y configuracion Android.
 
 Estos valores sirven exclusivamente para probar el flujo; no son las coordenadas
 ni las claves definitivas del evento. La cabecera de pantalla muestra `DEMO`.
 
 | Punto | Coordenadas | Clave | USA desde el resumen | ESP desde el resumen |
 | --- | --- | --- | --- | --- |
-| P1 | 101 | 1111 | `1#101#1111#` | `2#101#1111#` |
-| P2 | 202 | 2222 | `1#202#2222#` | `2#202#2222#` |
-| P3 | 303 | 3333 | `1#303#3333#` | `2#303#3333#` |
+| P1 Oficina | 101 | 1111 | `1#101#1111#` | `2#101#1111#` |
+| P2 Bunker | 202 | 2222 | `1#202#2222#` | `2#202#2222#` |
+| P3 Centro de mando | 303 | 3333 | `1#303#3333#` | `2#303#3333#` |
+
+Estos nombres son defaults de compilacion. Una configuracion NVS previa conserva
+sus nombres, coordenadas y claves; no se sobrescribe al cargar firmware. La LCD
+abrevia nombres en el resumen y los muestra completos al descargar o pedir clave.
 
 La primera cifra o `#` abre el selector de ejercito. Elegir `1` para `USA`
 (azul) o `2` para `ESP` (Espana, rojo) y confirmar con `#`. Se puede corregir

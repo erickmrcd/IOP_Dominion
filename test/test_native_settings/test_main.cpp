@@ -2,6 +2,7 @@
 #include <ArduinoJson.h>
 #include <unity.h>
 #include <string.h>
+#include "config/mission_config.h"
 
 #include "core/bluetooth_access.h"
 #include "core/bluetooth_protocol.h"
@@ -14,7 +15,13 @@ void setUp() { fake_arduino::reset(); }
 void tearDown() {}
 
 namespace {
-RuntimeSettings defaults() { RuntimeSettings value; buildDefaultRuntimeSettings(value); return value; }
+// Fixture DEMO para el contrato de persistencia; defaults de campo se prueban aparte.
+RuntimeSettings defaults() {
+  RuntimeSettings value;
+  buildDefaultRuntimeSettings(value);
+  value.mission = config::mission::kDemoMission;
+  return value;
+}
 char frame[config::bluetooth::kMaxFrameBytes + 1];
 void setFrame(const RuntimeSettings& settings, uint16_t revision = 1) {
   char stored[sizeof(frame)];

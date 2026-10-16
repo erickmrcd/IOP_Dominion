@@ -34,6 +34,7 @@ class App {
  private:
   bool shouldEnterSelfTest(uint32_t now_ms);
   void initializeRuntime(uint32_t now_ms, bool self_test_active);
+  void initializeMissionInput(uint32_t now_ms);
   void updateRuntimeInputs(uint32_t now_ms);
   void runModeSelectorLoop(uint32_t now_ms);
   void runNormalLoop(uint32_t now_ms);

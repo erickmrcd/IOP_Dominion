@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/mission_types.h"
+#include "core/types.h"
 
 namespace iop {
 
@@ -23,11 +24,13 @@ class DownloadMission {
   uint8_t completedCount() const;
   bool allComplete() const;
   bool demoCredentials() const;
+  OutputFrame buildOutputFrame() const;
 
  private:
   DownloadMissionConfig config_{};
   DownloadMissionStatus army_status_[kMissionArmyCount]{};
   MissionArmy army_ = MissionArmy::USA;
+  bool completed_light_[kMissionArmyCount]{};
   uint32_t last_update_ms_ = 0;
 };
 
