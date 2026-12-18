@@ -6,10 +6,13 @@
 #include "config/app_config.h"
 #include "config/feature_flags.h"
 #include "config/node_config.h"
+#include "hal/node_provisioning.h"
+#include "hal/field_diagnostics.h"
 
 namespace iop {
 
 void App::begin() {
+  identity_ready_ = NodeProvisioning::load();
   bringup_ = board_init_.begin(buttons_, keypad_, outputs_, buzzer_, spi_bus_, display_manager_,
                                lora_manager_);
 
@@ -18,6 +21,11 @@ void App::begin() {
   char node_line[16];
   snprintf(node_line, sizeof(node_line), "NODE %u", config::node::current().node_id);
   display_manager_.showBootBanner("IOP DOMINION", node_line, "DISPLAY OK");
+  if (!identity_ready_) {
+    display_manager_.showBootBanner("SIN IDENTIDAD", "USAR INSTALADOR", "LORA SIN TX");
+    FieldDiagnostics::identityRequired();
+    return;
+  }
 
   self_test_requested_ = config::flags::kSelfTestAutostart || shouldEnterSelfTest(now_ms);
   self_test_finished_ = !self_test_requested_;
@@ -28,6 +36,7 @@ void App::begin() {
 }
 
 void App::update() {
+  if (!identity_ready_) return;
   const uint32_t now_ms = millis();
   if (now_ms - boot_banner_since_ms_ < config::app::kBootSplashMs) return;
 
@@ -57,6 +66,37 @@ void App::update() {
 
   if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) runMissionLoop(now_ms);
   else runNormalLoop(now_ms);
+  logFieldStatus(now_ms);
+}
+
+void App::logFieldStatus(const uint32_t now_ms) {
+  if (!config::node::kFieldProfile || !config::flags::kEnableSerialLog ||
+      now_ms - last_field_log_ms_ < 2000UL) return;
+  last_field_log_ms_ = now_ms;
+  const auto& rf = lora_manager_.statistics();
+  const auto& global = game_mode_engine_.state();
+  for (uint8_t i = 0; i < match_config_.active_node_count; ++i) {
+    const uint8_t peer = match_config_.active_node_ids[i];
+    if (peer == config::node::current().node_id) continue;
+    const auto& remote = distributed_state_.remoteStatuses()[remoteIndexFromNodeId(peer)];
+    const auto& signal = rf.peers[remoteIndexFromNodeId(peer)];
+    FieldDiagnosticFrame frame{};
+    frame.node = config::node::current().node_id;
+    frame.peer = peer;
+    frame.mode = static_cast<uint8_t>(match_config_.game_mode);
+    frame.points = match_config_.active_node_count;
+    frame.revision = match_config_.config_revision;
+    frame.radio_ready = lora_manager_.available();
+    frame.tx = rf.tx_ok; frame.tx_failed = rf.tx_failed;
+    frame.rx = signal.received; frame.rejected = rf.rx_rejected;
+    frame.seen = remote.ever_seen; frame.health = remoteHealthShortName(remote.health);
+    frame.age_ms = remote.ever_seen ? now_ms - remote.last_seen_ms : 0;
+    frame.rssi = signal.rssi; frame.snr = signal.snr;
+    frame.owner = teamShortName(remote.owner);
+    frame.blue_tickets = global.blue_tickets_remaining;
+    frame.red_tickets = global.red_tickets_remaining;
+    FieldDiagnostics::write(frame);
+  }
 }
 
 bool App::shouldEnterSelfTest(const uint32_t now_ms) {

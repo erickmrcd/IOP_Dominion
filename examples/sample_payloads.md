@@ -1,5 +1,17 @@
 # Sample Payloads
 
+## Telemetria de campo por USB Serial
+
+Ejemplo de `field_dominion`; no es un payload LoRa nuevo:
+
+```text
+[FIELD] {"node":1,"peer":2,"mode":2,"nodes":2,"revision":1,"radio":1,"tx":10,"tx_fail":0,"rx":8,"rejected":0,"seen":1,"health":"ON","age":120,"rssi":-70,"snr":8.0,"owner":"B","blue_tickets":100,"red_tickets":99}
+```
+
+Para probar ambos sentidos hace falta tambien la linea de node 2 / peer 1.
+Los valores son ilustrativos, no mediciones de campo. Se mantienen los mensajes
+LoRa existentes y sus 27 bytes. [Procedimiento](../docs/windows-flasher.md).
+
 ## Servicio local Bluetooth
 
 Mensajes JSON terminados en LF, independientes del payload LoRa:

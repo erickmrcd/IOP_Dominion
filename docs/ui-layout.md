@@ -45,6 +45,13 @@ central. Ver [Dominion Control](../android/DominionControl/README.md).
 
 ### Runtime principal
 
+En `field_dominion` se conserva este layout: muestra `CONQ`, identidad
+provisionada y remotos `ON/ST/OFF/UNK`. Sin provision valida aparece
+`SIN IDENTIDAD / USAR INSTALADOR / LORA SIN TX` y no se entra al runtime.
+El selector admite hasta 7 puntos, omitiendo ID 4 al generar la topologia.
+Las tres filas remotas existentes no muestran simultaneamente siete nodos;
+el monitor Serial del [instalador](windows-flasher.md) registra todos los activos.
+
 - fila 0: nodo, nombre corto, estado local y marca de degradacion
 - fila 1: owner local y equipo activo
 - fila 2: modo actual y resumen global sobrio

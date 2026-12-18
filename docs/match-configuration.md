@@ -13,6 +13,18 @@ Los perfiles normales conservan la prioridad del modo NVS.
 
 ## Modelo
 
+En `field_dominion`, la HAL lee antes del bring-up el namespace NVS `iop-device`
+(`schema=1`, `node_id`, `points`, todos u8). El instalador lo genera y sustituye
+la particion NVS completa tras confirmacion. Configura ID, total y defaults de
+Dominio con tickets; no recupera ajustes del dispositivo anterior. La identidad
+queda separada del documento de juego y no cambia al guardar desde Android.
+Una provision invalida bloquea juego y TX. Los perfiles legacy conservan la
+identidad compilada y la prioridad de sus ajustes NVS. Ver [instalador](windows-flasher.md).
+
+El perfil de campo limita los activos a 7 puntos y genera IDs `1,2,3,5,6,7,8`,
+omitiendo al organizador 4. Para dos puntos el conjunto es `1,2`. Instalar el
+mismo total en todas las unidades; no existe copia automatica por LoRa.
+
 `MatchConfig` describe una partida localmente calculable y distribuible:
 
 - `game_mode`

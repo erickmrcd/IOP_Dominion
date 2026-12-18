@@ -7,6 +7,13 @@ Ver [guia del segundo maletin](second-case.md).
 
 ## Principio
 
+`field_dominion` arranca en `CONQUEST_SUPERIORITY` tras provisionar ID y total
+con el [instalador multinodo](windows-flasher.md). La prueba usa 2 puntos e IDs
+1/2, 100 tickets y drenado de 1 cada 5 s: ambos puntos del mismo equipo dan
+mayoria; un reparto 1-1 no drena. Captura/neutralizacion conservan 8 s. Si falta
+un snapshot fresco, se detiene el drenado. No se sincronizan relojes/tickets
+absolutos; validar ambos sentidos radio y su estabilidad en campo.
+
 Los modos de juego viven en `src/core/game_mode_engine.*`. No pertenecen a `state_machine`.
 
 La state machine local decide:

@@ -24,6 +24,14 @@ Logs: `.pio/node1-blink-isolated-upload.log`, `.pio/node1-blink-boot.log` y
 
 ## Segundo maletin (ID 2)
 
+Para la placa de reemplazo usar el [instalador multinodo Windows](windows-flasher.md)
+con **2 puntos e ID 2**; cargar tambien el primero con **2 puntos e ID 1**.
+Prepara Dominio con tickets y sustituye los ajustes NVS anteriores. Validar
+puente USB, cableado y arranque estable. Verificar `R2 ON` en N1 y `R1 ON` en N2,
+owners remotos, perdida/recuperacion y drenado solo con ambos puntos del mismo
+equipo. El monitor del ejecutable registra recepcion y RSSI/SNR; TX local o
+radio inicializada no prueban enlace. La prueba fisica sigue pendiente.
+
 Prueba de iluminacion DATA: P1 Oficina `40825557#7971#` en el perfil USB hace
 parpadear el grupo azul, con fases de 350 ms. Al completar cada ubicacion queda
 fijo. Pausa roja, formulario o servicio lo apagan; reanudar devuelve el parpadeo.

@@ -2,6 +2,20 @@
 
 `feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
+## Prueba de campo: Dominio con dos nodos LoRa
+
+El [instalador multinodo Windows](docs/windows-flasher.md) genera un unico
+`IOP-Dominio-Flasher.exe`: mismo firmware `field_dominion`, ID y total de puntos
+elegidos al instalar. Para esta prueba cargar ambos nodos con **2 puntos** e
+IDs **1 y 2**. Arranca en Dominio con tickets (`CONQ`), Bluetooth y captura local.
+Controlar ambos da mayoria; un reparto 1-1 no drena. Incluye monitor Serial de
+RX, RSSI, SNR, perdida y recuperacion, con lectura simultanea de ambos COM.
+
+Preparar esta prueba **sustituye NVS, ajustes, PIN y emparejamientos anteriores**.
+No requiere conexion remota ni PlatformIO en el receptor. Admite hasta 7 puntos
+con IDs `1,2,3,5,6,7,8`; ID 4 reservado al organizador. La prueba radio real
+queda pendiente de ejecutar con antenas en ambos dispositivos.
+
 ## Actualizar la mision del nodo 1
 
 Usar `node1_mission` para ID 1 / ALFA, con Bluetooth `IOP-Dominion-1`. La luz
@@ -19,7 +33,12 @@ y USA fijo del segundo maletin se describe a continuacion.
 
 ## Instalar y probar el segundo maletin
 
-**Prueba actual sin Bluetooth:** usar `node2_mission_usb`. Arranca directamente
+**ESP32 de reemplazo:** el [instalador multinodo](docs/windows-flasher.md) prepara
+ahora la prueba Dominio/LoRa con **ID 2 y 2 puntos**, en lugar de la mision DATA.
+Usar `node2_mission` desde PlatformIO para recuperar DATA con Bluetooth.
+Revisar el montaje y repetir la validacion fisica de la placa nueva.
+
+**Perfil de prueba sin Bluetooth:** usar `node2_mission_usb`. Arranca directamente
 en DATA con **USA/azul fijo**, en el formulario de coordenadas. Para Oficina
 introducir **`40825557#7971#`**, sin `1#`/`2#`. Rojo pausa y la misma secuencia reanuda.
 Serial muestra `[BT] DISABLED`; no aparece en Android. Este perfil fuerza DATA

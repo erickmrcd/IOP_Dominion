@@ -20,6 +20,15 @@ La topologia permite desacoplar:
 
 ## Modelo actual
 
+El perfil `field_dominion` permite 1..7 puntos con IDs `1,2,3,5,6,7,8`; omite
+el ID 4 reservado al organizador. Para cuatro puntos el conjunto es `1,2,3,5`.
+Identidad y total se eligen con el [instalador multinodo](windows-flasher.md).
+En la prueba de dos nodos se usan `1,2`; ambos deben recibir el mismo perfil
+y total. El selector y la validacion de ajustes aplican el limite de 7 en ese
+perfil. Los perfiles legacy conservan `1..N` y el limite previo de 8: no mezclar
+ambas topologias en mapas de mas de tres puntos. El contrato con organizador
+y los bytes del protocolo no cambian.
+
 El movil permite configurar 1..8 nodos activos usando la topologia por defecto
 del modo. No cambia identidad ni rol del dispositivo ni edita enlaces arbitrarios.
 Las 1..8 ubicaciones de descarga son destinos de un maletin, independientes de

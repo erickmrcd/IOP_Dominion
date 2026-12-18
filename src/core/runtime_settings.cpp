@@ -29,7 +29,7 @@ const char* validateRuntimeSettings(const RuntimeSettings& settings) {
   if (settings.revision == 0) return "REVISION";
   if (settings.mode < GameModeType::ESCALATION || settings.mode > GameModeType::DATA_DOWNLOAD)
     return "MODE";
-  if (settings.active_nodes == 0 || settings.active_nodes > constants::kMaxNetworkNodes ||
+  if (settings.active_nodes == 0 || settings.active_nodes > config::node::maxActiveNodes() ||
       settings.small_map_threshold == 0 || settings.small_map_threshold > constants::kMaxNetworkNodes)
     return "NODES";
   const auto validTime = [](uint32_t value) { return value >= 100 && value <= 86400000UL; };

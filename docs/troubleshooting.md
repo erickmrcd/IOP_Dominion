@@ -2,6 +2,17 @@
 
 ## Segundo maletin
 
+Con el [flasheador autonomo Windows](windows-flasher.md), si no aparece COM,
+comprobar cable de datos y controlador del puente USB de la placa nueva. Si
+queda en Connecting, mantener BOOT, pulsar y soltar EN/RESET y soltar BOOT al
+empezar la escritura. Cerrar cualquier monitor que ocupe el puerto. Guardar
+registro para revisar fallos; una carga completada no valida alimentacion,
+LCD, teclado ni Bluetooth fisicos. El paquete multinodo usa `field_dominion`,
+ID 2 y 2 puntos para la prueba actual. Debe mostrar CONQ e `IOP-Dominion-2`.
+Si aparece SIN IDENTIDAD, reinstalar con ID/total validos: el perfil no transmite
+sin provision. Para ambos sentidos hacen falta RX recientes de N1 y de N2;
+usar el monitor de ambos COM o revisar ambas LCD. Parar monitores antes de cargar.
+
 Con `node2_mission_usb`, Bluetooth esta desactivado por compilacion: `[BT] DISABLED`
 es el resultado esperado y el equipo no aparece en Android. La mision arranca
 con USA fijo; escribir coordenadas/clave directamente (`40825557#7971#` para Oficina).

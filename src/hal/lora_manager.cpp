@@ -13,7 +13,9 @@ namespace iop {
 bool LoRaManager::begin(SpiBus& spi_bus) {
   spi_bus_ = &spi_bus;
 
-  if (!config::flags::kEnableLoRa || !spi_bus.available()) {
+  statistics_ = LoRaStatistics{};
+  if (!config::flags::kEnableLoRa || !spi_bus.available() ||
+      (config::node::kFieldProfile && config::node::current().node_id == 0)) {
     available_ = false;
     return false;
   }
@@ -41,13 +43,21 @@ bool LoRaManager::begin(SpiBus& spi_bus) {
 
 bool LoRaManager::sendPacket(const StatePacket& packet) {
   if (!available_ || spi_bus_ == nullptr) {
+    ++statistics_.tx_failed;
     return false;
   }
 
   spi_bus_->prepare(SpiDevice::LoRa);
-  LoRa.beginPacket();
+  if (LoRa.beginPacket() != 1) {
+    ++statistics_.tx_failed;
+    LoRa.receive();
+    spi_bus_->release();
+    return false;
+  }
   LoRa.write(reinterpret_cast<const uint8_t*>(&packet), sizeof(packet));
   const bool sent = (LoRa.endPacket() == 1);
+  if (sent) ++statistics_.tx_ok;
+  else ++statistics_.tx_failed;
   LoRa.receive();
   spi_bus_->release();
   return sent;
@@ -66,6 +76,7 @@ bool LoRaManager::pollReceive(StatePacket& packet) {
   }
 
   if (packet_size != static_cast<int>(sizeof(StatePacket))) {
+    ++statistics_.rx_rejected;
     while (LoRa.available()) {
       LoRa.read();
     }
@@ -77,15 +88,25 @@ bool LoRaManager::pollReceive(StatePacket& packet) {
   uint8_t* raw = reinterpret_cast<uint8_t*>(&packet);
   for (size_t i = 0; i < sizeof(StatePacket); ++i) {
     if (!LoRa.available()) {
+      ++statistics_.rx_rejected;
+      LoRa.receive();
       spi_bus_->release();
       return false;
     }
     raw[i] = static_cast<uint8_t>(LoRa.read());
   }
 
+  const bool valid = validatePacket(packet) && packet.node_id >= 1U &&
+                     packet.node_id <= constants::kMaxNetworkNodes;
+  if (valid) {
+    auto& signal = statistics_.peers[remoteIndexFromNodeId(packet.node_id)];
+    ++signal.received;
+    signal.rssi = LoRa.packetRssi();
+    signal.snr = LoRa.packetSnr();
+  } else ++statistics_.rx_rejected;
   LoRa.receive();
   spi_bus_->release();
-  return validatePacket(packet);
+  return valid;
 }
 
 bool LoRaManager::available() const {

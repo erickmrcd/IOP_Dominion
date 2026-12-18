@@ -23,6 +23,10 @@
 #define IOP_MISSION_FIXED_ARMY 0
 #endif
 
+#ifndef IOP_FIELD_PROFILE
+#define IOP_FIELD_PROFILE 0
+#endif
+
 namespace iop::config::node {
 
 // 0: selector normal; 1: USA/azul; 2: ESP/rojo.
@@ -67,10 +71,27 @@ constexpr uint8_t kNodeId = IOP_NODE_ID;
 constexpr NodeRole kNodeRole = static_cast<NodeRole>(IOP_NODE_ROLE);
 constexpr uint8_t kPrimaryPointCount = 3;
 constexpr uint8_t kOrganizerNodeId = 4;
+constexpr bool kFieldProfile = IOP_FIELD_PROFILE != 0;
+constexpr uint8_t kMaxFieldPoints = constants::kMaxNetworkNodes - 1U;
 
-inline NodeRuntimeConfig makeCurrentNodeConfig() {
+constexpr uint8_t fieldNodeId(uint8_t point_index) {
+  return static_cast<uint8_t>(point_index + 1U +
+                              (point_index + 1U >= kOrganizerNodeId ? 1U : 0U));
+}
+
+constexpr uint8_t maxActiveNodes() {
+  return kFieldProfile ? kMaxFieldPoints : constants::kMaxNetworkNodes;
+}
+
+constexpr bool validFieldIdentity(uint8_t node_id, uint8_t point_count) {
+  return point_count >= 1U && point_count <= kMaxFieldPoints && node_id >= 1U &&
+         node_id <= constants::kMaxNetworkNodes && node_id != kOrganizerNodeId &&
+         node_id <= fieldNodeId(point_count - 1U);
+}
+
+inline NodeRuntimeConfig makeCurrentNodeConfig(uint8_t node_id = kNodeId) {
   NodeRuntimeConfig config{};
-  config.node_id = kNodeId;
+  config.node_id = node_id;
   config.role = kNodeRole;
   config.lora_frequency_hz = 433000000UL;
   config.lora_tx_power_dbm = 17;
@@ -81,6 +102,7 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.total_tokens = game::kDefaultTotalTokens;
   config.default_game_mode = IOP_DEFAULT_DATA_DOWNLOAD ? GameModeType::DATA_DOWNLOAD
                                                       : GameModeType::ESCALATION;
+  if (kFieldProfile) config.default_game_mode = GameModeType::CONQUEST_SUPERIORITY;
   config.download_mission = &mission::kFieldMission;
   config.fixed_mission_army = IOP_MISSION_FIXED_ARMY;
   config.small_map_threshold = game::kDefaultSmallMapThreshold;
@@ -97,7 +119,7 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   config.distributed.remote_timeout_ms = game::kRemoteTimeoutMs;
   config.distributed.organizer_listener_reserved = true;
 
-  switch (kNodeId) {
+  switch (node_id) {
     case 1:
       config.build_label = "node1";
       config.visible_name = "ALFA";
@@ -115,6 +137,10 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
       config.visible_name = "ORGANIZER";
       config.role = NodeRole::Organizer;
       break;
+    case 5: config.build_label = "node5"; config.visible_name = "ECHO"; break;
+    case 6: config.build_label = "node6"; config.visible_name = "FOXTROT"; break;
+    case 7: config.build_label = "node7"; config.visible_name = "GOLF"; break;
+    case 8: config.build_label = "node8"; config.visible_name = "HOTEL"; break;
     default:
       config.build_label = "node-unknown";
       config.visible_name = "UNKNOWN";
@@ -124,9 +150,26 @@ inline NodeRuntimeConfig makeCurrentNodeConfig() {
   return config;
 }
 
-inline const NodeRuntimeConfig& current() {
-  static const NodeRuntimeConfig kCurrent = makeCurrentNodeConfig();
-  return kCurrent;
+inline NodeRuntimeConfig& runtimeConfig() {
+  static NodeRuntimeConfig config = makeCurrentNodeConfig();
+  return config;
+}
+
+inline const NodeRuntimeConfig& current() { return runtimeConfig(); }
+
+// Invocar desde la HAL antes del bring-up. La identidad no cambia en partida.
+inline bool configureFieldIdentity(uint8_t node_id, uint8_t point_count) {
+  if (!kFieldProfile || !validFieldIdentity(node_id, point_count)) return false;
+  auto config = makeCurrentNodeConfig(node_id);
+  config.default_active_node_count = point_count;
+  // Distintos periodos evitan que arranques simultaneos mantengan TX en fase.
+  const uint32_t base = point_count > 2U ? point_count * 500UL : 1000UL;
+  config.distributed.heartbeat_interval_ms = base + node_id * 53UL;
+  config.distributed.remote_stale_threshold_ms =
+      config.distributed.heartbeat_interval_ms * 3UL;
+  config.distributed.remote_timeout_ms = config.distributed.heartbeat_interval_ms * 5UL;
+  runtimeConfig() = config;
+  return true;
 }
 
 inline const char* label() {

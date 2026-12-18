@@ -107,14 +107,16 @@ bool setActiveNodeCount(MatchConfig& match_config, uint8_t active_node_count) {
   if (active_node_count == 0U) {
     active_node_count = 1U;
   }
-  if (active_node_count > constants::kMaxNetworkNodes) {
-    active_node_count = constants::kMaxNetworkNodes;
+  if (active_node_count > config::node::maxActiveNodes()) {
+    active_node_count = config::node::maxActiveNodes();
   }
 
   const bool changed = match_config.active_node_count != active_node_count;
   match_config.active_node_count = active_node_count;
   for (uint8_t i = 0; i < constants::kMaxNetworkNodes; ++i) {
-    match_config.active_node_ids[i] = (i < active_node_count) ? static_cast<uint8_t>(i + 1U) : 0U;
+    match_config.active_node_ids[i] = (i < active_node_count)
+        ? (config::node::kFieldProfile ? config::node::fieldNodeId(i)
+                                      : static_cast<uint8_t>(i + 1U)) : 0U;
   }
 
   match_config.majority_threshold = majorityThreshold(match_config);

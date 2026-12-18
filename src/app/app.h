@@ -40,6 +40,7 @@ class App {
   void runNormalLoop(uint32_t now_ms);
   void runMissionLoop(uint32_t now_ms);
   void logMissionChanges(uint32_t now_ms);
+  void logFieldStatus(uint32_t now_ms);
   void updateBluetooth(uint32_t now_ms);
   void resetRuntimeSession(uint32_t now_ms);
   const char* editSettingsError() const;
@@ -76,6 +77,8 @@ class App {
   bool match_config_broadcast_pending_ = false;
   bool mode_selector_gesture_latched_ = false;
   bool runtime_initialized_ = false;
+  bool identity_ready_ = true;
+  uint32_t last_field_log_ms_ = 0;
   uint32_t boot_banner_since_ms_ = 0;
 };
 

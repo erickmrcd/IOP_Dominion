@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "config/app_config.h"
+#include "config/node_config.h"
 
 namespace iop {
 namespace {
@@ -30,7 +31,7 @@ bool readSettings(JsonObjectConst object, const RuntimeSettings& current, Runtim
   uint32_t value = 0;
   if (!readNumber(object, "mode", 1, 5, value)) return false;
   candidate.mode = static_cast<GameModeType>(value);
-  if (!readNumber(object, "active_nodes", 1, constants::kMaxNetworkNodes, value)) return false;
+  if (!readNumber(object, "active_nodes", 1, config::node::maxActiveNodes(), value)) return false;
   candidate.active_nodes = value;
   if (!readNumber(object, "small_map", 1, constants::kMaxNetworkNodes, value)) return false;
   candidate.small_map_threshold = value;

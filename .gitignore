@@ -14,10 +14,12 @@ compile_commands.json
 *.vscode-cpptools-*
 .venvs/
 .venv/
+.venv-flasher/
 venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 *.egg-info/
+/dist/
 

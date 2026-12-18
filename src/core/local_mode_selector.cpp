@@ -1,6 +1,7 @@
 #include "core/local_mode_selector.h"
 
 #include "config/feature_flags.h"
+#include "config/node_config.h"
 
 namespace iop {
 
@@ -141,7 +142,7 @@ void LocalModeSelector::cycleMode() {
 
 void LocalModeSelector::cycleActiveNodeCount() {
   uint8_t next_count = static_cast<uint8_t>(working_config_.active_node_count + 1U);
-  if (next_count > constants::kMaxNetworkNodes) {
+  if (next_count > config::node::maxActiveNodes()) {
     next_count = 1U;
   }
 

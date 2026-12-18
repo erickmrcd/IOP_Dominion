@@ -2,7 +2,18 @@
 
 Unidad ID 2 / BRAVO, ESP32 DevKit/CP2102, LCD12864-06D/ST7565R y RA-02/SX1278
 a 433 MHz. Comparte codigo y pinout con el primero; la identidad se selecciona
-al compilar. No editar GPIO ni `node_config.h` para cargar esta unidad.
+al compilar en los perfiles legacy, o al provisionar `field_dominion` con el
+instalador. No editar GPIO ni `node_config.h` para cargar esta unidad.
+
+## Placa de reemplazo: carga autonoma en Windows
+
+Para el ESP32 nuevo, el [instalador multinodo Windows](windows-flasher.md)
+prepara ahora Dominio con tickets: **2 puntos e ID 2**. El primer nodo debe
+recibir el mismo paquete con **2 puntos e ID 1**. Sustituye NVS, ajustes, PIN
+y emparejamientos; conserva el esquema fisico. Incluye arranque completo y
+monitor de RX/RSSI/SNR para comprobar ambos sentidos. No requiere acceso remoto
+ni herramientas de desarrollo. Comprobar controlador USB, entradas, LCD,
+Bluetooth y radio en la placa nueva. `node2_mission` sigue disponible para DATA.
 
 ## Perfiles y carga
 

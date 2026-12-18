@@ -1,5 +1,15 @@
 # Tests
 
+## Perfil multinodo Dominio/LoRa
+
+`pio test -e native_test -e native_field_test` ejecuta la regresion y las pruebas
+de provision, exclusion del organizador, mayoria/drenado con dos puntos,
+congelacion al perder enlace e intercambio/recuperacion de paquetes. Son
+pruebas de software; no simulan propagacion RF ni sustituyen la prueba fisica.
+El validador del instalador y el criterio de RX bidireccional se verifican con
+`python -m unittest discover -s tools/flasher -p "test_*.py" -v`, usando las
+dependencias de `tools/flasher/requirements.txt`. Ver [guia](../docs/windows-flasher.md).
+
 ## Entornos
 
 La app dispone ademas de seis tests JUnit del contrato y validacion en
