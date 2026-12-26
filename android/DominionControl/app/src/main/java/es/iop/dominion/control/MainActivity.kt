@@ -73,11 +73,14 @@ class MainActivity : Activity() {
     private var dirty = false
     private var rendering = false
     private var polling = false
+    private lateinit var updateButton: Button
+    private var otaProfile = ""
+    private var selectedPackage: android.net.Uri? = null
     private var latestConfig: JSONObject? = null
 
     private val poll = object : Runnable {
         override fun run() {
-            if (authenticated && !busy && !polling) {
+            if (authenticated && !client.updating && !busy && !polling) {
                 polling = true
                 client.request(if (liveSupported) "status" else "get") { reply, error ->
                     polling = false
@@ -94,14 +97,16 @@ class MainActivity : Activity() {
         val wasAuthenticated = authenticated
         connectionText.text = text
         authenticated = ready
+        updateButton.isEnabled = ready && !client.updating && otaProfile.isNotEmpty()
         if (!ready) {
+            otaProfile = ""
             busy = false
             polling = false
             setFormEnabled(false)
             lastTelemetryAt = 0
             updateFreshness()
             statusText.setText(R.string.disconnected_session_continues)
-        } else if (!wasAuthenticated) readConfig(!loaded)
+        } else if (!client.updating && !wasAuthenticated) readConfig(!loaded)
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -224,6 +229,12 @@ class MainActivity : Activity() {
         button(connection, "Conectar a un equipo emparejado") { chooseDevice() }
         button(connection, "Abrir ajustes Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         button(connection, "Desconectar") { if (bound) client.disconnect() }
+        updateButton = button(connection, "Actualizar firmware del maletín") {
+            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                .addCategory(Intent.CATEGORY_OPENABLE)
+            startActivityForResult(picker, 102)
+        }
+        updateButton.isEnabled = false
         connection.addView(text(getString(R.string.connection_background_hint), 13f))
         connection.addView(text("Código inicial: 246810. Puedes cambiarlo al guardar la configuración.", 13f))
         val status = panel(content, "Estado en directo")
@@ -348,10 +359,30 @@ class MainActivity : Activity() {
         arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN) else emptyArray()
 
     private fun chooseDevice() {
+        if (bound && client.updating) return
         if (permissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
             requestPermissions(permissions(), 100); return
         }
         selectPairedDevice()
+    }
+
+    @Deprecated("API de resultado de Activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 102 && resultCode == RESULT_OK) {
+            selectedPackage = data?.data
+            confirmFirmware()
+        }
+    }
+
+    private fun confirmFirmware() {
+        val uri = selectedPackage ?: return
+        if (!bound || !authenticated || otaProfile.isEmpty() || client.updating) return
+        selectedPackage = null
+        val profile = otaProfile
+        confirm("Actualizar $profile", "El maletín verificará la firma y se reiniciará. Se perderá el progreso de la partida. Mantén el maletín alimentado.") {
+            if (bound && authenticated && otaProfile == profile) client.updateFirmware(uri, profile)
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -422,6 +453,13 @@ class MainActivity : Activity() {
         try {
             val remoteRevision = reply.getInt("revision")
             val config = reply.optJSONObject("config")
+            if (reply.optString("op") == "get") {
+                otaProfile = reply.optString("ota_profile")
+                updateButton.isEnabled = authenticated && !client.updating && otaProfile.isNotEmpty()
+                updateButton.text = if (otaProfile.isEmpty()) "Firmware antiguo · primera carga por USB"
+                                    else "Actualizar firmware del maletín"
+                confirmFirmware()
+            }
             if (config != null && (replaceDraft || !loaded)) {
                 loadConfig(config)
                 revision = remoteRevision

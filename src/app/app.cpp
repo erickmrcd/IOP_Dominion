@@ -320,7 +320,14 @@ void App::resetRuntimeSession(const uint32_t now_ms) {
 void App::updateBluetooth(const uint32_t now_ms) {
   if (!config::flags::kEnableBluetooth) return;
   bluetooth_.update(now_ms);
+#if IOP_ENABLE_BLUETOOTH
+  firmware_update_.update(now_ms);
+  if (firmware_update_.restarting()) return;
+#endif
   if (!bluetooth_.connected() || bluetooth_.session() != bluetooth_session_) {
+#if IOP_ENABLE_BLUETOOTH
+    firmware_update_.abort();
+#endif
     bluetooth_access_.disconnect();
     bluetooth_session_ = bluetooth_.session();
   }
@@ -339,9 +346,20 @@ void App::updateBluetooth(const uint32_t now_ms) {
     error = decodeBluetoothCommand(bluetooth_.frame(), runtime_settings_, bluetooth_command_);
   }
   const auto operation = bluetooth_command_.operation;
+  const bool ota = operation >= BluetoothOperation::OtaBegin && operation <= BluetoothOperation::OtaAbort;
   if (error == nullptr && operation == BluetoothOperation::Auth) {
+#if IOP_ENABLE_BLUETOOTH
+    firmware_update_.abort();
+#endif
     error = bluetooth_access_.authenticate(bluetooth_command_.pin, runtime_settings_, now_ms);
   } else if (error == nullptr && !bluetooth_access_.authenticated()) error = "UNAUTHORIZED";
+#if IOP_ENABLE_BLUETOOTH
+  else if (error == nullptr && ota) {
+    if (operation != BluetoothOperation::OtaAbort) error = editSettingsError();
+    if (error) firmware_update_.abort();
+    else error = firmware_update_.process(bluetooth_command_, now_ms);
+  } else if (error == nullptr && firmware_update_.active()) error = "OTA_BUSY";
+#endif
   else if (error == nullptr && operation == BluetoothOperation::Set) {
     error = editSettingsError();
     if (error == nullptr && bluetooth_command_.base_revision != match_config_.config_revision)
@@ -374,6 +392,9 @@ void App::updateBluetooth(const uint32_t now_ms) {
   }
 
   BluetoothSnapshot snapshot{};
+#if IOP_ENABLE_BLUETOOTH
+  snapshot.ota_profile = FirmwareUpdate::profile();
+#endif
   snapshot.node_id = config::node::current().node_id;
   snapshot.revision = match_config_.config_revision;
   snapshot.persisted = settings_persisted_;
@@ -389,9 +410,10 @@ void App::updateBluetooth(const uint32_t now_ms) {
   const size_t length = encodeBluetoothReply(bluetooth_.responseBuffer(),
       config::bluetooth::kMaxFrameBytes + 1, bluetooth_command_, error,
       include_config && error == nullptr ? &runtime_settings_ : nullptr,
-      operation != BluetoothOperation::Auth && error == nullptr ? &snapshot : nullptr);
+      !ota && operation != BluetoothOperation::Auth && error == nullptr ? &snapshot : nullptr);
   bluetooth_.sendResponse(length);
-  if (config::flags::kEnableSerialLog && operation != BluetoothOperation::Get && operation != BluetoothOperation::Status) {
+  if (config::flags::kEnableSerialLog && operation != BluetoothOperation::Get && operation != BluetoothOperation::Status &&
+      (operation != BluetoothOperation::OtaWrite || error)) {
     Serial.printf("[BT] command=%u %s\n", static_cast<unsigned>(operation), error ? error : "OK");
   }
 }

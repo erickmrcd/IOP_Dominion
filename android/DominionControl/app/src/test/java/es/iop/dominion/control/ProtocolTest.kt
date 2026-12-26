@@ -7,6 +7,20 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 class ProtocolTest {
+    @Test fun otaPackageChecksTargetLengthAndDigest() {
+        val image = byteArrayOf(0xe9.toByte(), 1, 2)
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(image)
+            .joinToString("") { "%02x".format(it) }
+        val header = JSONObject().put("profile", "field_dominion").put("size", 3)
+            .put("sig", "test").put("sha256", hash)
+        val bytes = (header.toString() + "\n").toByteArray() + image
+        assertArrayEquals(image, FirmwarePackage.read(bytes.inputStream(), "field_dominion").image)
+        assertThrows(IllegalArgumentException::class.java) { FirmwarePackage.read(bytes.inputStream(), "node2") }
+        assertThrows(IOException::class.java) { FirmwarePackage.read(bytes.copyOf(bytes.size - 1).inputStream(), "field_dominion") }
+        bytes[bytes.lastIndex] = 9
+        assertThrows(IllegalArgumentException::class.java) { FirmwarePackage.read(bytes.inputStream(), "field_dominion") }
+    }
+
     private fun config() = JSONObject("""
         {"mode":5,"active_nodes":3,"small_map":3,"capture_ms":8000,"neutralize_ms":8000,
          "token_ms":9000,"tokens":100,"superiority_ms":30000,"warning_ms":5000,

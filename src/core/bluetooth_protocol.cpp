@@ -134,6 +134,10 @@ const char* operationName(BluetoothOperation operation) {
     case BluetoothOperation::Set: return "set";
     case BluetoothOperation::Pause: return "pause";
     case BluetoothOperation::Reset: return "reset";
+    case BluetoothOperation::OtaBegin: return "ota_begin";
+    case BluetoothOperation::OtaWrite: return "ota_write";
+    case BluetoothOperation::OtaFinish: return "ota_finish";
+    case BluetoothOperation::OtaAbort: return "ota_abort";
     default: return "unknown";
   }
 }
@@ -165,6 +169,20 @@ const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,
   }
   else if (strcmp(op, "pause") == 0) command.operation = BluetoothOperation::Pause;
   else if (strcmp(op, "reset") == 0) command.operation = BluetoothOperation::Reset;
+  else if (strcmp(op, "ota_begin") == 0) {
+    command.operation = BluetoothOperation::OtaBegin;
+    command.profile = object["profile"] | "";
+    command.sha256 = object["sha256"] | "";
+    command.signature = object["sig"] | "";
+    if (!readNumber(object, "size", 1, UINT32_MAX, command.size) ||
+        strlen(command.sha256) != 64 || strlen(command.signature) > 100) return "OTA_HEADER";
+  } else if (strcmp(op, "ota_write") == 0) {
+    command.operation = BluetoothOperation::OtaWrite;
+    command.data = object["data"] | "";
+    if (!readNumber(object, "offset", 0, UINT32_MAX, command.offset) ||
+        !*command.data || strlen(command.data) > 2048) return "OTA_CHUNK";
+  } else if (strcmp(op, "ota_finish") == 0) command.operation = BluetoothOperation::OtaFinish;
+  else if (strcmp(op, "ota_abort") == 0) command.operation = BluetoothOperation::OtaAbort;
   else if (strcmp(op, "set") == 0) {
     command.operation = BluetoothOperation::Set;
     if (!readNumber(object, "base_revision", 0, UINT16_MAX, value)) return "REVISION";
@@ -187,6 +205,8 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
   if (settings != nullptr && error == nullptr)
     writeSettings(document.createNestedObject("config"), *settings, false);
   if (snapshot != nullptr && error == nullptr) {
+    if (command.operation == BluetoothOperation::Get && snapshot->ota_profile)
+      document["ota_profile"] = snapshot->ota_profile;
     document["firmware"] = config::app::kFirmwareBuild;
     document["mission_ui"] = 3;
     document["node_id"] = snapshot->node_id;

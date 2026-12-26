@@ -89,6 +89,11 @@ object Protocol {
     }
 
     fun errorMessage(code: String): String = when (code) {
+        "OTA_SIGNATURE", "OTA_HASH", "OTA_HEADER" -> "El maletín no pudo verificar la firma o el contenido del paquete."
+        "OTA_PROFILE" -> "El firmware corresponde a otro perfil de maletín."
+        "OTA_OFFSET", "OTA_CHUNK", "OTA_SIZE" -> "Transferencia incompleta o tamaño incompatible. Selecciona de nuevo el paquete."
+        "OTA_BUSY" -> "Ya hay una actualización en curso."
+        "OTA_FLASH" -> "El ESP32 no pudo escribir o activar la nueva imagen."
         "AUTH", "UNAUTHORIZED" -> "Código de administración incorrecto. Vuelve a conectar."
         "RATE_LIMIT" -> "Demasiados intentos. Espera 30 segundos."
         "BUSY" -> "Pausa la descarga y suelta los controles antes de cambiar la configuración."

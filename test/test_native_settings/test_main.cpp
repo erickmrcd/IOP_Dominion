@@ -121,6 +121,12 @@ void test_protocol_requires_version_identifier_and_known_operation() {
   strcpy(frame, "{\"v\":1,\"id\":1,\"op\":\"pause\"}");
   TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
   TEST_ASSERT_EQUAL(BluetoothOperation::Pause, command.operation);
+  strcpy(frame, R"({"v":1,"id":2,"op":"ota_write","offset":0,"data":"AQID"})");
+  TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
+  TEST_ASSERT_EQUAL(BluetoothOperation::OtaWrite, command.operation);
+  TEST_ASSERT_EQUAL_STRING("AQID", command.data);
+  strcpy(frame, R"({"v":1,"id":3,"op":"ota_write","offset":-1,"data":"AQID"})");
+  TEST_ASSERT_EQUAL_STRING("OTA_CHUNK", decodeBluetoothCommand(frame, settings, command));
 }
 
 void test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame() {

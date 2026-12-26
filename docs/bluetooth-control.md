@@ -34,8 +34,8 @@ nuevas descartan el estado de framing y requieren autenticar nuevamente.
 
 Todos los comandos incluyen `v:1`, `id` entero positivo y `op`. La respuesta
 incluye el mismo ID, `op`, `ok` y, ante fallo, `error`. Un error de framing tiene
-ID 0 porque no se puede identificar un comando completo. No hay comandos GPIO,
-actualizacion OTA ni ejecucion de codigo por Bluetooth.
+ID 0 porque no se puede identificar un comando completo. El mantenimiento de
+firmware usa los comandos autenticados descritos abajo.
 
 | Operacion | Campos adicionales | Efecto |
 | --- | --- | --- |
@@ -237,3 +237,62 @@ El servicio no almacena PIN en disco ni en Intents, no escribe NVS por su cuenta
 y no repite comandos al morir/reiniciar el proceso (`START_NOT_STICKY`). La
 notificacion permite abrir la app o desconectar explicitamente. Perder la conexion
 o desconectar libera el servicio. No cambia firmware, protocolo ni permisos LoRa.
+
+## Firmware por Bluetooth con Dominion Control 1.2
+
+Cada equipo necesita una primera carga por USB de su mismo perfil con soporte
+OTA. En un punto ya provisionado `field_dominion`, basta actualizar la aplicacion
+ESP32 conservando NVS y la tabla de particiones. Para las siguientes cargas,
+guardar el archivo firmado `.iopota` en el telefono. Emparejar el nodo, conectar
+con el PIN y pulsar **Actualizar firmware del maletín**. Elegir el archivo,
+confirmar y mantener la alimentacion hasta que el nodo reinicie. Reconectar y
+comprobar la identidad y la version. El reinicio descarta el progreso en RAM.
+El perfil USB de pruebas y los perfiles que arrancan en autotest no ofrecen OTA.
+
+Para preparar la siguiente version, compilar el perfil que anuncia el equipo y
+firmar su imagen de aplicacion. Ejemplo para los puntos de campo:
+
+```powershell
+pio run -e field_dominion
+python tools/ota_package.py .pio/build/field_dominion/firmware.bin field_dominion.iopota
+```
+
+El empaquetador usa Python con `cryptography`, lee el perfil incrustado al
+compilar y acepta `--key ruta.pem`. La clave privada local de esta instalacion
+esta en `.ota-keys/release.pem`, excluida de Git. Conservar una copia privada
+para poder firmar futuras versiones. El firmware verifica con la clave publica
+de `include/config/ota_public_key.h`. Para recuperar un equipo sin la clave
+privada se puede instalar por USB una version con una nueva clave publica.
+
+`get.ota_profile` anuncia la capacidad y el perfil exacto. El paquete contiene
+una linea JSON ASCII (maximo 512 caracteres), LF y exactamente `size` bytes de
+imagen. La cabecera lleva `profile`, `size`, `sha256` hexadecimal en minusculas
+y `sig` (ECDSA P-256 DER en base64). Se firma con SHA-256 el texto ASCII
+`IOP-OTA-1\n<profile>\n<size decimal>\n<sha256>\n`, con LF real.
+
+1. `ota_begin` recibe la cabecera y comprueba acceso, disponibilidad, perfil,
+   espacio y firma antes de abrir la particion inactiva.
+2. `ota_write` recibe `offset` absoluto en bytes y `data` base64, con un maximo
+   de 1536 bytes de imagen por bloque. El movil espera el acuse de cada bloque.
+3. `ota_finish` compara longitud y SHA-256 y valida la imagen ESP32 antes de
+   cambiar la particion de arranque. Un acuse positivo anuncia el reinicio.
+4. `ota_abort`, desconexion o 30 segundos sin bloques descartan una transferencia
+   incompleta. Reintentar desde el principio. Si el enlace se pierde durante el
+   ultimo acuse, reconectar para consultar la version antes de repetir.
+
+El receptor usa las reglas de bloqueo de edicion en cada operacion de escritura.
+Una transferencia interrumpida antes de activar la imagen conserva el arranque
+anterior. La recuperacion de una imagen firmada que arranca con fallos funcionales
+puede requerir USB. La app conserva el envio en el servicio de conexion mientras
+la pantalla esta cerrada.
+
+### Prueba de bancada del 2026-12-26
+
+En el nodo 2 con perfil `field_dominion` se comprobo la tabla de particiones,
+se guardo una copia de flash y se hizo la primera carga USB de la aplicacion en
+`0x10000`. El arranque anuncio `dominion-ota-1` e `IOP-Dominion-2 READY`.
+Un cliente SPP de bancada verifico el rechazo de una firma alterada, corto una
+transferencia tras el primer bloque y volvio a conectar. El siguiente envio de
+1 238 432 bytes recibio confirmacion de `ota_finish`. Tras el reinicio se
+comprobaron por Bluetooth el ID 2, el perfil, la revision 1 y todos los ajustes
+devueltos por `get`. Registro local en `.pio/ota-bench-result.log`.

@@ -15,6 +15,7 @@
 #include "core/bluetooth_protocol.h"
 #include "core/bluetooth_access.h"
 #include "hal/bluetooth_manager.h"
+#include "hal/firmware_update.h"
 #include "hal/settings_storage.h"
 #include "hal/buttons.h"
 #include "hal/buzzer.h"
@@ -66,6 +67,9 @@ class App {
   MatchConfig match_config_;
   Scheduler scheduler_;
   BluetoothManager bluetooth_;
+#if IOP_ENABLE_BLUETOOTH
+  FirmwareUpdate firmware_update_;
+#endif
   BluetoothAccess bluetooth_access_;
   SettingsStorage settings_storage_;
   RuntimeSettings runtime_settings_{};

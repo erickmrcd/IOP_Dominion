@@ -4,7 +4,7 @@
 
 namespace iop::config::app {
 
-constexpr char kFirmwareBuild[] = "scripted-live-3";
+constexpr char kFirmwareBuild[] = "dominion-ota-1";
 
 constexpr uint32_t kSerialBaudRate = 115200;
 constexpr uint32_t kBootSplashMs = 1200;

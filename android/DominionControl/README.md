@@ -1,5 +1,11 @@
 # Dominion Control para Android
 
+Desde la version 1.2.0, **Actualizar firmware del maletín** permite elegir
+un archivo firmado `.iopota` desde Descargas y enviarlo al nodo conectado.
+La primera carga del receptor se hace por USB. El procedimiento, la preparacion
+de paquetes y la recuperacion se describen en la
+[guia de mantenimiento Bluetooth](../../docs/bluetooth-control.md#firmware-por-bluetooth-con-dominion-control-12).
+
 App nativa en Kotlin para configurar un nodo de campo por Bluetooth clasico SPP.
 El proyecto se abre directamente en Android Studio; no necesita Flutter ni un
 servidor. Una vez instalada la app y cargado el firmware, la configuracion se hace

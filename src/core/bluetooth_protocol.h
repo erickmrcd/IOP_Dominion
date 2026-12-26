@@ -6,7 +6,9 @@
 
 namespace iop {
 
-enum class BluetoothOperation : uint8_t { Auth, Get, Set, Pause, Reset, Status, SelectArmy, Unknown };
+enum class BluetoothOperation : uint8_t {
+  Auth, Get, Set, Pause, Reset, Status, SelectArmy, OtaBegin, OtaWrite, OtaFinish, OtaAbort, Unknown
+};
 
 struct BluetoothCommand {
   uint32_t id = 0;
@@ -15,9 +17,17 @@ struct BluetoothCommand {
   char pin[kAdminPinLength + 1]{};
   RuntimeSettings settings{};
   MissionArmy army = MissionArmy::USA;
+  // Vistas del frame mutable, validas hasta la siguiente lectura.
+  const char* profile = nullptr;
+  const char* sha256 = nullptr;
+  const char* signature = nullptr;
+  const char* data = nullptr;
+  uint32_t size = 0;
+  uint32_t offset = 0;
 };
 
 struct BluetoothSnapshot {
+  const char* ota_profile = nullptr;
   uint8_t node_id = 0;
   uint16_t revision = 0;
   bool persisted = false;
