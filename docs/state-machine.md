@@ -1,5 +1,12 @@
 # State Machine
 
+En `RELE` se reutilizan las transiciones territoriales y la senal de captura.
+`core/local_relay` lleva los dos contadores independientes. Congela los puntos
+del dueno en cada umbral hasta validar el relevo. Perder el control conserva el
+progreso y esconde el editor. Tras 0 puntos y R4, se fija la victoria local.
+El arranque restaura la propiedad guardada sin contabilizar tiempo apagado.
+Ver [reglas y persistencia](conquista-encadenada.md).
+
 ## Mision local de descarga
 
 `DATA_DOWNLOAD` usa `core/download_mission` separado de la maquina territorial:
@@ -16,6 +23,17 @@ Solo un destino avanza. Cambiar a otro pausa el anterior conservando el tiempo;
 viajar o introducir credenciales no descuenta. Completar satura el progreso y no
 permite reiniciar el punto. El reloj usa diferencias unsigned de `millis()` y
 soporta rollover. Reset devuelve todos a `Pending`, sin NVS ni persistencia.
+
+`download_mission` deriva un `OutputFrame` sin acceder a GPIO. En `Downloading`
+pide parpadeo del bando seleccionado; HAL alterna 350 ms encendido / 350 ms apagado.
+Al completar cada ubicacion conserva luz fija por bando en RAM. Iniciar otro
+destino borra esa indicacion y vuelve a parpadear; pausarlo apaga la luz aunque
+existieran otros destinos completados. Una interrupcion tardia no borra la
+finalizacion. Configuracion invalida y reset dejan ambas apagadas.
+Formularios y servicio fuerzan apagado desde app. Al cerrar un formulario puede
+volver la indicacion fija anterior si no se inicio otra descarga. Los drivers
+externos reciben el frame desde HAL y el zumbador permanece apagado. La duracion
+de descarga y la maquina territorial conservan sus tiempos.
 
 La maquina de captura no recibe acciones de mision. Sus tiempos por defecto
 se conservan, pero pueden configurarse desde el movil mediante `LocalGameParameters`.
@@ -60,7 +78,9 @@ Los controles de equipo se combinan antes de llegar a la logica local:
 - mantener el control durante `8000 ms` captura un punto neutral; soltar antes cancela
 - mantener el control rival durante `8000 ms` neutraliza; despues hay que soltar y volver a pulsar para capturar
 - si boton y tecla del mismo equipo se solapan, el hold continua hasta soltar ambos
-- mantener ambos equipos a la vez cancela captura o neutralizacion en curso; no inicia una captura y permite el gesto del selector desde neutral
+- mantener ambos equipos a la vez cancela captura o neutralizacion en curso y permite el gesto del selector desde neutral
+- en Conquista encadenada, el rival puede neutralizar un punto controlado aunque el dueño mantenga su boton. Si ya mantiene el boton rival al terminar el aviso de captura, la neutralizacion empieza entonces y dura el tiempo completo configurado
+- Conquista con un solo punto aplica la misma regla de neutralizacion
 - un boton fisico que ya esta activo al iniciar runtime se ignora hasta su primera liberacion; las teclas siguen operativas
 
 Los tiempos indicados son los defaults de `node_config.h` y `game_config.h`. `control_inputs` conserva los flancos entre el escaneo de HAL y el consumo por logica o selector. La HAL lee y aplica antirrebote a cada fuente; no hay GPIO ni lectura de teclado dentro de `state_machine`.
@@ -121,3 +141,19 @@ No se inyectan en `state_machine`.
 - la degradacion de red se refleja en `distributed_state`, `game_mode_engine` y UI
 - en `ESCALATION`, un estado global no fiable pausa el temporizador de superioridad y evita deshabilitaciones
 - `ERROR_OR_DEGRADED_MODE` queda reservado para fallos locales serios o endurecimiento futuro
+
+## Descarga guionizada local
+
+`core/download_mission` gestiona esta mision fuera de `state_machine` territorial.
+Cada pareja ejercito (USA/ESP) y posicion sigue `Pending -> Downloading -> Complete`,
+con `Downloading -> Paused -> Downloading`. Solo una pareja descarga a la vez.
+El pulsador fisico rival produce `Paused` conservando tiempo; el propio no actua.
+Cambiar de ejercito, abrir otro formulario, `*` en resumen o servicio tambien pausa.
+Reanudar exige ejercito, coordenadas y clave. Una pulsacion procesada al cumplirse
+el plazo no revierte `Complete`. Reiniciar sesion borra el avance de ambos ejercitos.
+La alternancia de cuenta atras/barra es solo presentacion; no modifica el reloj.
+
+La seleccion remota `select_army` solo prepara el formulario de coordenadas con
+la descarga pausada; no dispara `Downloading`, no escribe NVS y no borra progreso.
+Las lecturas `status` actualizan el reloj antes de muestrear ambos bandos. Los
+nombres operativos y la pantalla dedicada no cambian transiciones ni tiempos.

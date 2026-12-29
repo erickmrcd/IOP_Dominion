@@ -1,4 +1,12 @@
 <resources>
+    <string name="app_name">Dominion Control</string>
+    <string name="connection_channel">Conexión con el maletín</string>
+    <string name="connection_channel_description">Mantiene Bluetooth conectado con la pantalla bloqueada.</string>
+    <string name="connection_notification_title">Dominion Control · Bluetooth</string>
+    <string name="connection_disconnect">Desconectar</string>
+    <string name="connection_authenticating">Autenticando con el maletín…</string>
+    <string name="connection_background_hint">Bluetooth sigue conectado al bloquear el teléfono o cambiar de app. La notificación permite volver o desconectar.</string>
+    <string name="point_telemetry">%1$s (%2$s) · %3$s · %4$s · %5$02d:%6$02d · %7$d%%</string>
     <string name="disconnected_session_continues">Sin conexión. La partida continúa en el maletín.</string>
     <string name="demo_credentials">Credenciales de prueba (DEMO)</string>
 </resources>

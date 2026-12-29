@@ -1,5 +1,20 @@
 # LoRa Protocol
 
+## Diagnostico de campo sin cambio de payload
+
+`field_dominion` conserva version 1 y `StatePacket` de 27 bytes. Sus lineas
+Serial `[FIELD]` publican recepcion por ID, RSSI/SNR, edad, conectividad y
+tickets; no se transmiten por radio. TX cuenta escritura local sin ACK. RX
+cuenta paquetes con formato/checksum/ID validos, no certifica por si solo
+coherencia de configuracion. CRC rechazado por el SX1278 no incrementa
+necesariamente el contador de rechazos de software.
+
+La prueba actual exige RX fresco 1 <- 2 y 2 <- 1, con ambos provisionados para
+2 puntos y Dominio. Los heartbeat del perfil usan base `max(1000, N*500)` mas
+`ID*53` ms, evitando periodos identicos; Stale/Offline son 3/5 periodos locales.
+No es TDMA ni hay garantia de entrega. Los perfiles anteriores conservan sus
+tiempos de red. Ver [instalador y prueba bidireccional](windows-flasher.md).
+
 ## Principio de autoridad
 
 El servicio Bluetooth usa JSON v1 por SPP, un contrato separado documentado en
@@ -138,7 +153,9 @@ Cada nodo guarda por remoto:
 La pertenencia del nodo sigue activa, pero no se emite `kMatchFlagLocalNodeEnabled`.
 Se mantienen RX y revision de timeout.
 
-Coordenadas, claves, tiempos y estados de ubicaciones quedan locales. La cuenta
+Coordenadas, claves, ejercito seleccionado (USA/ESP), tiempos y estados de cada
+pareja ejercito/ubicacion quedan locales. El designador solo se expone por LCD
+y en `status.army` del servicio Bluetooth; no se reutiliza `active_team` de LoRa. La cuenta
 atras simula descarga y no depende de RX; no transfiere archivos ni verifica GPS.
 `RF+` significa inicializacion del driver.
 

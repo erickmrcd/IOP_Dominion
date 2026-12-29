@@ -1,5 +1,17 @@
 # Sample Payloads
 
+## Telemetria de campo por USB Serial
+
+Ejemplo de `field_dominion`; no es un payload LoRa nuevo:
+
+```text
+[FIELD] {"node":1,"peer":2,"mode":2,"nodes":2,"revision":1,"radio":1,"tx":10,"tx_fail":0,"rx":8,"rejected":0,"seen":1,"health":"ON","age":120,"rssi":-70,"snr":8.0,"owner":"B","blue_tickets":100,"red_tickets":99}
+```
+
+Para probar ambos sentidos hace falta tambien la linea de node 2 / peer 1.
+Los valores son ilustrativos, no mediciones de campo. Se mantienen los mensajes
+LoRa existentes y sus 27 bytes. [Procedimiento](../docs/windows-flasher.md).
+
 ## Servicio local Bluetooth
 
 Mensajes JSON terminados en LF, independientes del payload LoRa:
@@ -108,7 +120,18 @@ match_flags        = local_selection_enabled | local_node_active
 
 Los campos `sequence`, `logical_tick`, `uptime_ms`, `token_count` y checksum siguen
 presentes: el paquete completo mide 27 bytes. El anuncio inicial usa ese resumen
-con `message_type=MATCH_CONFIG_ANNOUNCE`. No incluye credenciales ni tiempo restante.
+con `message_type=MATCH_CONFIG_ANNOUNCE`. No incluye credenciales, ejercito de
+descarga ni tiempo restante. USA/ESP y su progreso por ubicacion son locales;
+`active_team=None` se mantiene durante ambas descargas.
+
+Por Bluetooth, el estado de la mision incluye el ejercito seleccionado:
+
+```json
+{"army":"ESP","completed":0,"active_point":0,"points":[{"state":1,"remaining_ms":895000}]}
+```
+
+Es un fragmento de `status`, no una trama LoRa. Los puntos y completados de esta
+consulta pertenecen solo a ESP; seleccionar USA recupera su progreso separado.
 
 Mensajes reservados para extensiones futuras del juego territorial:
 
@@ -119,3 +142,31 @@ Mensajes reservados para extensiones futuras del juego territorial:
 - `MATCH_WON`
 
 Hoy quedan preparados en el enum de protocolo, pero el `StatePacket` actual no lleva aun el estado global derivado serializado.
+
+## Servicio Bluetooth: preparacion y telemetria ligera
+
+```json
+{"v":1,"id":4,"op":"select_army","army":"ESP"}
+{"v":1,"id":5,"op":"status"}
+```
+
+Despues de autenticar, `status` devuelve `status.armies` con los dos bandos y
+sus puntos (`state`, `remaining_ms`, `percent`), sin claves ni configuracion.
+El nombre operativo seleccionado aparece en `status.army_name`; los nombres
+editables estan en `config.mission.army_names:["USOCOM","MOE"]` de `get`/`set`.
+`sample_ms` indica cuando muestreo el ESP32. La respuesta declara
+`firmware:"scripted-live-2"` y `mission_ui:2`. No son mensajes LoRa.
+
+## Nombre de posicion
+
+Fragmento de `config.mission.points` en el servicio Bluetooth:
+
+```json
+[{"name":"Oficina","coordinates":"101","password":"1111"},
+ {"name":"Iglesia","coordinates":"202","password":"2222"},
+ {"name":"Centro de mando","coordinates":"303","password":"3333"}]
+```
+
+Las consultas ligeras incluyen `status.point_names:["Oficina","Iglesia",
+"Centro de mando"]`, compartidos por ambos progresos. `get`/`set` no duplican
+esta lista porque ya contienen `config.mission.points[].name`. No cambia LoRa.

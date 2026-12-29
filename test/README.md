@@ -1,5 +1,15 @@
 # Tests
 
+## Perfil multinodo Dominio/LoRa
+
+`pio test -e native_test -e native_field_test` ejecuta la regresion y las pruebas
+de provision, exclusion del organizador, mayoria/drenado con dos puntos,
+congelacion al perder enlace e intercambio/recuperacion de paquetes. Son
+pruebas de software; no simulan propagacion RF ni sustituyen la prueba fisica.
+El validador del instalador y el criterio de RX bidireccional se verifican con
+`python -m unittest discover -s tools/flasher -p "test_*.py" -v`, usando las
+dependencias de `tools/flasher/requirements.txt`. Ver [guia](../docs/windows-flasher.md).
+
 ## Entornos
 
 La app dispone ademas de seis tests JUnit del contrato y validacion en
@@ -8,6 +18,8 @@ La app dispone ademas de seis tests JUnit del contrato y validacion en
 
 - `native_test`: pruebas del nucleo portable y de botones, teclado, luces, zumbadores y arbitraje SPI en PC. La HAL se compila contra dobles de Arduino/SPI en `test/support`, exclusivos de este entorno; no requiere placa ESP32.
 - `node1_selftest`: prueba embebida de bring-up para bancada con hardware real.
+- `node2_selftest`: mismo diagnostico con ID 2 / BRAVO para el segundo maletin.
+- `node2_mission`: perfil DATA del segundo maletin; [instalacion y prueba](../docs/second-case.md).
 - `node1_mission`: perfil del maletin, arranque directo en `DATA` con datos DEMO; prueba fisica en [scripted-mission.md](../docs/scripted-mission.md).
 - pruebas manuales de integracion siguiendo [bringup-plan.md](/c:/Users/erick/Documents/IOP_Dominion/docs/bringup-plan.md).
 
@@ -68,10 +80,10 @@ Ejecutar tests nativos:
 pio test -e native_test
 ```
 
-Despues, compilar los cinco perfiles del cableado comun:
+Despues, compilar los siete perfiles del cableado comun:
 
 ```bash
-pio run -e node1_mission -e node1 -e node2 -e node3 -e node1_selftest
+pio run -e node1_mission -e node1 -e node2 -e node2_mission -e node2_selftest -e node3 -e node1_selftest
 ```
 
 Si Windows tiene dos instalaciones de PlatformIO, usar un unico Core para ambas
@@ -82,7 +94,7 @@ Para evitar interferencias con artefactos del IDE, la validacion puede usar:
 $env:PATH = (Join-Path $env:USERPROFILE '.platformio\penv\Scripts') + ';' + $env:PATH
 $env:PLATFORMIO_BUILD_DIR = '.pio/build-wiring'
 pio test -e native_test
-pio run -e node1_mission -e node1 -e node2 -e node3 -e node1_selftest
+pio run -e node1_mission -e node1 -e node2 -e node2_mission -e node2_selftest -e node3 -e node1_selftest
 ```
 
 Estos ajustes afectan solo a la consola actual; los binarios quedan en
@@ -125,5 +137,6 @@ y `.pio/bluetooth-build-final.log`.
 
 Dominion Control genero `app-debug.apk`; los seis tests JUnit pasaron y lint
 no reporto errores ni avisos. Log de Gradle en `.pio/android-validation.log`.
+
 La validacion con telefono/enlace SPP, escritura NVS fisica
 y funcionamiento simultaneo de radio/LCD/Bluetooth queda pendiente en bancada.

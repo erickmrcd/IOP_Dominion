@@ -1,5 +1,65 @@
 # Primer bring-up del nodo montado
 
+## Actualizacion de mision del nodo 1 (2026-10-16)
+
+Se cargo `node1_mission` en COM9 con hash verificado. Tras reset se observaron
+cuatro ubicaciones de 900000 ms, credenciales configuradas y
+`[BT] IOP-Dominion-1 READY CONFIG=NVS`. Se conservaron las ubicaciones guardadas
+IGLESIA, OFICINA, BUNKER y CENTRO DE MANDO; no se sustituyeron por los tres
+defaults del codigo. En los 15 segundos de captura no aparecieron brownouts.
+
+Este perfil mantiene Bluetooth y seleccion USA/ESP. La luz del bando activo
+parpadea durante descarga (350 ms por fase), queda fija al completar cada lugar
+y se apaga al pausar o entrar en formulario/servicio. Comprobarlo iniciando una
+descarga con sus datos NVS; una prueba simulada no certifica la lampara fisica.
+
+La primera compilacion fallo por ausencia del directorio de salida. Se repitio
+con `PLATFORMIO_BUILD_DIR=.pio/build-node1-blink`, sin cambiar firmware ni pinout.
+La captura posterior registro `ESP P1 DESCARGANDO` en t=88735 con 900000 ms
+restantes. El usuario confirma visualmente que la luz del bando que descarga
+parpadea. La luz fija al terminar los 15 minutos reales sigue pendiente de observacion.
+El monitor quedo cerrado al terminar la captura.
+Logs: `.pio/node1-blink-isolated-upload.log`, `.pio/node1-blink-boot.log` y
+`.pio/node1-blink-field-test.log`.
+
+## Segundo maletin (ID 2)
+
+Para la placa de reemplazo usar el [instalador multinodo Windows](windows-flasher.md)
+con **2 puntos e ID 2**; cargar tambien el primero con **2 puntos e ID 1**.
+Prepara Dominio con tickets y sustituye los ajustes NVS anteriores. Validar
+puente USB, cableado y arranque estable. Verificar `R2 ON` en N1 y `R1 ON` en N2,
+owners remotos, perdida/recuperacion y drenado solo con ambos puntos del mismo
+equipo. El monitor del ejecutable registra recepcion y RSSI/SNR; TX local o
+radio inicializada no prueban enlace. La prueba fisica sigue pendiente.
+
+Prueba de iluminacion DATA: P1 Oficina `40825557#7971#` en el perfil USB hace
+parpadear el grupo azul, con fases de 350 ms. Al completar cada ubicacion queda
+fijo. Pausa roja, formulario o servicio lo apagan; reanudar devuelve el parpadeo.
+P2 Bunker usa `40835556#3782#` y P3 C. Mando. `40885555#7219#`.
+Ver [prueba de luz](second-case.md#prueba-de-luz-durante-descarga).
+Comprobar primero senal GPIO16/17 y despues lampara con alimentacion nominal y
+driver externo preparados. USB por si solo no valida la carga; buzzer apagado.
+
+Resultado del 2026-10-16: el usuario confirma luz azul encendida durante descarga
+de Oficina y apagada al pausar. Serial confirma inicio USA P1, boton azul sin
+interrumpir y pausa roja con tiempo conservado. Log:
+`.pio/node2-lights-field-test.log`. No se da por realizada la descarga fisica
+completa ni la prueba del grupo rojo.
+
+Para comprobar la mision sin iniciar Bluetooth usar `node2_mission_usb`: fuerza
+DATA en RAM, fija USA y abre coordenadas. Confirmar `[MISSION] BANDO FIJO USA`
+y `[BT] DISABLED`, un solo arranque durante la captura y ausencia de brownouts.
+Probar Oficina con `40825557#7971#`, pausa roja y reanudacion con las mismas credenciales.
+La ausencia del equipo en Android es esperada en este perfil. NVS no se borra.
+
+Usar `node2_selftest` para diagnostico y despues cargar `node2_mission` para DATA.
+Ambos heredan `node2`, mantienen pinout comun e identidad BRAVO. El self-test no
+inicia Bluetooth ni al salir con `0`; cargar el perfil operativo para conectar
+a `IOP-Dominion-2`. NVS conserva prioridad sobre el modo por defecto.
+Seguir [instalacion y checklist](second-case.md), comprobando doce teclas,
+colores de botones y LCD en esta unidad. No trasladar las validaciones fisicas
+del primer maletin al segundo sin repetirlas.
+
 ## Servicio Bluetooth y configuracion guardada
 
 Los perfiles normales inician `IOP-Dominion-<id>` despues del bring-up; Serial
@@ -56,7 +116,11 @@ La lectura de los contactos de BUTTON_1/GPIO36 y BUTTON_2/GPIO39 se puede compro
 4. Abrir Serial a 115200 baud con firmware normal. Dejar ambos sueltos durante reset: debe aparecer `BOOT BUTTON_BLUE=0 BUTTON_RED=0`. Pulsar y soltar cada uno por separado; comprobar un par `PRESSED`/`RELEASED` de `BUTTON_BLUE` o `BUTTON_RED` por accion, sin teclas fantasma.
 5. Si el reposo es correcto pero no aparecen eventos, verificar primero que se realizaron pulsaciones durante la captura y si el voltaje del GPIO cambia realmente. Una lectura de boot correcta no valida los contactos ni una captura sostenida.
 
-## Perfil de mision del maletin
+## Perfil de mision del maletin (registro DEMO anterior)
+
+Los pasos DEMO de esta seccion corresponden al firmware anterior. Para el
+firmware actual usar las credenciales de campo y el comportamiento de luz
+descritos en la seccion del segundo maletin.
 
 2026-10-11: `node1_mission` cargado correctamente en COM9 y verificado por Serial
 tras reset: `BOOT BUTTON_BLUE=0 BUTTON_RED=0` y `[MISSION] 3 puntos, 900000 ms por
@@ -65,15 +129,21 @@ en `.pio/mission-upload-validation.log`. Esta comprobacion confirma el arranque;
 introduccion de credenciales y descarga completa en hardware siguen pendientes.
 
 Compilar/cargar `node1_mission` (nuevo entorno por defecto). Debe arrancar con
-cabecera `DEMO` y tres puntos `PEND 15:00`. Probar `101#1111#`, pausa con `*`,
-`202#2222#` y vuelta a `101#1111#`: solo un reloj avanza y P1 recupera su restante.
+cabecera `DEMO USA` y tres puntos `PEND 15:00`. Probar `1#101#1111#`, pausa con
+rojo, `1#202#2222#` y vuelta a `1#101#1111#`: solo un reloj avanza y P1 recupera
+su restante. USA/azul solo es interrumpido por rojo; para ESP usar `2#101#1111#`
+y comprobar pausa con azul. El boton propio no interrumpe. ESP y USA conservan
+progreso separado por posicion. Validar cuenta atras/barra cada cuatro segundos
+y paginas de ocho segundos al configurar mas de tres destinos (hasta ocho).
 El log muestra `[MISSION]` por cambio de estado, sin registrar credenciales.
 Ver la prueba completa en [scripted-mission.md](scripted-mission.md), incluida
 terminacion real a los 15 minutos y reset sin persistencia. Estos pasos quedan
 pendientes de prueba fisica; tests nativos no confirman LCD ni tiempo real.
 
-En mision ambos botones fisicos abren servicio; `*` y `#` son formulario. Luces y
-buzzer reciben apagado logico. Para repetir capturas anteriores cargar `node1`
+En mision mantener ambos botones fisicos 1,5 segundos abre servicio; `*` y `#`
+son formulario. El buzzer recibe apagado logico y solo la luz del bando que
+descarga se enciende.
+Para repetir capturas anteriores cargar `node1`
 explicitamente o seleccionar `ESC`. Receptores de mision deben aceptar modo 5.
 
 ## Validacion posterior con varios nodos
@@ -82,3 +152,19 @@ explicitamente o seleccionar `ESC`. Receptores de mision deben aceptar modo 5.
 2. Abrir el selector local manteniendo ambos botones en `NEUTRAL_IDLE` o compilando con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`. Elegir modo y numero de nodos activos; comprobar `MATCH_CONFIG_ANNOUNCE` y la deteccion de `CFG MISMATCH` en otro nodo. La adopcion distribuida completa sigue pendiente.
 3. Con tres nodos, probar capturas de dos puntos para un equipo y uno para el otro. En `ESCALATION` debe detectarse la mayoria 2/3. Desconectar un nodo y comprobar que la calidad global degradada detiene el progreso de superioridad.
 4. En mapas mayores, validar la deshabilitacion progresiva y la pausa del temporizador ante datos remotos degradados. `KING_OF_THE_HILL` y `RUSH_OR_SECTOR` siguen siendo modos parciales.
+
+### Verificacion de firmware/app en directo
+
+Confirmar arranque `[FW] scripted-live-2`, modo DATA y mismo identificador en la
+app. Probar seleccion USA/ESP desde Android, introduciendo despues coordenadas y
+clave en el teclado. Verificar nombre operativo editable, barra inicial de 14
+celdas, cuenta atras alterna y porcentaje; confirmar telemetria de ambos bandos
+cada 500 ms. Guardar nombres con descarga pausada y reiniciar para validar NVS.
+Desconectar Bluetooth y comprobar aviso de telemetria antigua sin pausar el juego.
+
+### Nombres de posiciones
+
+Con `scripted-live-3`, leer ajustes antiguos y verificar coordenadas/claves
+conservadas. Pausar, editar nombres de lugar desde la app y guardar. Comprobar
+nombre completo en telemetria, LCD activa y formulario de clave. Reiniciar para
+validar persistencia NVS. El resumen abrevia nombres y conserva reloj/barra.

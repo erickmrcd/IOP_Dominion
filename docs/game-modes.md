@@ -1,6 +1,20 @@
 # Game Modes
 
+El perfil de prueba `node2_mission_usb` ejecuta el modo existente DATA con USA
+fijo y Bluetooth desactivado. Omite solo la eleccion local de bando; conserva
+coordenadas/clave, tiempos y pausa por rival. No incorpora un modo de radio nuevo.
+Ver [guia del segundo maletin](second-case.md).
+
 ## Principio
+
+`field_dominion` arranca en `CONQUEST_SUPERIORITY` por defecto. El
+[instalador multinodo](windows-flasher.md) puede guardar en NVS un perfil
+de Dominio, Escalada o Descarga de datos junto a la identidad. La prueba
+de Dominio usa 2 puntos e IDs
+1/2, 100 tickets y drenado de 1 cada 5 s: ambos puntos del mismo equipo dan
+mayoria; un reparto 1-1 no drena. Captura/neutralizacion conservan 8 s. Si falta
+un snapshot fresco, se detiene el drenado. No se sincronizan relojes/tickets
+absolutos; validar ambos sentidos radio y su estabilidad en campo.
 
 Los modos de juego viven en `src/core/game_mode_engine.*`. No pertenecen a `state_machine`.
 
@@ -45,6 +59,8 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 
 ### `CONQUEST_SUPERIORITY`
 
+- con un nodo activo se juega en el maletin local. Su dueno descuenta tickets
+  al rival hasta cero y el neutral pausa el descuento
 - cuenta nodos activos controlados por azul y rojo
 - requiere mayoria estricta para dar superioridad
 - la superioridad aplica drenado de tickets del rival
@@ -68,13 +84,28 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 
 - mision guionizada local en `core/download_mission`, separada de captura
 - tres ubicaciones por defecto con coordenadas/clave numericas y 900000 ms cada una
-- una descarga activa; pausa/reanudacion exacta por ubicacion, progreso solo en RAM
-- los estados de las tres ubicaciones permanecen visibles en pantalla
+- elegir `1 USA` (azul) o `2 ESP` (rojo) antes de coordenadas/clave
+- una descarga activa; progreso independiente por ejercito y ubicacion, solo en RAM
+- pulsador rival cancela conservando el tiempo; pulsador propio no interrumpe
+- reanudar exige seleccionar el mismo ejercito y validar coordenadas/clave
+- de 1 a 8 ubicaciones configurables desde Android; paginas de tres cada ocho segundos
+- cuenta atras y barra de carga simulada alternan cada cuatro segundos por pagina
+- completar todas las ubicaciones cierra la mision para el ejercito seleccionado
 - sin tickets, superioridad ni victoria territorial; todos completados es el cierre local
 - reloj independiente de snapshots remotos; nodos no capturables ni contribuyentes territoriales
-- luces/buzzer logicamente apagados; LoRa sigue publicando salud/configuracion
+- luz del bando activo parpadeando durante descarga, fija al completar cada
+  ubicacion; pausa/formulario/servicio la apagan; buzzer apagado y LoRa sigue
+  publicando salud/configuracion
 - cantidad de ubicaciones configurable por nodo, independiente de dispositivos de red
 - perfil por defecto `node1_mission`; [guia de mision](scripted-mission.md)
+
+### Conquista encadenada (`RELE`, valor 6)
+
+Dos puntos independientes con 100 puntos por equipo en cada maletin. La
+captura, el descuento y los relevos funcionan con el teclado y el LCD. Al
+llegar a 75, 50, 25 y 0 se exige el codigo correspondiente del otro maletin.
+La victoria se declara tras completar los dos puntos y entregar el cuarto
+codigo. Ver [reglas, configuracion y prueba fisica](conquista-encadenada.md).
 
 ## Calidad del estado global territorial
 
@@ -101,3 +132,15 @@ Estados posibles:
 - los tickets globales siguen siendo una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
 - `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final
+
+En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
+hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito
+sin iniciar descarga ni cambiar topologia/revision; consulta ambos progresos
+cada 500 ms. Los nombres se guardan en NVS con los ajustes. Nada de esto se
+propaga en `StatePacket` LoRa ni cambia el papel del organizador.
+
+Desde `scripted-live-3`, cada posicion DATA puede tener un nombre local de hasta
+16 caracteres, editable desde Android y persistente en NVS. Es una etiqueta
+comun a ambos bandos, independiente de la identidad de red. Las coordenadas
+siguen siendo unicas; cambiar el nombre no cambia credenciales, topologia ni
+payload LoRa. Las configuraciones anteriores recuperan P1/P2/etc.

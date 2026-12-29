@@ -10,6 +10,7 @@
 #include "ui/screen_main.h"
 #include "ui/screen_mode_select.h"
 #include "ui/screen_remote_status.h"
+#include "ui/screen_relay.h"
 
 namespace iop {
 
@@ -65,6 +66,14 @@ void DisplayManager::showModeSelector(const MatchConfig& match_config,
 
   spi_bus_->prepare(SpiDevice::Display);
   renderModeSelectScreen(display_, match_config, selector_state, mission_point_count_);
+  spi_bus_->release();
+}
+
+void DisplayManager::showRelay(const LocalNodeStatus& status, const LocalRelay& relay,
+                               const uint32_t now_ms) {
+  if (!available_ || spi_bus_ == nullptr) return;
+  spi_bus_->prepare(SpiDevice::Display);
+  renderRelayScreen(display_, status, relay, now_ms);
   spi_bus_->release();
 }
 

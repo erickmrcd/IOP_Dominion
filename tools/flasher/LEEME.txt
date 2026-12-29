@@ -1,0 +1,62 @@
+IOP DOMINION PARA WINDOWS
+Consola de campo para ESP32 DevKit clásico de 4 MB
+
+PRIMER NODO
+
+1. Extrae el ZIP y abre IOP-Dominio-Flasher.exe.
+2. En Instalación, elige el perfil de juego. Para una prueba de dos nodos,
+   usa la plantilla Dominio. En Modalidades puedes crear tu propia variante.
+3. Conecta la antena LoRa. Para la instalación inicial, deja desconectadas
+   la batería y las cargas y alimenta el ESP32 por USB de datos.
+4. Selecciona el puerto COM y el ID del nodo. Para dos puntos, usa los
+   IDs 1 y 2, uno por dispositivo.
+5. Revisa los datos y pulsa Instalar en este nodo. La instalación sustituye
+   los ajustes del dispositivo, PIN y emparejamientos Bluetooth.
+6. Espera la escritura verificada y comprueba el ID en la pantalla.
+   El asistente propone el siguiente ID cuando quedan nodos por preparar.
+
+Esta instalación es para el cableado del proyecto, con LCD ST7565R,
+RA-02/SX1278 de 433 MHz y ESP32 DevKit clásico. Las luces usan su propia
+alimentación y un MOSFET o driver externo. Windows debe reconocer el puente
+USB de la placa, normalmente un CP2102. La carga funciona sin Internet.
+
+MODALIDADES
+
+Crea perfiles de Dominio, Escalada y Descarga de datos con tus parámetros.
+Puedes guardar, importar y exportar perfiles JSON. Un perfil de Descarga de
+datos guarda las coordenadas y claves de sus ubicaciones. Sustituye las
+credenciales de demostración por las del evento antes de cargar una misión.
+Para una partida territorial, selecciona el mismo perfil en todos los nodos.
+Se admiten hasta siete puntos con IDs 1, 2, 3, 5, 6, 7 y 8. El ID 4 está
+reservado al organizador. El PIN de servicio tras la carga es 246810.
+
+COMPROBAR LORA
+
+Enciende ambos nodos con las antenas conectadas. En Monitor LoRa, selecciona
+el COM del primer nodo y pulsa Abrir puerto. Repite con el segundo. La tabla
+muestra qué equipos se reciben, cuántos paquetes han recibido, RSSI, SNR y
+edad. Comprueba también el estado remoto en ambas pantallas.
+
+Con Dominio de dos puntos, un reparto 1-1 mantiene los tickets. Captura los
+dos con el mismo equipo y verifica el drenaje. Apaga un nodo, comprueba el
+cambio de estado y vuelve a encenderlo para verificar la recuperación.
+La salud del enlace se comprueba en campo, primero a corta distancia y luego
+en el lugar de la partida. El monitor no certifica el alcance.
+
+Si no aparece el COM, revisa el cable de datos y el controlador CP2102.
+Si se queda en «Connecting», mantén pulsado BOOT, pulsa y suelta EN/RESET
+y suelta BOOT al empezar la escritura. Cierra otros programas que usen el COM.
+Puedes guardar el registro técnico desde Monitor LoRa. Pulsa Detener
+monitores antes de volver a instalar.
+
+ACTUALIZACIONES
+
+En Actualizaciones, consulta las versiones estables del proyecto en GitHub.
+La aplicación verifica el SHA-256 del ZIP publicado. Descarga y abre la versión
+nueva en %LOCALAPPDATA%\IOP Dominion\versiones. Usa esa copia en los siguientes
+arranques. Los perfiles se comparten entre versiones. La descarga solo
+actualiza la aplicación de Windows.
+
+El ZIP incluye el manifiesto del firmware, el SHA-256 del ejecutable, las
+fuentes del instalador y las licencias. El ejecutable carece de firma
+Authenticode. La guía completa está en docs/windows-flasher.md del repositorio.

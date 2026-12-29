@@ -10,11 +10,13 @@
 #include "core/game_logic.h"
 #include "core/game_mode_engine.h"
 #include "core/local_mode_selector.h"
+#include "core/local_relay.h"
 #include "core/match_config.h"
 #include "core/scheduler.h"
 #include "core/bluetooth_protocol.h"
 #include "core/bluetooth_access.h"
 #include "hal/bluetooth_manager.h"
+#include "hal/firmware_update.h"
 #include "hal/settings_storage.h"
 #include "hal/buttons.h"
 #include "hal/buzzer.h"
@@ -34,13 +36,16 @@ class App {
  private:
   bool shouldEnterSelfTest(uint32_t now_ms);
   void initializeRuntime(uint32_t now_ms, bool self_test_active);
+  void initializeMissionInput(uint32_t now_ms);
   void updateRuntimeInputs(uint32_t now_ms);
   void runModeSelectorLoop(uint32_t now_ms);
   void runNormalLoop(uint32_t now_ms);
   void runMissionLoop(uint32_t now_ms);
   void logMissionChanges(uint32_t now_ms);
+  void logFieldStatus(uint32_t now_ms);
   void updateBluetooth(uint32_t now_ms);
   void resetRuntimeSession(uint32_t now_ms);
+  void initializeCapture(uint32_t now_ms);
   const char* editSettingsError() const;
 
   BoardInit board_init_;
@@ -58,12 +63,16 @@ class App {
   DistributedState distributed_state_;
   GameModeEngine game_mode_engine_;
   LocalModeSelector local_mode_selector_;
+  LocalRelay local_relay_;
   DownloadMission download_mission_;
   MissionInput mission_input_;
-  MissionPointState logged_mission_states_[kMaxMissionPoints]{};
+  MissionPointState logged_mission_states_[kMissionArmyCount][kMaxMissionPoints]{};
   MatchConfig match_config_;
   Scheduler scheduler_;
   BluetoothManager bluetooth_;
+#if IOP_ENABLE_BLUETOOTH
+  FirmwareUpdate firmware_update_;
+#endif
   BluetoothAccess bluetooth_access_;
   SettingsStorage settings_storage_;
   RuntimeSettings runtime_settings_{};
@@ -74,7 +83,10 @@ class App {
   bool self_test_finished_ = true;
   bool match_config_broadcast_pending_ = false;
   bool mode_selector_gesture_latched_ = false;
+  bool relay_keys_suppressed_ = false;
   bool runtime_initialized_ = false;
+  bool identity_ready_ = true;
+  uint32_t last_field_log_ms_ = 0;
   uint32_t boot_banner_since_ms_ = 0;
 };
 

@@ -1,6 +1,38 @@
 # Match Configuration
 
+En `CONQ`, configurar un nodo activo selecciona el maletin local. Para una
+partida individual, se pueden guardar 50 tickets por bando y un descuento
+de 1 cada 18 s desde el servicio Bluetooth.
+
+El modo `RELE` (valor 6) requiere IDs 1 y 2. El operador comparte la misma
+partida mediante [el configurador](conquista-encadenada.md#preparar-ambos-maletines).
+El intervalo parte de 18 s. La partida, dueno, puntos y relevos se guardan en
+un registro NVS versionado independiente de los parametros de los demas modos.
+
+Defaults DATA: Oficina, Bunker y C. Mando. con las coordenadas/clave de campo
+de `kFieldMission`; `kDemoMission` queda para pruebas. NVS conserva prioridad.
+La luz de descarga parpadea y queda fija al completar cada ubicacion. Se deriva
+del progreso y no agrega campos al modelo de partida ni al protocolo.
+
+En `node2_mission_usb`, `IOP_MISSION_FIXED_ARMY=1` fuerza DATA en los ajustes
+de ejecucion tras leer NVS, sin persistir esa sustitucion. Coordenadas, claves,
+nombres y duracion guardados conservan prioridad. El bando fijo es configuracion
+local de `node_config.h`; no anade campos a `MatchConfig`, NVS o payload LoRa.
+Los perfiles normales conservan la prioridad del modo NVS.
+
 ## Modelo
+
+En `field_dominion`, la HAL lee antes del bring-up el namespace NVS `iop-device`
+(`schema=1`, `node_id`, `points`, todos u8). El instalador lo genera y sustituye
+la particion NVS completa tras confirmacion. Configura ID, total y defaults de
+Dominio con tickets; no recupera ajustes del dispositivo anterior. La identidad
+queda separada del documento de juego y no cambia al guardar desde Android.
+Una provision invalida bloquea juego y TX. Los perfiles legacy conservan la
+identidad compilada y la prioridad de sus ajustes NVS. Ver [instalador](windows-flasher.md).
+
+El perfil de campo limita los activos a 7 puntos y genera IDs `1,2,3,5,6,7,8`,
+omitiendo al organizador 4. Para dos puntos el conjunto es `1,2`. Instalar el
+mismo total en todas las unidades; no existe copia automatica por LoRa.
 
 `MatchConfig` describe una partida localmente calculable y distribuible:
 
@@ -53,7 +85,12 @@ Notas:
 Los defaults de ubicaciones, coordenadas/clave y 900000 ms se definen en
 `DownloadMissionConfig`, en `include/config/mission_config.h`, seleccionado por
 `NodeRuntimeConfig.download_mission` en `node_config.h`. La app permite modificarlos
-y conservarlos en NVS. No cambian identidad de red ni `active_node_count`.
+y conservarlos en NVS (1..8 posiciones). No cambian identidad de red ni `active_node_count`.
+
+El ejercito se elige en cada intento desde el teclado (`1 USA` azul, `2 ESP` rojo,
+`#` confirma); no se asigna a la posicion ni se guarda en NVS. Ambos ejercitos usan
+las credenciales de la posicion y tienen progreso independiente en RAM. El boton
+rival pausa sin borrar tiempo. El cambio de ejercito pausa cualquier descarga.
 
 El selector ofrece `DATA` despues de `RUSH` y omite editar nodos activos al
 seleccionarlo. No edita credenciales. La configuracion de mision no se serializa
@@ -85,3 +122,15 @@ Queda preparado para:
 - actuar como observador o arbitro
 
 Hoy no se fuerza nada de eso.
+
+En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
+hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito
+sin iniciar descarga ni cambiar topologia/revision; consulta ambos progresos
+cada 500 ms. Los nombres se guardan en NVS con los ajustes. Nada de esto se
+propaga en `StatePacket` LoRa ni cambia el papel del organizador.
+
+Desde `scripted-live-3`, cada posicion DATA puede tener un nombre local de hasta
+16 caracteres, editable desde Android y persistente en NVS. Es una etiqueta
+comun a ambos bandos, independiente de la identidad de red. Las coordenadas
+siguen siendo unicas; cambiar el nombre no cambia credenciales, topologia ni
+payload LoRa. Las configuraciones anteriores recuperan P1/P2/etc.

@@ -27,9 +27,12 @@ void buildDefaultRuntimeSettings(RuntimeSettings& settings) {
 
 const char* validateRuntimeSettings(const RuntimeSettings& settings) {
   if (settings.revision == 0) return "REVISION";
-  if (settings.mode < GameModeType::ESCALATION || settings.mode > GameModeType::DATA_DOWNLOAD)
+  if (settings.mode < GameModeType::ESCALATION || settings.mode > GameModeType::LOCAL_RELAY)
     return "MODE";
-  if (settings.active_nodes == 0 || settings.active_nodes > constants::kMaxNetworkNodes ||
+  if (settings.mode == GameModeType::LOCAL_RELAY &&
+      (settings.active_nodes != 2 || config::node::current().node_id > 2 ||
+       config::node::current().node_id == 0)) return "NODES";
+  if (settings.active_nodes == 0 || settings.active_nodes > config::node::maxActiveNodes() ||
       settings.small_map_threshold == 0 || settings.small_map_threshold > constants::kMaxNetworkNodes)
     return "NODES";
   const auto validTime = [](uint32_t value) { return value >= 100 && value <= 86400000UL; };
@@ -61,8 +64,9 @@ void applyRuntimeSettingsToMatch(const RuntimeSettings& settings, MatchConfig& m
   match.current_blue_tickets = match.current_red_tickets = settings.team_tickets;
   match.superiority_drain_step = settings.drain_step;
   match.superiority_drain_interval_ms = settings.drain_interval_ms;
-  match.local_token_count = settings.local.total_tokens;
-  match.local_token_duration_ms = settings.local.token_duration_ms;
+  const bool relay = settings.mode == GameModeType::LOCAL_RELAY;
+  match.local_token_count = relay ? config::game::kRelayTokens : settings.local.total_tokens;
+  match.local_token_duration_ms = relay ? config::game::kRelayTokenMs : settings.local.token_duration_ms;
 }
 
 void copyMatchToRuntimeSettings(const MatchConfig& match, RuntimeSettings& settings) {

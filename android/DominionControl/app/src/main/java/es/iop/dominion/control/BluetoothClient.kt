@@ -14,7 +14,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-class BluetoothClient(private val onState: (Boolean, String) -> Unit) {
+enum class BluetoothLinkState { Disconnected, Connecting, Connected }
+
+class BluetoothClient(private val onState: (BluetoothLinkState, String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val reader = Executors.newSingleThreadExecutor()
     private val writer = Executors.newSingleThreadExecutor()
@@ -30,7 +32,8 @@ class BluetoothClient(private val onState: (Boolean, String) -> Unit) {
 
     @SuppressLint("MissingPermission")
     fun connect(adapter: BluetoothAdapter, device: BluetoothDevice) {
-        disconnect("Conectando…")
+        endConnection("Conectando…", false)
+        onState(BluetoothLinkState.Connecting, "Conectando…")
         val session = generation.get()
         reader.execute {
             var connection: BluetoothSocket? = null
@@ -44,7 +47,7 @@ class BluetoothClient(private val onState: (Boolean, String) -> Unit) {
                 connection.connect()
                 if (generation.get() != session) { connection.close(); return@execute }
                 connected = true
-                main.post { if (generation.get() == session) onState(true, "Conectado a ${device.name}") }
+                main.post { if (generation.get() == session) onState(BluetoothLinkState.Connected, "Conectado a ${device.name}") }
                 val frames = FrameReader(connection.inputStream)
                 while (generation.get() == session) {
                     val frame = frames.read() ?: throw IOException("El maletín cerró la conexión")
@@ -90,6 +93,10 @@ class BluetoothClient(private val onState: (Boolean, String) -> Unit) {
     }
 
     fun disconnect(message: String = "Desconectado") {
+        endConnection(message, true)
+    }
+
+    private fun endConnection(message: String, notify: Boolean) {
         generation.incrementAndGet()
         connected = false
         synchronized(lock) {
@@ -99,7 +106,7 @@ class BluetoothClient(private val onState: (Boolean, String) -> Unit) {
         val cancelled = pending.values.toList()
         pending.clear()
         cancelled.forEach { main.removeCallbacks(it.timeout); it.result(null, message) }
-        onState(false, message)
+        if (notify) onState(BluetoothLinkState.Disconnected, message)
     }
 
     fun close() {
