@@ -7,6 +7,7 @@
 
 #include "config/hardware_config.h"
 #include "core/local_mode_selector.h"
+#include "core/local_relay.h"
 #include "core/types.h"
 #include "ui/screen_mission.h"
 
@@ -34,6 +35,7 @@ class DisplayManager {
   void showBootBanner(const char* title, const char* line1, const char* line2 = nullptr);
   void showSelfTestStep(const char* title, const char* line1, const char* line2);
   void showModeSelector(const MatchConfig& match_config, const ModeSelectorState& selector_state);
+  void showRelay(const LocalNodeStatus& status, const LocalRelay& relay, uint32_t now_ms);
   void showMission(const DownloadMission& mission, const MissionInput& input,
                    bool radio_ready, uint32_t now_ms, bool force = false);
   void update(const LocalNodeStatus& local_status, const NetworkHealthSummary& network_summary,

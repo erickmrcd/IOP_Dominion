@@ -1,5 +1,14 @@
 # Match Configuration
 
+En `CONQ`, configurar un nodo activo selecciona el maletin local. Para una
+partida individual, se pueden guardar 50 tickets por bando y un descuento
+de 1 cada 18 s desde el servicio Bluetooth.
+
+El modo `RELE` (valor 6) requiere IDs 1 y 2. El operador comparte la misma
+partida mediante [el configurador](conquista-encadenada.md#preparar-ambos-maletines).
+El intervalo parte de 18 s. La partida, dueno, puntos y relevos se guardan en
+un registro NVS versionado independiente de los parametros de los demas modos.
+
 Defaults DATA: Oficina, Bunker y C. Mando. con las coordenadas/clave de campo
 de `kFieldMission`; `kDemoMission` queda para pruebas. NVS conserva prioridad.
 La luz de descarga parpadea y queda fija al completar cada ubicacion. Se deriva

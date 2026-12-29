@@ -22,7 +22,7 @@ struct StateTransitionResult {
 class StateMachine {
  public:
   void configure(const LocalGameParameters& parameters) { parameters_ = parameters; }
-  void begin(LocalNodeStatus& status, uint32_t now_ms);
+  void begin(LocalNodeStatus& status, uint32_t now_ms, Team owner = Team::None);
   StateTransitionResult handleEvent(const SystemEvent& event, uint32_t now_ms,
                                     LocalNodeStatus& status);
   StateTransitionResult tick(uint32_t now_ms, LocalNodeStatus& status);

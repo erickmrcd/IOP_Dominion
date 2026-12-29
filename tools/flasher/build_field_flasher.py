@@ -1,5 +1,6 @@
 """Build on Windows x64, with PlatformIO and requirements.txt installed."""
 
+import argparse
 import datetime
 import hashlib
 import importlib.metadata
@@ -14,13 +15,14 @@ import sys
 import zipfile
 
 from field_flasher import PROFILE, POINT_IDS, SEGMENTS, validate_payload
+from desktop_updates import ARCHIVE, EXECUTABLE, VERSION, version_key
 
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = Path(__file__).resolve().parent
 WORK = ROOT / ".pio" / "field-flasher"
 OUTPUT = ROOT / "dist" / "field-flasher"
-NAME = "IOP-Dominio-Flasher"
+NAME = Path(EXECUTABLE).stem
 
 
 def run(*arguments, capture=False, env=None):
@@ -29,13 +31,41 @@ def run(*arguments, capture=False, env=None):
     return result.stdout if capture else None
 
 
+def version_resource(path, version):
+    numbers = (*version_key(version), 0)
+    if max(numbers) > 65535:
+        raise ValueError("Los componentes de la versión de Windows deben caber en 16 bits.")
+    path.write_text(f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers={numbers}, prodvers={numbers}, mask=63, flags=0,
+                    OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040a04b0', [
+      StringStruct('CompanyName', 'IOP Dominion'),
+      StringStruct('FileDescription', 'IOP Dominion - Consola de campo'),
+      StringStruct('FileVersion', {version!r}),
+      StringStruct('InternalName', {NAME!r}),
+      StringStruct('OriginalFilename', {EXECUTABLE!r}),
+      StringStruct('ProductName', 'IOP Dominion'),
+      StringStruct('ProductVersion', {version!r})
+    ])]),
+    VarFileInfo([VarStruct('Translation', [1034, 1200])])
+  ]
+)
+""", encoding="utf-8")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default=VERSION, help="Versión del ejecutable Windows.")
+    args = parser.parse_args()
     if platform.system() != "Windows" or struct.calcsize("P") != 8:
         raise SystemExit("Generar con Python de 64 bits en Windows.")
     WORK.mkdir(parents=True, exist_ok=True)
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    resource = WORK / "version-info.txt"
+    version_resource(resource, args.version)
     # Keep this build independent of native-test cleaning and old PIO outputs.
-    os.environ["PLATFORMIO_BUILD_DIR"] = str(ROOT / ".pio" / "build-field-dominion")
+    os.environ["PLATFORMIO_BUILD_DIR"] = str(WORK / "firmware-build")
     run(sys.executable, "-m", "platformio", "run", "-e", PROFILE)
     metadata = json.loads(run(sys.executable, "-m", "platformio", "project", "metadata",
                               "--environment", PROFILE, "--json-output", capture=True))[PROFILE]
@@ -61,6 +91,7 @@ def main():
     manifest = {
         "profile": PROFILE, "chip": "esp32", "identity": "nvs-v1",
         "point_ids": list(POINT_IDS), "default_mode": "CONQUEST_SUPERIORITY",
+        "desktop_version": args.version,
         "board": "esp32dev", "flash_size": "4MB", "flash_mode": "dio",
         "flash_freq": "40m", "baud": 115200,
         "built_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -82,20 +113,23 @@ def main():
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile",
         "--windowed", "--name", NAME, "--distpath", str(OUTPUT),
         "--workpath", str(WORK / "build"), "--specpath", str(WORK),
+        "--version-file", str(resource), "--icon", str(TOOLS / "dominion.ico"),
+        "--add-data", f"{TOOLS / 'dominion.ico'};.",
         "--add-data", f"{payload};payload", "--collect-all", "esptool",
         "--hidden-import", "serial.tools.list_ports_windows",
         "--collect-all", "esp_idf_nvs_partition_gen",
         "--exclude-module", "IPython", "--exclude-module", "numpy",
         "--exclude-module", "matplotlib", "--exclude-module", "scipy",
         str(TOOLS / "field_flasher.py"), env=build_env)
-    executable = OUTPUT / f"{NAME}.exe"
+    executable = OUTPUT / EXECUTABLE
     # Test the frozen program itself, without opening any serial port.
     report = WORK / "self-check.json"
     if report.exists():
         report.unlink()
     run(str(executable), "--self-check", "--report", str(report))
     check = json.loads(report.read_text(encoding="utf-8"))
-    if check["profile"] != PROFILE or check["images"] != 4:
+    if (check["profile"] != PROFILE or check["images"] != 4
+            or check["desktop_version"] != args.version or check["modes"] != [2, 1, 5]):
         raise ValueError("El ejecutable no supera su comprobacion interna.")
     run(str(executable), "--esptool-log", str(WORK / "esptool-image-check.log"),
         "--chip", "esp32", "image_info", str(payload / "firmware.bin"))
@@ -108,7 +142,8 @@ def main():
     # licence. Other bundled packages' licence files accompany the ZIP too.
     source_dir = OUTPUT / "source"
     source_dir.mkdir(exist_ok=True)
-    for filename in ("field_flasher.py", "build_field_flasher.py", "requirements.txt"):
+    for filename in ("field_flasher.py", "desktop_ui.py", "profile_editor.py", "game_profiles.py",
+                     "desktop_updates.py", "dominion.ico", "build_field_flasher.py", "requirements.txt"):
         shutil.copy2(TOOLS / filename, source_dir / filename)
     import esptool
     shutil.copytree(Path(esptool.__file__).parent, source_dir / "esptool",
@@ -126,7 +161,7 @@ def main():
                     target = licenses / name / str(item).replace("/", "_").replace("\\", "_")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(path, target)
-    archive = ROOT / "dist" / "IOP-Dominio-Windows-x64.zip"
+    archive = ROOT / "dist" / ARCHIVE
     # List the intended files explicitly to avoid adding unrelated old outputs.
     package_files = [executable, OUTPUT / "LEEME.txt", OUTPUT / "firmware-manifest.json",
                      OUTPUT / "SHA256SUMS.txt"]

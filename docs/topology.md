@@ -1,5 +1,12 @@
 # Topology
 
+Una topologia de un solo punto usa el ID del maletin de campo local. Por
+ejemplo, el nodo 2 puede arbitrar por si solo Conquista sin un nodo 1 remoto.
+
+En `RELE` los maletines 1 y 2 juegan por separado. Los jugadores transportan
+los codigos entre ambos puntos. El modo opera sin snapshots LoRa y mantiene
+Bluetooth para servicio. Ver [Conquista encadenada](conquista-encadenada.md).
+
 Oficina, Bunker y C. Mando. son nombres de destinos DATA, no nuevos nodos.
 La luz del bando que descarga usa el grupo local existente y no replica progreso
 ni cambia la topologia de radio.

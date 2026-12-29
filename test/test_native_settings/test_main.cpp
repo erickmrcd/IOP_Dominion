@@ -129,6 +129,36 @@ void test_protocol_requires_version_identifier_and_known_operation() {
   TEST_ASSERT_EQUAL_STRING("OTA_CHUNK", decodeBluetoothCommand(frame, settings, command));
 }
 
+void test_conquest_provisioning_validates_config_and_redacts_key() {
+  const auto settings = defaults();
+  BluetoothCommand command{};
+  const char* key = "0b0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+  snprintf(frame, sizeof(frame),
+           R"({"v":1,"id":1,"op":"conquest_start","match_id":4294967295,"interval_ms":18000,"match_key":"%s"})",
+           key);
+  TEST_ASSERT_NULL(decodeBluetoothCommand(frame, settings, command));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(BluetoothOperation::ConquestStart),
+                        static_cast<int>(command.operation));
+  TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, command.conquest.match_id);
+  TEST_ASSERT_EQUAL_UINT8(0x0b, command.conquest.key[0]);
+  TEST_ASSERT_EQUAL_UINT8(0x1f, command.conquest.key[31]);
+  ConquestRecord record{};
+  record.config = command.conquest;
+  LocalRelay conquest;
+  conquest.restore(record);
+  BluetoothSnapshot snapshot{};
+  snapshot.conquest = &conquest;
+  snapshot.mode = GameModeType::LOCAL_RELAY;
+  TEST_ASSERT_GREATER_THAN(0, encodeBluetoothReply(frame, sizeof(frame), command, nullptr,
+                                                  nullptr, &snapshot));
+  TEST_ASSERT_NULL(strstr(frame, key));
+  TEST_ASSERT_NULL(strstr(frame, "match_key"));
+  TEST_ASSERT_NOT_NULL(strstr(frame, "\"conquest_match\":4294967295"));
+  TEST_ASSERT_NOT_NULL(strstr(frame, "\"blue_points\":100"));
+  strcpy(frame, R"({"v":1,"id":2,"op":"conquest_start","match_id":1,"interval_ms":18000,"match_key":"ABCDEF"})");
+  TEST_ASSERT_EQUAL_STRING("CONQUEST_CONFIG", decodeBluetoothCommand(frame, settings, command));
+}
+
 void test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame() {
   auto settings = defaults();
   settings.mission.point_count = kMaxMissionPoints;
@@ -397,6 +427,7 @@ int main(int, char**) {
   RUN_TEST(test_set_decoding_is_atomic_and_preserves_pin_when_not_changed);
   RUN_TEST(test_set_rejects_overflow_numeric_strings_zero_durations_and_duplicate_points);
   RUN_TEST(test_protocol_requires_version_identifier_and_known_operation);
+  RUN_TEST(test_conquest_provisioning_validates_config_and_redacts_key);
   RUN_TEST(test_get_snapshot_covers_eight_points_masks_admin_pin_and_fits_frame);
   RUN_TEST(test_fragmented_crlf_frames_and_overflow_discard_entire_command);
   RUN_TEST(test_bluetooth_snapshot_identifies_selected_army_and_its_own_progress);

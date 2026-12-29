@@ -28,6 +28,8 @@ void renderModeSelectScreen(U8X8& display, const MatchConfig& match_config,
            match_config.active_node_count);
   if (match_config.game_mode == GameModeType::DATA_DOWNLOAD) {
     snprintf(line2, sizeof(line2), " PUNTOS %u", mission_points);
+  } else if (match_config.game_mode == GameModeType::LOCAL_RELAY) {
+    snprintf(line2, sizeof(line2), " PUNTOS 1 Y 2");
   }
   snprintf(line3, sizeof(line3), "%cLOCAL N%u",
            selector_state.field == ModeSelectionField::LocalNodeId ? '>' : ' ',

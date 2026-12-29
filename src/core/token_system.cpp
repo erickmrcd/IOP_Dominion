@@ -13,24 +13,25 @@ void TokenSystem::reset(LocalNodeStatus& status, const uint32_t now_ms) {
   last_token_tick_ms_ = now_ms;
 }
 
-bool TokenSystem::update(const uint32_t now_ms, LocalNodeStatus& status) {
+bool TokenSystem::update(const uint32_t now_ms, LocalNodeStatus& status, const uint16_t floor) {
   if (!isTokenDrainState(status.state) || status.owner == Team::None) {
     last_token_tick_ms_ = now_ms;
     return false;
   }
 
-  if (status.token_count == 0U) {
+  if (status.token_count <= floor) {
     last_token_tick_ms_ = now_ms;
     return false;
   }
 
   bool changed = false;
   while ((now_ms - last_token_tick_ms_) >= parameters_.token_duration_ms &&
-         status.token_count > 0U) {
+         status.token_count > floor) {
     --status.token_count;
     last_token_tick_ms_ += parameters_.token_duration_ms;
     changed = true;
   }
+  if (status.token_count == floor) last_token_tick_ms_ = now_ms;
 
   return changed;
 }

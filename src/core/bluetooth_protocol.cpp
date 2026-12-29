@@ -29,7 +29,8 @@ bool readSettings(JsonObjectConst object, const RuntimeSettings& current, Runtim
   if (object.isNull()) return false;
   RuntimeSettings candidate = current;
   uint32_t value = 0;
-  if (!readNumber(object, "mode", 1, 5, value)) return false;
+  if (!readNumber(object, "mode", 1, static_cast<uint8_t>(GameModeType::LOCAL_RELAY), value))
+    return false;
   candidate.mode = static_cast<GameModeType>(value);
   if (!readNumber(object, "active_nodes", 1, config::node::maxActiveNodes(), value)) return false;
   candidate.active_nodes = value;
@@ -138,6 +139,7 @@ const char* operationName(BluetoothOperation operation) {
     case BluetoothOperation::OtaWrite: return "ota_write";
     case BluetoothOperation::OtaFinish: return "ota_finish";
     case BluetoothOperation::OtaAbort: return "ota_abort";
+    case BluetoothOperation::ConquestStart: return "conquest_start";
     default: return "unknown";
   }
 }
@@ -183,7 +185,22 @@ const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,
         !*command.data || strlen(command.data) > 2048) return "OTA_CHUNK";
   } else if (strcmp(op, "ota_finish") == 0) command.operation = BluetoothOperation::OtaFinish;
   else if (strcmp(op, "ota_abort") == 0) command.operation = BluetoothOperation::OtaAbort;
-  else if (strcmp(op, "set") == 0) {
+  else if (strcmp(op, "conquest_start") == 0) {
+    command.operation = BluetoothOperation::ConquestStart;
+    auto& config = command.conquest;
+    const char* hex = object["match_key"] | "";
+    if (!readNumber(object, "match_id", 1, UINT32_MAX, config.match_id) ||
+        !readNumber(object, "interval_ms", 100, 86400000UL, config.interval_ms) ||
+        strlen(hex) != sizeof(config.key) * 2U) return "CONQUEST_CONFIG";
+    constexpr char alphabet[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof(config.key); ++i) {
+      const auto* high = strchr(alphabet, hex[2U * i]);
+      const auto* low = strchr(alphabet, hex[2U * i + 1U]);
+      if (!high || !low) return "CONQUEST_CONFIG";
+      config.key[i] = (high - alphabet) * 16U + (low - alphabet);
+    }
+    if (!validConquestConfig(config)) return "CONQUEST_CONFIG";
+  } else if (strcmp(op, "set") == 0) {
     command.operation = BluetoothOperation::Set;
     if (!readNumber(object, "base_revision", 0, UINT16_MAX, value)) return "REVISION";
     command.base_revision = value;
@@ -223,6 +240,16 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
     status["radio_ready"] = snapshot->radio_ready;
     status["locked"] = snapshot->locked;
     status["capture_state"] = controlStateShortName(snapshot->capture_state);
+    if (snapshot->conquest) {
+      const auto& conquest = *snapshot->conquest;
+      status["conquest_match"] = conquest.config().match_id;
+      status["conquest_interval_ms"] = conquest.config().interval_ms;
+      status["blue_points"] = conquest.team(Team::Blue).points;
+      status["red_points"] = conquest.team(Team::Red).points;
+      status["relay_required"] = conquest.required(snapshot->relay_owner);
+      status["conquest_winner"] = teamLongName(conquest.winner());
+      status["conquest_storage_error"] = conquest.storageError();
+    }
     if (snapshot->mission != nullptr) {
       const auto& mission = *snapshot->mission;
       status["army"] = missionArmyCode(mission.army());

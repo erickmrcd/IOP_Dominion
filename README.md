@@ -2,6 +2,21 @@
 
 `feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
+## Conquista encadenada
+
+Dos maletines pueden jugar en modo `RELE` sin enlace entre ellos. Los equipos
+transportan cuatro codigos y mantienen puntos independientes en cada nodo.
+La [guia de Conquista encadenada](docs/conquista-encadenada.md) incluye la
+configuracion de ambos maletines y la prueba de bancada.
+
+## Consola de campo para Windows
+
+El paquete Windows incluye un asistente de instalación por USB, un editor de
+perfiles para **Dominio**, **Escalada** y **Descarga de datos**, un monitor LoRa
+y una pantalla de actualizaciones desde GitHub Releases. Los perfiles se pueden
+guardar, importar y exportar. La carga funciona sin Internet.
+Consulta la [guía de la consola Windows](docs/windows-flasher.md).
+
 ## Prueba de campo: Dominio con dos nodos LoRa
 
 El [instalador multinodo Windows](docs/windows-flasher.md) genera un unico
@@ -33,9 +48,10 @@ y USA fijo del segundo maletin se describe a continuacion.
 
 ## Instalar y probar el segundo maletin
 
-**ESP32 de reemplazo:** el [instalador multinodo](docs/windows-flasher.md) prepara
-ahora la prueba Dominio/LoRa con **ID 2 y 2 puntos**, en lugar de la mision DATA.
-Usar `node2_mission` desde PlatformIO para recuperar DATA con Bluetooth.
+**ESP32 de reemplazo:** el [instalador multinodo](docs/windows-flasher.md) puede
+preparar Dominio/LoRa con **ID 2 y 2 puntos**, o cargar un perfil de Descarga de
+datos. Usar `node2_mission` desde PlatformIO para recuperar el perfil legacy con
+Bluetooth y los valores de campo del firmware.
 Revisar el montaje y repetir la validacion fisica de la placa nueva.
 
 **Perfil de prueba sin Bluetooth:** usar `node2_mission_usb`. Arranca directamente

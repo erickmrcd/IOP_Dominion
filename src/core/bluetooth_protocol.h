@@ -3,11 +3,13 @@
 #include <stddef.h>
 #include "core/download_mission.h"
 #include "core/runtime_settings.h"
+#include "core/local_relay.h"
 
 namespace iop {
 
 enum class BluetoothOperation : uint8_t {
-  Auth, Get, Set, Pause, Reset, Status, SelectArmy, OtaBegin, OtaWrite, OtaFinish, OtaAbort, Unknown
+  Auth, Get, Set, Pause, Reset, Status, SelectArmy, OtaBegin, OtaWrite, OtaFinish, OtaAbort,
+  ConquestStart, Unknown
 };
 
 struct BluetoothCommand {
@@ -24,6 +26,7 @@ struct BluetoothCommand {
   const char* data = nullptr;
   uint32_t size = 0;
   uint32_t offset = 0;
+  ConquestConfig conquest{};
 };
 
 struct BluetoothSnapshot {
@@ -39,6 +42,8 @@ struct BluetoothSnapshot {
   bool display_ready = false;
   GameModeType mode = GameModeType::DATA_DOWNLOAD;
   uint8_t input_stage = 0;
+  const LocalRelay* conquest = nullptr;
+  Team relay_owner = Team::None;
 };
 
 const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,

@@ -119,6 +119,10 @@ bool setActiveNodeCount(MatchConfig& match_config, uint8_t active_node_count) {
                                       : static_cast<uint8_t>(i + 1U)) : 0U;
   }
 
+  if (active_node_count == 1 && match_config.local_node_role == NodeRole::Point &&
+      match_config.local_node_id >= 1 && match_config.local_node_id <= constants::kMaxNetworkNodes) {
+    match_config.active_node_ids[0] = match_config.local_node_id;
+  }
   match_config.majority_threshold = majorityThreshold(match_config);
   rebuildTopology(match_config);
   return changed;

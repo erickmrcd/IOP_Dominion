@@ -10,8 +10,10 @@ void GameLogic::begin(const uint32_t now_ms) {
                  node.token_duration_ms, node.total_tokens});
 }
 
-void GameLogic::begin(const uint32_t now_ms, const LocalGameParameters& parameters) {
+void GameLogic::begin(const uint32_t now_ms, const LocalGameParameters& parameters, const Team owner,
+                      const CaptureControls controls) {
   parameters_ = parameters;
+  capture_controls_ = controls;
   state_machine_.configure(parameters);
   token_system_.configure(parameters);
   local_status_.node_id = config::node::current().node_id;
@@ -23,14 +25,14 @@ void GameLogic::begin(const uint32_t now_ms, const LocalGameParameters& paramete
   local_status_.degraded_mode = false;
   local_status_.self_test_active = false;
 
-  state_machine_.begin(local_status_, now_ms);
+  state_machine_.begin(local_status_, now_ms, owner);
   token_system_.begin(local_status_, now_ms);
 
   broadcast_pending_ = true;
   last_event_ = SystemEvent{};
 }
 
-bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons) {
+bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons, const uint16_t token_floor) {
   last_event_ = SystemEvent{};
   bool local_changed = false;
 
@@ -41,7 +43,7 @@ bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons) {
 
   local_changed = applyStateMachineResult(state_machine_.tick(now_ms, local_status_), now_ms) ||
                   local_changed;
-  local_changed = token_system_.update(now_ms, local_status_) || local_changed;
+  local_changed = token_system_.update(now_ms, local_status_, token_floor) || local_changed;
 
   local_status_.last_update_ms = now_ms;
 
@@ -187,6 +189,17 @@ bool GameLogic::dispatchEvent(const SystemEventType type, const Team team, const
 }
 
 bool GameLogic::processButtonEvents(const ButtonSnapshot& buttons, const uint32_t now_ms) {
+  if (capture_controls_ == CaptureControls::AllowChallenge && local_status_.owner != Team::None) {
+    const bool blue_attacks = local_status_.owner == Team::Red;
+    const Team challenger = blue_attacks ? Team::Blue : Team::Red;
+    const bool held = blue_attacks ? buttons.blue_pressed : buttons.red_pressed;
+    if (isOwnedState(local_status_.state) && held)
+      return dispatchEvent(SystemEventType::ButtonPressed, challenger, now_ms);
+    if (isProgressState(local_status_.state) && !held)
+      return dispatchEvent(SystemEventType::ButtonReleased, challenger, now_ms);
+    return false;
+  }
+
   bool changed = false;
 
   // El gesto de ambos controles cancela la accion local en curso.
@@ -232,16 +245,14 @@ bool GameLogic::processHoldEvents(const ButtonSnapshot& buttons, const uint32_t 
                          buttons.red_held_ms);
   }
 
-  if (local_status_.state == ControlState::BLUE_NEUTRALIZING &&
-      buttons.blue_held_ms >= parameters_.neutralize_hold_ms) {
-    return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Blue, now_ms,
-                         buttons.blue_held_ms);
-  }
-
-  if (local_status_.state == ControlState::RED_NEUTRALIZING &&
-      buttons.red_held_ms >= parameters_.neutralize_hold_ms) {
-    return dispatchEvent(SystemEventType::HoldThresholdReached, Team::Red, now_ms,
-                         buttons.red_held_ms);
+  const bool blue_neutralizing = local_status_.state == ControlState::BLUE_NEUTRALIZING;
+  if (blue_neutralizing || local_status_.state == ControlState::RED_NEUTRALIZING) {
+    const uint32_t held_ms = capture_controls_ == CaptureControls::AllowChallenge
+        ? now_ms - local_status_.state_since_ms
+        : (blue_neutralizing ? buttons.blue_held_ms : buttons.red_held_ms);
+    if (held_ms >= parameters_.neutralize_hold_ms)
+      return dispatchEvent(SystemEventType::HoldThresholdReached,
+                           blue_neutralizing ? Team::Blue : Team::Red, now_ms, held_ms);
   }
 
   return false;

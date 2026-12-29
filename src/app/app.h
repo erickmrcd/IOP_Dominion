@@ -10,6 +10,7 @@
 #include "core/game_logic.h"
 #include "core/game_mode_engine.h"
 #include "core/local_mode_selector.h"
+#include "core/local_relay.h"
 #include "core/match_config.h"
 #include "core/scheduler.h"
 #include "core/bluetooth_protocol.h"
@@ -44,6 +45,7 @@ class App {
   void logFieldStatus(uint32_t now_ms);
   void updateBluetooth(uint32_t now_ms);
   void resetRuntimeSession(uint32_t now_ms);
+  void initializeCapture(uint32_t now_ms);
   const char* editSettingsError() const;
 
   BoardInit board_init_;
@@ -61,6 +63,7 @@ class App {
   DistributedState distributed_state_;
   GameModeEngine game_mode_engine_;
   LocalModeSelector local_mode_selector_;
+  LocalRelay local_relay_;
   DownloadMission download_mission_;
   MissionInput mission_input_;
   MissionPointState logged_mission_states_[kMissionArmyCount][kMaxMissionPoints]{};
@@ -80,6 +83,7 @@ class App {
   bool self_test_finished_ = true;
   bool match_config_broadcast_pending_ = false;
   bool mode_selector_gesture_latched_ = false;
+  bool relay_keys_suppressed_ = false;
   bool runtime_initialized_ = false;
   bool identity_ready_ = true;
   uint32_t last_field_log_ms_ = 0;

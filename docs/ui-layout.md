@@ -153,3 +153,11 @@ usan P/H/L para pendiente/pausada/lista junto al tiempo. En cuentas de cuatro
 cifras de minutos el prefijo se reduce a seis para conservar MM:SS completo.
 La barra de cada ubicacion conserva su propio progreso. Las etiquetas por defecto
 P1/P2/P3 conservan el formato anterior. La app muestra nombres completos.
+
+### Conquista encadenada
+
+La LCD muestra ID, dueno y puntos BLUE/RED en las primeras tres filas. Abajo
+aparecen tramo, captura, relevo pendiente o victoria. Con el punto controlado,
+`0` abre el menu, `1` permite consultar los codigos alcanzados y `2` introducir
+el que se solicita. `#` confirma y `*` borra o sale. Fuera del menu se conservan
+los controles de equipo. Ver [guia de partida](conquista-encadenada.md).

@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var mode: Spinner
     private lateinit var form: LinearLayout
     private lateinit var territorial: LinearLayout
+    private lateinit var relayHint: TextView
     private lateinit var missionBox: LinearLayout
     private lateinit var pointContainer: LinearLayout
     private lateinit var demo: CheckBox
@@ -289,6 +290,9 @@ class MainActivity : Activity() {
         }
         territorial = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         form.addView(territorial)
+        relayHint = text("100 puntos por equipo y nodo. El árbitro prepara la misma partida en ambos maletines antes de que los jugadores intercambien cuatro códigos.", 13f)
+        relayHint.visibility = View.GONE
+        form.addView(relayHint)
         val integerFields = listOf("active_nodes" to "Nodos activos de radio (1–8)",
             "small_map" to "Umbral de mapa pequeño (1–8)", "tokens" to "Tokens del punto",
             "tickets" to "Tickets iniciales por equipo", "drain_step" to "Tickets drenados por intervalo")
@@ -325,9 +329,10 @@ class MainActivity : Activity() {
     }
 
     private fun refreshModeFields() {
-        val scripted = (mode.selectedItem as Mode).id == 5
-        missionBox.visibility = if (scripted) View.VISIBLE else View.GONE
-        territorial.visibility = if (scripted) View.GONE else View.VISIBLE
+        val selected = (mode.selectedItem as Mode).id
+        missionBox.visibility = if (selected == 5) View.VISIBLE else View.GONE
+        territorial.visibility = if (selected == 5 || selected == 6) View.GONE else View.VISIBLE
+        relayHint.visibility = if (selected == 6) View.VISIBLE else View.GONE
         updateMissionActions()
     }
 
@@ -512,6 +517,18 @@ class MainActivity : Activity() {
             if (active >= 0) "$armyName ($selected) descargando datos · ${sample.firstOrNull { it.army == selected && it.index == active }?.location ?: "P${active + 1}"}"
             else "$armyName ($selected) seleccionado · sin descarga activa"
         } else "Captura: ${status.getString("capture_state")}"
+        if (actualMode == 6) {
+            val match = status.optLong("conquest_match")
+            if (match == 0L) rows += "Partida sin configurar"
+            else {
+                rows += "Partida $match · azul ${status.optInt("blue_points")} · rojo ${status.optInt("red_points")}"
+                val required = status.optInt("relay_required")
+                if (required != 0) rows += "Pendiente el código $required del otro nodo"
+                if (status.optString("conquest_winner") in listOf("BLUE", "RED"))
+                    rows += "Victoria de ${if (status.optString("conquest_winner") == "BLUE") "azul" else "rojo"}"
+                if (status.optBoolean("conquest_storage_error")) rows += "Progreso pausado por fallo al guardar"
+            }
+        }
         rows += "LoRa: ${if (status.getBoolean("radio_ready")) "disponible" else "no disponible"} · LCD: ${if (status.optBoolean("display_ready")) "disponible" else "no disponible"}"
         if (status.has("sample_ms")) rows += "Tiempo encendido: ${status.getLong("sample_ms") / 1000} s"
         if (status.getBoolean("locked")) rows += "Configuración bloqueada por el organizador"
@@ -576,6 +593,7 @@ class MainActivity : Activity() {
                 else Protocol.secondsToMillis(value)
             } else value.toIntOrNull() ?: throw IllegalArgumentException("Campo vacío o inválido: $key"))
         }
+        if (config.getInt("mode") == 6) config.put("active_nodes", 2)
         val points = JSONArray()
         pointFields.forEachIndexed { index, point ->
             val value = JSONObject().put("coordinates", point.coordinates.text.toString())

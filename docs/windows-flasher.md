@@ -1,9 +1,9 @@
-# Instalador multinodo y prueba de campo LoRa
+# IOP Dominion para Windows
 
-El paquete `dist/IOP-Dominio-Windows-x64.zip` incluye un unico ejecutable
-`IOP-Dominio-Flasher.exe` para Windows 10/11 x64. Carga el mismo firmware
-`field_dominion` en los puntos compatibles y genera en cada instalacion su ID
-y total de puntos. El objetivo actual es Dominio con tickets y dos nodos LoRa.
+El paquete `dist/IOP-Dominio-Windows-x64.zip` incluye el ejecutable
+`IOP-Dominio-Flasher.exe` para Windows 10/11 x64. Carga el firmware
+`field_dominion` y provisiona el ID del nodo, el total de puntos y el perfil de
+juego elegido en el asistente.
 
 Solo sirve para el hardware comun ESP32 DevKit clasico de 4 MB, LCD ST7565R y
 RA-02/SX1278 de 433 MHz con el pinout del proyecto. No adapta otros esquemas.
@@ -11,22 +11,25 @@ El receptor necesita USB de datos y el controlador de su puente USB (CP2102 en
 el hardware previsto). No necesita Python, PlatformIO, acceso remoto ni Internet
 durante la carga; instalar el controlador puede requerir Internet y permisos.
 
-## Instalacion de dos puntos
+## Preparar dos puntos de Dominio
 
 1. Extraer el ZIP y leer `LEEME.txt`.
 2. Empezar por USB con bateria/cargas desconectadas, antena LoRa conectada y
    cableado comprobado. Las cargas se controlan mediante MOSFET/driver externo.
-3. Elegir **Puntos en partida = 2**, **ID = 1** y el COM del primer nodo.
-4. Pulsar **Instalar Dominio en este nodo**, confirmar y esperar carga verificada.
-5. Repetir con **2 puntos e ID = 2** en el segundo dispositivo.
+3. En **Instalación**, elegir la plantilla **Dominio** de dos nodos.
+4. En **Conexión USB**, seleccionar el COM del primer nodo y elegir **ID 1**.
+   El asistente actualiza la lista de puertos y permite avanzar al seleccionar uno.
+5. Revisar la configuración, pulsar **Instalar en este nodo** y confirmar.
+   Tras la verificación, conectar el segundo dispositivo y pulsar
+   **Preparar nodo siguiente** para continuar con **ID 2**.
 6. Comprobar LCD, doce teclas, ambos botones, arranque estable y Bluetooth
    `IOP-Dominion-1` / `IOP-Dominion-2`.
 
 **Instalar sustituye la particion NVS completa**: ajustes, PIN de servicio y
-emparejamientos Bluetooth anteriores. La confirmacion lo indica. Es una
-preparacion reproducible de prueba de campo, sin conservar la mision DATA.
-El PIN de servicio vuelve a `246810`; la identidad queda en un namespace
-separado y sobrevive a reinicios y a guardar ajustes desde Android.
+emparejamientos Bluetooth anteriores. El PIN de servicio vuelve a `246810`.
+La identidad sobrevive a reinicios y a guardar ajustes desde Android.
+La comprobación del asistente confirma la escritura. Comprueba el arranque en
+la pantalla de cada maletín y valida la recepción LoRa en campo.
 
 Arranca en `CONQUEST_SUPERIORITY` / `CONQ`, 100 tickets por equipo, 1 ticket al
 rival cada 5 segundos de mayoria estricta y captura/neutralizacion de 8 segundos.
@@ -34,6 +37,47 @@ Con dos puntos hacen falta ambos para drenar. Un reparto 1-1 no drena.
 Los tickets se derivan localmente: no existe sincronizacion temporal fuerte
 de sus valores absolutos entre nodos. Una perdida o envejecimiento del snapshot
 detiene el drenado hasta recuperar estado completo.
+
+## Crear modalidades
+
+En **Modalidades**, elige **Nuevo perfil** o selecciona una plantilla y pulsa
+**Crear variante**. Elige un nombre, el número de nodos y los parámetros.
+**Usar para instalar** lleva el perfil guardado al asistente.
+
+| Plantilla | Ajustes principales |
+| --- | --- |
+| Dominio | Captura, neutralización, tickets por equipo, cantidad e intervalo de descuento |
+| Escalada | Captura, neutralización, umbral de mapa pequeño, tiempo de superioridad y aviso |
+| Descarga de datos | Tiempo de descarga, nombres de bandos y hasta ocho ubicaciones con coordenadas y clave |
+
+Las variantes usan las reglas del motor de la plantilla elegida. Para preparar
+**Conquista encadenada**, sigue su [configuración específica](conquista-encadenada.md).
+En Descarga de datos, sustituye las ubicaciones de demostración por las del
+evento y desmarca la casilla de demostración. Las plantillas territoriales
+provisionan una misión demostrativa si más adelante cambias a DATA.
+
+Los perfiles se guardan en `%LOCALAPPDATA%\IOP Dominion\perfiles`. Puedes
+exportarlos e importarlos como JSON. Los archivos con misiones incluyen las
+claves de las ubicaciones. Usa el mismo perfil en todos los puntos de una
+partida territorial y elige un ID distinto en cada uno. La consola asigna la
+misma revisión inicial al mismo conjunto de parámetros. LoRa compara revisión,
+modo y número de nodos. Replicar cambios posteriores requiere configurar los
+nodos correspondientes.
+
+## Actualizar el ejecutable
+
+En **Actualizaciones**, pulsa **Buscar actualizaciones**. La consola comprueba
+las publicaciones estables con tags `desktop-vX.Y.Z` del repositorio de
+distribución en GitHub. Pulsa **Descargar y abrir** para verificar el tamaño y
+SHA-256 publicados por GitHub e iniciar la copia nueva desde
+`%LOCALAPPDATA%\IOP Dominion\versiones`. Selecciona ese ejecutable para los
+siguientes arranques. La biblioteca de perfiles se comparte entre versiones.
+La actualización de Windows no flashea los nodos.
+
+El workflow [Publicar consola Windows](../.github/workflows/desktop-release.yml)
+compila y verifica el ZIP en Windows antes de publicarlo. Para iniciar una
+publicación, envía un tag `desktop-vX.Y.Z` del commit elegido. El canal necesita
+que la publicación y el ZIP sean accesibles públicamente desde GitHub.
 
 ## Comprobar LoRa en ambos sentidos
 
@@ -51,8 +95,8 @@ El nodo que se reinicia pierde su sesion local: una prueba de apagado no implica
 conservacion de owner ni continuidad exacta de tickets. Anotar distancia,
 antenas, alimentacion, obstaculos y tiempo de observacion. Repetir varios ciclos.
 
-Con ambos USB en un PC, seleccionar el COM del primero y pulsar **Monitorizar
-LoRa en este COM**; seleccionar el segundo y repetir. El ejecutable puede leer
+Con ambos USB en un PC, abrir **Monitor LoRa**, seleccionar el COM del primero
+y pulsar **Abrir puerto**. Seleccionar el segundo y repetir. El ejecutable puede leer
 ambos simultaneamente. Con PCs separados, ejecutar un monitor en cada PC y
 guardar ambos registros; cada ventana solo confirma su direccion de recepcion.
 
@@ -67,7 +111,7 @@ temporal. **Guardar registro** exporta hasta los 200000 caracteres recientes
 de la ventana. RSSI y SNR corresponden al ultimo paquete valido de ese ID;
 `rejected` cuenta rechazos de formato/checksum/ID, no todos los fallos de CRC
 que descarta el chip. Algunos adaptadores resetean al abrir el puerto; registrar
-cualquier reinicio. Pulsar **Parar monitores** antes de cargar.
+cualquier reinicio. Pulsar **Detener monitores** antes de cargar.
 
 ## Mas puntos e identidad
 
@@ -124,11 +168,12 @@ python -m venv .venv-flasher
 .\.venv-flasher\Scripts\python.exe tools/flasher/build_field_flasher.py
 ```
 
-El generador usa `.pio/build-field-dominion` y `.pio/field-flasher`, y deja
+El generador usa `.pio/field-flasher` y deja
 el ejecutable, instrucciones, manifest, hash, fuentes y licencias en
 `dist/field-flasher`. Comprueba el programa congelado: dependencias, las cuatro
-imagenes, provision 1/2 y 2/2, lectura del firmware con esptool y apertura/cierre
-de la ventana. Las comprobaciones no abren ni flashean puertos.
+imágenes, provisión de las tres plantillas, lectura del firmware con esptool,
+navegación por la consola y guardado de un perfil DATA. Las comprobaciones no
+abren ni flashean puertos.
 
 El ejecutable no esta firmado digitalmente; verificar procedencia y
 `SHA256SUMS.txt`. La compilacion, tests y controles del paquete no sustituyen

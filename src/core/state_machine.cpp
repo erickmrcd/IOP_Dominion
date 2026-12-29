@@ -5,9 +5,10 @@
 
 namespace iop {
 
-void StateMachine::begin(LocalNodeStatus& status, const uint32_t now_ms) {
-  status.owner = Team::None;
-  enterState(ControlState::NEUTRAL_IDLE, now_ms, status);
+void StateMachine::begin(LocalNodeStatus& status, const uint32_t now_ms, const Team owner) {
+  const ControlState state = owner == Team::Blue ? ControlState::BLUE_OWNED :
+      owner == Team::Red ? ControlState::RED_OWNED : ControlState::NEUTRAL_IDLE;
+  enterState(state, now_ms, status);
 }
 
 StateTransitionResult StateMachine::handleEvent(const SystemEvent& event, const uint32_t now_ms,

@@ -1,80 +1,62 @@
-IOP DOMINION - INSTALADOR MULTINODO Y MONITOR LORA
-Windows 10/11 x64 - ESP32 DevKit clasico de 4 MB
+IOP DOMINION PARA WINDOWS
+Consola de campo para ESP32 DevKit clásico de 4 MB
 
-UN EJECUTABLE PARA TODOS LOS PUNTOS COMPATIBLES
-IOP-Dominio-Flasher.exe incluye firmware, arranque y generador de identidad.
-No necesita Python, PlatformIO, acceso remoto ni Internet durante la carga.
-Windows debe reconocer el puente USB de la placa; instalar su controlador si
-falta (CP2102 en el hardware previsto; comprobar la placa reemplazada).
-Solo sirve para el esquema ESP32/LCD ST7565R/RA-02 SX1278 de este proyecto.
+PRIMER NODO
 
-PREPARAR LA PRUEBA DE DOS NODOS
-1. Extraer el ZIP y abrir IOP-Dominio-Flasher.exe.
-2. Elegir Puntos en partida = 2, ID = 1 y el COM del primer nodo.
-3. Pulsar Instalar Dominio en este nodo y confirmar.
-4. Repetir con Puntos = 2 e ID = 2 para el segundo nodo.
-5. Esperar Carga verificada en cada unidad. Nunca duplicar IDs.
+1. Extrae el ZIP y abre IOP-Dominio-Flasher.exe.
+2. En Instalación, elige el perfil de juego. Para una prueba de dos nodos,
+   usa la plantilla Dominio. En Modalidades puedes crear tu propia variante.
+3. Conecta la antena LoRa. Para la instalación inicial, deja desconectadas
+   la batería y las cargas y alimenta el ESP32 por USB de datos.
+4. Selecciona el puerto COM y el ID del nodo. Para dos puntos, usa los
+   IDs 1 y 2, uno por dispositivo.
+5. Revisa los datos y pulsa Instalar en este nodo. La instalación sustituye
+   los ajustes del dispositivo, PIN y emparejamientos Bluetooth.
+6. Espera la escritura verificada y comprueba el ID en la pantalla.
+   El asistente propone el siguiente ID cuando quedan nodos por preparar.
 
-IMPORTANTE: preparar la prueba SUSTITUYE los ajustes guardados, PIN de servicio
-y emparejamientos Bluetooth del dispositivo. No conserva la mision DATA.
-El mismo firmware se personaliza con una identidad guardada en NVS al instalar.
-El ID sobrevive a reinicios y a guardar ajustes desde Android.
+Esta instalación es para el cableado del proyecto, con LCD ST7565R,
+RA-02/SX1278 de 433 MHz y ESP32 DevKit clásico. Las luces usan su propia
+alimentación y un MOSFET o driver externo. Windows debe reconocer el puente
+USB de la placa, normalmente un CP2102. La carga funciona sin Internet.
 
-ANTES DE ALIMENTAR
-Conectar la antena LoRa antes de cargar: el runtime transmite automaticamente.
-Empezar solo por USB de datos, con bateria y cargas desconectadas.
-Conservar el pinout del proyecto: R2=GPIO33, C3=GPIO32 y BUZZER_2 sin pin;
-retirar el antiguo control de BUZZER_2 de GPIO33. No usar placas C3/S3.
-Las luces requieren su alimentacion y MOSFET/driver externo, no potencia GPIO.
+MODALIDADES
 
-SI NO CARGA
-Si no hay COM, comprobar cable de datos y controlador USB.
-Si queda en Connecting: mantener BOOT, pulsar y soltar EN/RESET y soltar BOOT
-cuando comience la escritura. Cerrar programas que ocupen ese COM.
-No desconectar mientras escribe. Guardar registro permite enviar el error.
+Crea perfiles de Dominio, Escalada y Descarga de datos con tus parámetros.
+Puedes guardar, importar y exportar perfiles JSON. Un perfil de Descarga de
+datos guarda las coordenadas y claves de sus ubicaciones. Sustituye las
+credenciales de demostración por las del evento antes de cargar una misión.
+Para una partida territorial, selecciona el mismo perfil en todos los nodos.
+Se admiten hasta siete puntos con IDs 1, 2, 3, 5, 6, 7 y 8. El ID 4 está
+reservado al organizador. El PIN de servicio tras la carga es 246810.
 
-DOMINIO CON TICKETS
-Arranca directamente en CONQ (CONQUEST_SUPERIORITY), sin coordenadas ni claves.
-Mantener boton azul o * durante 8 segundos captura azul. Rojo o # captura rojo.
-Con un punto para cada equipo no hay mayoria: no se drenan tickets.
-Controlar ambos da mayoria: resta 1 ticket al rival cada 5 segundos (100 iniciales).
-Para cambiar un punto rival, neutralizar y despues capturar segun la UI.
-Si se pierde un nodo o queda desactualizado, se detiene el drenado global.
-Bluetooth sigue disponible como IOP-Dominion-<ID>; PIN de servicio inicial 246810.
-Los tickets se calculan localmente: no prometer igualdad exacta de reloj/puntuacion.
+COMPROBAR LORA
 
-PRUEBA LORA ENTRE DOS NODOS
-A. Cargar AMBOS con este paquete, 2 puntos e IDs 1 y 2.
-B. Encenderlos con antenas, separados inicialmente varios metros.
-C. En la LCD de N1 debe aparecer R2 ON y en N2 debe aparecer R1 ON.
-   ON confirma un snapshot fresco recibido, no solo el chip inicializado.
-D. Si ambos tienen USB al mismo PC: seleccionar el COM de N1 y pulsar
-   Monitorizar LoRa; despues seleccionar el COM de N2 y pulsar el mismo boton.
-   El monitor muestra RX, RSSI, SNR, edad y estado en ambos sentidos.
-   Con PCs separados, monitorizar cada nodo alli y guardar ambos registros.
-E. Capturar N1 azul y comprobar que N2 muestra el cambio remoto. Capturar N2
-   rojo y comprobarlo en N1. Capturar ambos del mismo equipo y ver el drenado.
-F. Apagar N2: en N1 debe pasar a ST tras unos 3,2 s y OFF tras unos 5,3 s,
-   contados desde el ultimo paquete. Se congela el drenado al dejar de estar fresco.
-G. Encender N2: N1 debe volver a ON al recibirlo. Repetir apagando N1 para
-   comprobar la otra direccion. El nodo reiniciado pierde su sesion local.
-H. Alejar progresivamente y repetir capturas, perdida y recuperacion.
-   Anotar distancia, obstaculos, alimentacion, antenas y duracion de observacion.
+Enciende ambos nodos con las antenas conectadas. En Monitor LoRa, selecciona
+el COM del primer nodo y pulsa Abrir puerto. Repite con el segundo. La tabla
+muestra qué equipos se reciben, cuántos paquetes han recibido, RSSI, SNR y
+edad. Comprueba también el estado remoto en ambas pantallas.
 
-El aviso de recepcion en ambos sentidos exige datos recientes de ambos nodos.
-Un unico monitor confirma solo su direccion de recepcion. TX cuenta envios
-locales sin acuse: por si solo no demuestra que otro nodo reciba.
-No es una medicion calibrada de perdida de paquetes ni certifica alcance.
-El monitor deja un registro completo IOP-LoRa-COMx-*.log en la carpeta temporal.
-Guardar registro exporta el texto reciente de la ventana (hasta 200000 caracteres).
-Parar monitores antes de instalar. Algunos adaptadores pueden resetear la placa
-al abrir el puerto; observar y anotar cualquier reinicio durante las pruebas.
+Con Dominio de dos puntos, un reparto 1-1 mantiene los tickets. Captura los
+dos con el mismo equipo y verifica el drenaje. Apaga un nodo, comprueba el
+cambio de estado y vuelve a encenderlo para verificar la recuperación.
+La salud del enlace se comprueba en campo, primero a corta distancia y luego
+en el lugar de la partida. El monitor no certifica el alcance.
 
-MAS PUNTOS
-Hasta 7 puntos con IDs 1,2,3,5,6,7,8; el ID 4 se reserva al organizador.
-Para 4 puntos usar IDs 1,2,3,5. Elegir el mismo total en todas las unidades.
-Esto prepara la configuracion local; no sincroniza ajustes nuevos por radio.
-La prueba actual es de 2 puntos. Mas puntos requieren su validacion radio real.
+Si no aparece el COM, revisa el cable de datos y el controlador CP2102.
+Si se queda en «Connecting», mantén pulsado BOOT, pulsa y suelta EN/RESET
+y suelta BOOT al empezar la escritura. Cierra otros programas que usen el COM.
+Puedes guardar el registro técnico desde Monitor LoRa. Pulsa Detener
+monitores antes de volver a instalar.
 
-El ejecutable no esta firmado; comprobar procedencia y SHA256SUMS.txt.
-El ZIP incluye fuentes del instalador, esptool y licencias.
+ACTUALIZACIONES
+
+En Actualizaciones, consulta las versiones estables del proyecto en GitHub.
+La aplicación verifica el SHA-256 del ZIP publicado. Descarga y abre la versión
+nueva en %LOCALAPPDATA%\IOP Dominion\versiones. Usa esa copia en los siguientes
+arranques. Los perfiles se comparten entre versiones. La descarga solo
+actualiza la aplicación de Windows.
+
+El ZIP incluye el manifiesto del firmware, el SHA-256 del ejecutable, las
+fuentes del instalador y las licencias. El ejecutable carece de firma
+Authenticode. La guía completa está en docs/windows-flasher.md del repositorio.

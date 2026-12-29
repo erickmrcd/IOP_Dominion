@@ -16,6 +16,7 @@ object Protocol {
         Mode(5, "Guionizada · descarga de datos", true),
         Mode(1, "Escalation", true),
         Mode(2, "Conquest · superioridad", true),
+        Mode(6, "Conquista encadenada · dos maletines", true),
         Mode(3, "King of the Hill · experimental", false),
         Mode(4, "Rush / sectores · experimental", false)
     )
@@ -102,6 +103,7 @@ object Protocol {
         "CONFLICT" -> "La configuración cambió. Pulsa Leer configuración y revisa tus cambios."
         "CONFIG", "PARAMETERS", "PIN" -> "Configuración inválida; revisa los campos."
         "STORAGE" -> "No se pudo guardar en el ESP32. La configuración anterior sigue activa."
+        "CONQUEST_USE_NEW_MATCH" -> "Prepara una nueva partida de Conquista en ambos maletines con el configurador."
         "MODE" -> "Esta acción solo está disponible en la misión guionizada."
         "VERSION" -> "Firmware y app usan versiones diferentes del servicio."
         else -> "El maletín rechazó la operación: $code"

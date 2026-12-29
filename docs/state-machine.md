@@ -1,5 +1,12 @@
 # State Machine
 
+En `RELE` se reutilizan las transiciones territoriales y la senal de captura.
+`core/local_relay` lleva los dos contadores independientes. Congela los puntos
+del dueno en cada umbral hasta validar el relevo. Perder el control conserva el
+progreso y esconde el editor. Tras 0 puntos y R4, se fija la victoria local.
+El arranque restaura la propiedad guardada sin contabilizar tiempo apagado.
+Ver [reglas y persistencia](conquista-encadenada.md).
+
 ## Mision local de descarga
 
 `DATA_DOWNLOAD` usa `core/download_mission` separado de la maquina territorial:
@@ -71,7 +78,9 @@ Los controles de equipo se combinan antes de llegar a la logica local:
 - mantener el control durante `8000 ms` captura un punto neutral; soltar antes cancela
 - mantener el control rival durante `8000 ms` neutraliza; despues hay que soltar y volver a pulsar para capturar
 - si boton y tecla del mismo equipo se solapan, el hold continua hasta soltar ambos
-- mantener ambos equipos a la vez cancela captura o neutralizacion en curso; no inicia una captura y permite el gesto del selector desde neutral
+- mantener ambos equipos a la vez cancela captura o neutralizacion en curso y permite el gesto del selector desde neutral
+- en Conquista encadenada, el rival puede neutralizar un punto controlado aunque el dueño mantenga su boton. Si ya mantiene el boton rival al terminar el aviso de captura, la neutralizacion empieza entonces y dura el tiempo completo configurado
+- Conquista con un solo punto aplica la misma regla de neutralizacion
 - un boton fisico que ya esta activo al iniciar runtime se ignora hasta su primera liberacion; las teclas siguen operativas
 
 Los tiempos indicados son los defaults de `node_config.h` y `game_config.h`. `control_inputs` conserva los flancos entre el escaneo de HAL y el consumo por logica o selector. La HAL lee y aplica antirrebote a cada fuente; no hay GPIO ni lectura de teclado dentro de `state_machine`.

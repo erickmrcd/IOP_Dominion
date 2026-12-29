@@ -7,8 +7,10 @@ Ver [guia del segundo maletin](second-case.md).
 
 ## Principio
 
-`field_dominion` arranca en `CONQUEST_SUPERIORITY` tras provisionar ID y total
-con el [instalador multinodo](windows-flasher.md). La prueba usa 2 puntos e IDs
+`field_dominion` arranca en `CONQUEST_SUPERIORITY` por defecto. El
+[instalador multinodo](windows-flasher.md) puede guardar en NVS un perfil
+de Dominio, Escalada o Descarga de datos junto a la identidad. La prueba
+de Dominio usa 2 puntos e IDs
 1/2, 100 tickets y drenado de 1 cada 5 s: ambos puntos del mismo equipo dan
 mayoria; un reparto 1-1 no drena. Captura/neutralizacion conservan 8 s. Si falta
 un snapshot fresco, se detiene el drenado. No se sincronizan relojes/tickets
@@ -57,6 +59,8 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 
 ### `CONQUEST_SUPERIORITY`
 
+- con un nodo activo se juega en el maletin local. Su dueno descuenta tickets
+  al rival hasta cero y el neutral pausa el descuento
 - cuenta nodos activos controlados por azul y rojo
 - requiere mayoria estricta para dar superioridad
 - la superioridad aplica drenado de tickets del rival
@@ -94,6 +98,14 @@ Ver [bluetooth-control.md](bluetooth-control.md).
   publicando salud/configuracion
 - cantidad de ubicaciones configurable por nodo, independiente de dispositivos de red
 - perfil por defecto `node1_mission`; [guia de mision](scripted-mission.md)
+
+### Conquista encadenada (`RELE`, valor 6)
+
+Dos puntos independientes con 100 puntos por equipo en cada maletin. La
+captura, el descuento y los relevos funcionan con el teclado y el LCD. Al
+llegar a 75, 50, 25 y 0 se exige el codigo correspondiente del otro maletin.
+La victoria se declara tras completar los dos puntos y entregar el cuarto
+codigo. Ver [reglas, configuracion y prueba fisica](conquista-encadenada.md).
 
 ## Calidad del estado global territorial
 

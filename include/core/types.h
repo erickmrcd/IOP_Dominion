@@ -53,6 +53,7 @@ enum class GameModeType : uint8_t {
   KING_OF_THE_HILL = 3,
   RUSH_OR_SECTOR = 4,
   DATA_DOWNLOAD = 5,
+  LOCAL_RELAY = 6,
 };
 
 enum class MatchStateQuality : uint8_t {
@@ -340,6 +341,8 @@ inline const char* gameModeShortName(const GameModeType mode) {
       return "RUSH";
     case GameModeType::DATA_DOWNLOAD:
       return "DATA";
+    case GameModeType::LOCAL_RELAY:
+      return "RELE";
     case GameModeType::Unknown:
     default:
       return "UNK";

@@ -27,5 +27,7 @@ constexpr uint32_t kDefaultEscalationWarningMs = 5000;
 constexpr uint16_t kDefaultTeamTickets = 100;
 constexpr uint8_t kDefaultSuperiorityDrainStep = 1;
 constexpr uint32_t kDefaultSuperiorityDrainIntervalMs = 5000;
+constexpr uint16_t kRelayTokens = 100;
+constexpr uint32_t kRelayTokenMs = 18000;
 
 }  // namespace iop::config::game

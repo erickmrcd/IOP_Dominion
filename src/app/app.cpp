@@ -2,14 +2,30 @@
 
 #include <Arduino.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "config/app_config.h"
 #include "config/feature_flags.h"
 #include "config/node_config.h"
 #include "hal/node_provisioning.h"
 #include "hal/field_diagnostics.h"
+#include "hal/relay_codes.h"
+#include "hal/conquest_storage.h"
 
 namespace iop {
+namespace {
+// Captura conserva su aviso de la maquina territorial. Los relevos se senalizan por fases.
+bool conquestSignalOn(const LocalRelay::Signal signal, const uint32_t elapsed) {
+  using Signal = LocalRelay::Signal;
+  switch (signal) {
+    case Signal::Wrong: return elapsed < 400;
+    case Signal::Unlocked: return elapsed < 100 || (elapsed >= 260 && elapsed < 800);
+    case Signal::Complete: return elapsed < 200 || (elapsed >= 400 && elapsed < 600);
+    case Signal::Victory: return elapsed < 1200 || (elapsed >= 1600 && elapsed < 2400);
+    default: return false;
+  }
+}
+}
 
 void App::begin() {
   identity_ready_ = NodeProvisioning::load();
@@ -70,7 +86,8 @@ void App::update() {
 }
 
 void App::logFieldStatus(const uint32_t now_ms) {
-  if (!config::node::kFieldProfile || !config::flags::kEnableSerialLog ||
+  if (match_config_.game_mode == GameModeType::LOCAL_RELAY ||
+      !config::node::kFieldProfile || !config::flags::kEnableSerialLog ||
       now_ms - last_field_log_ms_ < 2000UL) return;
   last_field_log_ms_ = now_ms;
   const auto& rf = lora_manager_.statistics();
@@ -139,13 +156,11 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
   // El perfil de un solo bando fuerza DATA en RAM, sin reescribir ajustes NVS.
   if (config::node::current().fixed_mission_army != 0)
     runtime_settings_.mode = GameModeType::DATA_DOWNLOAD;
-  game_logic_.begin(now_ms, runtime_settings_.local);
-  game_logic_.setSubsystemHealth(display_ready, lora_ready, (!display_ready || !lora_ready), now_ms);
-  game_logic_.setSelfTestActive(self_test_active, now_ms);
-
   buildDefaultMatchConfig(match_config_, config::node::current().node_id,
                           config::node::current().role);
   applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+  initializeCapture(now_ms);
+  game_logic_.setSelfTestActive(self_test_active, now_ms);
   match_config_.config_revision = runtime_settings_.revision;
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
@@ -199,6 +214,8 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
                                         local_mode_selector_.state());
     } else if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
       display_manager_.showMission(download_mission_, mission_input_, lora_ready, now_ms, true);
+    } else if (match_config_.game_mode == GameModeType::LOCAL_RELAY) {
+      display_manager_.showRelay(game_logic_.localStatus(), local_relay_, now_ms);
     } else {
       game_mode_engine_.update(match_config_, game_logic_.localStatus(),
                                distributed_state_.remoteStatuses(),
@@ -236,21 +253,30 @@ void App::updateRuntimeInputs(const uint32_t now_ms) {
                   physical.red_pressed ? "PRESSED" : "RELEASED");
   }
   KeypadEvent event{};
+  const bool relay_mode = match_config_.game_mode == GameModeType::LOCAL_RELAY &&
+                          !local_mode_selector_.active();
   while (keypad_.popEvent(event)) {
     const bool mission_mode = match_config_.game_mode == GameModeType::DATA_DOWNLOAD &&
                               !local_mode_selector_.active();
     // No registrar teclas que podrian revelar la contraseña de la mision.
-    if (log_inputs && !mission_mode) {
+    if (log_inputs && !mission_mode && !relay_mode) {
       Serial.printf("[INPUT] t=%lu KEY=%c %s\n", static_cast<unsigned long>(now_ms), event.key,
                     event.type == KeypadEventType::Pressed ? "PRESSED" : "RELEASED");
     }
     if (mission_mode && event.type == KeypadEventType::Pressed) {
       mission_input_.onKey(event.key, download_mission_, now_ms);
     }
+    if (relay_mode && event.type == KeypadEventType::Pressed) {
+      if (local_relay_.editing()) relay_keys_suppressed_ = true;
+      local_relay_.onKey(event.key, game_logic_.localStatus(), now_ms, conquestCode,
+                         ConquestStorage::save);
+    }
   }
-  control_inputs_.update(buttons_.snapshot(),
-                         keypad_.isPressed(config::app::kBlueControlKey),
-                         keypad_.isPressed(config::app::kRedControlKey), now_ms);
+  const bool blue_key = keypad_.isPressed(config::app::kBlueControlKey);
+  const bool red_key = keypad_.isPressed(config::app::kRedControlKey);
+  if (!blue_key && !red_key) relay_keys_suppressed_ = false;
+  const bool capture_keys = !relay_mode || (!local_relay_.editing() && !relay_keys_suppressed_);
+  control_inputs_.update(physical, capture_keys && blue_key, capture_keys && red_key, now_ms);
 }
 
 void App::runModeSelectorLoop(const uint32_t now_ms) {
@@ -267,8 +293,15 @@ void App::runModeSelectorLoop(const uint32_t now_ms) {
 
   MatchConfig confirmed_config{};
   if (local_mode_selector_.consumeConfirmedConfig(confirmed_config)) {
+    const bool reset_capture = match_config_.game_mode != confirmed_config.game_mode &&
+        (match_config_.game_mode == GameModeType::LOCAL_RELAY ||
+         confirmed_config.game_mode == GameModeType::LOCAL_RELAY);
     match_config_ = confirmed_config;
     copyMatchToRuntimeSettings(match_config_, runtime_settings_);
+    if (reset_capture) {
+      applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+      initializeCapture(now_ms);
+    }
     settings_persisted_ = false;
     distributed_state_.setMatchConfig(match_config_);
     game_mode_engine_.setMatchConfig(match_config_, now_ms);
@@ -281,6 +314,8 @@ void App::runModeSelectorLoop(const uint32_t now_ms) {
       if (match_config_.game_mode == GameModeType::DATA_DOWNLOAD) {
         display_manager_.showMission(download_mission_, mission_input_, lora_manager_.available(),
                                      now_ms, true);
+      } else if (match_config_.game_mode == GameModeType::LOCAL_RELAY) {
+        display_manager_.showRelay(game_logic_.localStatus(), local_relay_, now_ms);
       } else display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
                               match_config_, game_mode_engine_.state(),
                               distributed_state_.remoteStatuses(),
@@ -298,11 +333,30 @@ const char* App::editSettingsError() const {
       download_mission_.status().active_point != kNoMissionPoint);
 }
 
-void App::resetRuntimeSession(const uint32_t now_ms) {
-  game_logic_.begin(now_ms, runtime_settings_.local);
+void App::initializeCapture(const uint32_t now_ms) {
+  const bool relay = match_config_.game_mode == GameModeType::LOCAL_RELAY;
+  const bool standalone_conquest = match_config_.game_mode == GameModeType::CONQUEST_SUPERIORITY &&
+                                    match_config_.active_node_count == 1;
+  auto parameters = runtime_settings_.local;
+  if (relay) {
+    parameters.token_duration_ms = config::game::kRelayTokenMs;
+    parameters.total_tokens = config::game::kRelayTokens;
+  }
+  ConquestRecord conquest{};
+  if (config::node::current().node_id == 1 || config::node::current().node_id == 2)
+    ConquestStorage::load(conquest);
+  local_relay_.restore(conquest);
+  game_logic_.begin(now_ms, parameters, relay ? local_relay_.owner() : Team::None,
+                    (relay || standalone_conquest) ? CaptureControls::AllowChallenge
+                                                  : CaptureControls::Exclusive);
+  relay_keys_suppressed_ = false;
   game_logic_.setSubsystemHealth(display_manager_.available(), lora_manager_.available(),
-                                 !display_manager_.available() || !lora_manager_.available(), now_ms);
+      !display_manager_.available() || (!relay && !lora_manager_.available()), now_ms);
+}
+
+void App::resetRuntimeSession(const uint32_t now_ms) {
   applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+  initializeCapture(now_ms);
   download_mission_.begin(runtime_settings_.mission);
   display_manager_.setMissionPointCount(runtime_settings_.mission.point_count);
   initializeMissionInput(now_ms);
@@ -388,7 +442,25 @@ void App::updateBluetooth(const uint32_t now_ms) {
     }
   } else if (error == nullptr && operation == BluetoothOperation::Reset) {
     error = editSettingsError();
+    if (error == nullptr && match_config_.game_mode == GameModeType::LOCAL_RELAY)
+      error = "CONQUEST_USE_NEW_MATCH";
     if (error == nullptr) resetRuntimeSession(now_ms);
+  } else if (error == nullptr && operation == BluetoothOperation::ConquestStart) {
+    error = editSettingsError();
+    if (error == nullptr && match_config_.game_mode != GameModeType::LOCAL_RELAY) error = "MODE";
+    if (error == nullptr) {
+      const auto& current = local_relay_.config();
+      const auto& proposed = bluetooth_command_.conquest;
+      if (current.match_id == proposed.match_id) {
+        if (current.interval_ms != proposed.interval_ms ||
+            memcmp(current.key, proposed.key, sizeof(current.key)) != 0) error = "CONFLICT";
+      } else {
+        ConquestRecord fresh{};
+        fresh.config = proposed;
+        if (!ConquestStorage::save(fresh)) error = "STORAGE";
+        else resetRuntimeSession(now_ms);
+      }
+    }
   }
 
   BluetoothSnapshot snapshot{};
@@ -405,6 +477,11 @@ void App::updateBluetooth(const uint32_t now_ms) {
   snapshot.now_ms = now_ms;
   snapshot.display_ready = display_manager_.available();
   snapshot.mode = match_config_.game_mode;
+  if (snapshot.node_id == 1 || snapshot.node_id == 2) {
+    snapshot.conquest = &local_relay_;
+    if (snapshot.mode == GameModeType::LOCAL_RELAY)
+      snapshot.relay_owner = game_logic_.localStatus().owner;
+  }
   snapshot.input_stage = static_cast<uint8_t>(mission_input_.stage());
   const bool include_config = operation == BluetoothOperation::Get || operation == BluetoothOperation::Set;
   const size_t length = encodeBluetoothReply(bluetooth_.responseBuffer(),
@@ -508,8 +585,9 @@ void App::runMissionLoop(const uint32_t now_ms) {
 
 void App::runNormalLoop(const uint32_t now_ms) {
   const ScheduleFlags flags = scheduler_.update(now_ms);
+  const bool relay = match_config_.game_mode == GameModeType::LOCAL_RELAY;
   const bool display_ready = display_manager_.available();
-  const bool lora_ready = lora_manager_.available();
+  const bool lora_ready = !relay && lora_manager_.available();
   distributed_state_.setTransportHealth(lora_ready);
 
   bool remote_changed = false;
@@ -535,7 +613,8 @@ void App::runNormalLoop(const uint32_t now_ms) {
         config::flags::kEnableLocalModeSelector &&
         game_logic_.localStatus().role != NodeRole::Organizer &&
         !match_config_.organizer_present &&
-        game_logic_.localStatus().state == ControlState::NEUTRAL_IDLE;
+        (game_logic_.localStatus().state == ControlState::NEUTRAL_IDLE ||
+         (relay && local_relay_.winner() != Team::None));
     const uint32_t both_held_ms =
         (buttons.blue_held_ms < buttons.red_held_ms) ? buttons.blue_held_ms : buttons.red_held_ms;
 
@@ -556,10 +635,15 @@ void App::runNormalLoop(const uint32_t now_ms) {
   bool local_changed = false;
   if (flags.logic_tick) {
     const ControlState previous_state = game_logic_.localStatus().state;
-    local_changed = game_logic_.setSubsystemHealth(display_ready, lora_ready,
-                                                   (!display_ready || !lora_ready), now_ms) ||
+    local_changed = game_logic_.setSubsystemHealth(display_ready, lora_manager_.available(),
+                                                   (!display_ready || (!relay && !lora_ready)), now_ms) ||
                     local_changed;
-    local_changed = game_logic_.update(now_ms, control_inputs_.snapshot()) || local_changed;
+    if (!relay || (local_relay_.ready() && !local_relay_.storageError() &&
+                   local_relay_.winner() == Team::None)) {
+      local_changed = game_logic_.update(now_ms, control_inputs_.snapshot(),
+                                          relay ? config::game::kRelayTokens : 0) || local_changed;
+    }
+    if (relay) local_relay_.update(game_logic_.localStatus(), now_ms, ConquestStorage::save);
     if (config::flags::kEnableSerialLog && config::flags::kLogLevel >= 2 &&
         previous_state != game_logic_.localStatus().state) {
       const ButtonSnapshot& controls = control_inputs_.snapshot();
@@ -574,20 +658,34 @@ void App::runNormalLoop(const uint32_t now_ms) {
   }
 
   bool global_changed = false;
-  if (flags.global_match_tick || local_changed || remote_changed) {
+  if (!relay && (flags.global_match_tick || local_changed || remote_changed)) {
     global_changed = game_mode_engine_.update(match_config_, game_logic_.localStatus(),
                                               distributed_state_.remoteStatuses(),
                                               distributed_state_.remoteStatusCount(), now_ms);
     match_config_.organizer_present = game_mode_engine_.state().organizer_present;
   }
 
-  outputs_.apply(game_logic_.buildOutputFrame(), now_ms);
+  auto output = game_logic_.buildOutputFrame();
   buzzer_.setMode(game_logic_.buzzerMode());
+  const auto signal = relay ? local_relay_.signal(now_ms) : LocalRelay::Signal::None;
+  if (signal != LocalRelay::Signal::None && isOwnedState(game_logic_.localStatus().state)) {
+    const uint32_t age = local_relay_.signalAge(now_ms);
+    const bool lit = conquestSignalOn(signal, age);
+    const auto owner = game_logic_.localStatus().owner;
+    const bool rival = signal == LocalRelay::Signal::Wrong;
+    output.blue_area_light_on = lit && ((owner == Team::Blue && !rival) || (owner == Team::Red && rival));
+    output.red_area_light_on = lit && ((owner == Team::Red && !rival) || (owner == Team::Blue && rival));
+    if (signal == LocalRelay::Signal::Victory && lit)
+      output.blue_area_light_on = output.red_area_light_on = true;
+    buzzer_.setMode(lit ? BuzzerMode::Constant : BuzzerMode::Off);
+  }
+  outputs_.apply(output, now_ms);
   buzzer_.update(now_ms);
 
   if (display_manager_.available() &&
       (flags.display_tick || local_changed || remote_changed || global_changed)) {
-    display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
+    if (relay) display_manager_.showRelay(game_logic_.localStatus(), local_relay_, now_ms);
+    else display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
                             match_config_, game_mode_engine_.state(),
                             distributed_state_.remoteStatuses(),
                             distributed_state_.remoteStatusCount(), now_ms,

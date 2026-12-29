@@ -94,7 +94,15 @@ que recuperan los nombres USOCOM/MOE por defecto.
 }
 ```
 
-Modos: 1 ESC, 2 CONQ, 3 KOTH experimental, 4 RUSH experimental, 5 DATA principal.
+Modos: 1 ESC, 2 CONQ, 3 KOTH experimental, 4 RUSH experimental, 5 DATA y
+6 Conquista encadenada (IDs 1 y 2, `active_nodes:2`). `conquest_start` requiere
+autenticacion y el modo 6 activo. Campos: `match_id` entero positivo,
+`match_key` con 64 cifras hex minusculas e `interval_ms` en 100..86400000.
+Repetir exactamente la configuracion conserva la partida. Enviar otro ID abre
+una nueva. En este modo, `reset` devuelve `CONQUEST_USE_NEW_MATCH`.
+Las respuestas de estado muestran el ID e intervalo guardados, ambos contadores,
+relevo requerido y ganador. Los codigos quedan en la LCD y la clave queda
+fuera de las respuestas. [Configuracion y prueba](conquista-encadenada.md).
 Tiempos positivos: 100..86400000 ms; warning: 0..superiority_ms. Tokens y tickets:
 1..65535; drenado: 1..255; nodos/umbral: 1..8. Puntos: 1..8, coordenadas numericas
 unicas de 1..20 cifras y claves de 1..12, conservando ceros. Codigo admin: 6..16 cifras.

@@ -41,7 +41,8 @@ bool LocalModeSelector::update(const uint32_t now_ms, const ButtonSnapshot& butt
         changed = true;
       }
       if (buttons.red_edge_pressed) {
-        moveToField(working_config_.game_mode == GameModeType::DATA_DOWNLOAD
+        moveToField(working_config_.game_mode == GameModeType::DATA_DOWNLOAD ||
+                            working_config_.game_mode == GameModeType::LOCAL_RELAY
                         ? ModeSelectionField::LocalNodeId : ModeSelectionField::ActiveNodeCount,
                     now_ms);
         changed = true;
@@ -130,6 +131,14 @@ void LocalModeSelector::cycleMode() {
         next_mode = GameModeType::DATA_DOWNLOAD;
         break;
       case GameModeType::DATA_DOWNLOAD:
+        if (working_config_.local_node_id >= 1 && working_config_.local_node_id <= 2 &&
+            working_config_.local_node_role == NodeRole::Point) {
+          next_mode = GameModeType::LOCAL_RELAY;
+          break;
+        }
+        next_mode = GameModeType::ESCALATION;
+        break;
+      case GameModeType::LOCAL_RELAY:
       default:
         next_mode = GameModeType::ESCALATION;
         break;
@@ -138,6 +147,7 @@ void LocalModeSelector::cycleMode() {
            !config::flags::kEnableConquestSuperiorityMode);
 
   setGameMode(working_config_, next_mode);
+  if (next_mode == GameModeType::LOCAL_RELAY) setActiveNodeCount(working_config_, 2);
 }
 
 void LocalModeSelector::cycleActiveNodeCount() {

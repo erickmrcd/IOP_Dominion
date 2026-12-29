@@ -1,8 +1,10 @@
 #include <Arduino.h>
+#include <initializer_list>
 #include <unity.h>
 
 #include "config/app_config.h"
 #include "config/game_config.h"
+#include "config/pinout_config.h"
 #include "core/control_inputs.h"
 #include "core/game_logic.h"
 #include "core/local_mode_selector.h"
@@ -28,11 +30,11 @@ struct RuntimeInputs {
   GameLogic game;
   uint32_t now_ms = 0;
 
-  RuntimeInputs() {
+  explicit RuntimeInputs(CaptureControls controls = CaptureControls::Exclusive) {
     buttons.begin();
     keypad.begin();
     inputs.begin(now_ms, buttons.snapshot());
-    game.begin(now_ms);
+    game.begin(now_ms, LocalGameParameters{}, Team::None, controls);
   }
 
   void advance(const uint32_t duration_ms) {
@@ -182,6 +184,47 @@ void test_combined_hold_survives_clock_rollover() {
   TEST_ASSERT_EQUAL_UINT32(0, inputs.snapshot().blue_held_ms);
 }
 
+void test_conquest_challenger_survives_capture_signal_and_defender_hold() {
+  using namespace config::pinout;
+  for (const bool red_captures : {true, false}) {
+    fake_arduino::reset();
+    RuntimeInputs runtime(CaptureControls::AllowChallenge);
+    const uint8_t defender = red_captures ? PIN_BUTTON_2 : PIN_BUTTON_1;
+    const uint8_t challenger = red_captures ? PIN_BUTTON_1 : PIN_BUTTON_2;
+    const auto owned = red_captures ? ControlState::RED_OWNED : ControlState::BLUE_OWNED;
+    const auto neutralizing = red_captures ? ControlState::BLUE_NEUTRALIZING :
+                                            ControlState::RED_NEUTRALIZING;
+    const auto capturing = red_captures ? ControlState::BLUE_CAPTURING : ControlState::RED_CAPTURING;
+
+    fake_arduino::pins[defender].input = LOW;
+    runtime.advance(config::game::kDefaultCaptureHoldMs + 100);
+    TEST_ASSERT_EQUAL(ControlState::SIGNALING_CAPTURE_COMPLETE, runtime.game.localStatus().state);
+    fake_arduino::pins[challenger].input = LOW;
+    runtime.advance(100);
+    TEST_ASSERT_EQUAL(ControlState::SIGNALING_CAPTURE_COMPLETE, runtime.game.localStatus().state);
+    runtime.advance(config::game::kCaptureCompleteSignalMs);
+    TEST_ASSERT_EQUAL(neutralizing, runtime.game.localStatus().state);
+    const uint32_t began = runtime.game.localStatus().state_since_ms;
+    const uint32_t elapsed = runtime.now_ms - began;
+    runtime.advance(config::game::kDefaultNeutralizeHoldMs - elapsed - 20);
+    TEST_ASSERT_EQUAL(neutralizing, runtime.game.localStatus().state);
+    runtime.advance(20);
+    TEST_ASSERT_EQUAL(ControlState::NEUTRAL_IDLE, runtime.game.localStatus().state);
+
+    fake_arduino::pins[defender].input = HIGH;
+    runtime.advance(100);
+    TEST_ASSERT_EQUAL(ControlState::NEUTRAL_IDLE, runtime.game.localStatus().state);
+    fake_arduino::pins[challenger].input = HIGH;
+    runtime.advance(100);
+    fake_arduino::pins[challenger].input = LOW;
+    runtime.advance(100);
+    TEST_ASSERT_EQUAL(capturing, runtime.game.localStatus().state);
+    runtime.advance(config::game::kDefaultCaptureHoldMs + config::game::kCaptureCompleteSignalMs);
+    TEST_ASSERT_NOT_EQUAL(owned, runtime.game.localStatus().state);
+    TEST_ASSERT_EQUAL(red_captures ? Team::Blue : Team::Red, runtime.game.localStatus().owner);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_keypad_capture_cancel_neutralize_and_recapture);
@@ -190,5 +233,6 @@ int main(int, char**) {
   RUN_TEST(test_short_key_tap_is_retained_until_selector_consumes_it);
   RUN_TEST(test_button_active_at_boot_does_not_block_keypad);
   RUN_TEST(test_combined_hold_survives_clock_rollover);
+  RUN_TEST(test_conquest_challenger_survives_capture_signal_and_defender_hold);
   return UNITY_END();
 }
