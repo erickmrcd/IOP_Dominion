@@ -48,10 +48,17 @@ En **Modalidades**, elige **Nuevo perfil** o selecciona una plantilla y pulsa
 | --- | --- |
 | Dominio | Captura, neutralización, tickets por equipo, cantidad e intervalo de descuento |
 | Escalada | Captura, neutralización, umbral de mapa pequeño, tiempo de superioridad y aviso |
+| Rey de la colina | Captura, neutralización y tiempo de control acumulado para ganar |
+| Rush por sectores | Captura, neutralización y límite para que azul complete los sectores |
 | Descarga de datos | Tiempo de descarga, nombres de bandos y hasta ocho ubicaciones con coordenadas y clave |
+| Conquista encadenada | Captura, neutralización e intervalo por punto de la partida compartida de los nodos 1 y 2 |
 
-Las variantes usan las reglas del motor de la plantilla elegida. Para preparar
-**Conquista encadenada**, sigue su [configuración específica](conquista-encadenada.md).
+Las variantes usan las reglas del motor de la plantilla elegida. En
+**Conquista encadenada**, carga los nodos 1 y 2 desde la misma consola con el
+mismo perfil. La consola conserva su partida local para preparar ambos nodos
+en sesiones distintas. Para empezar otra, pulsa **Generar otra partida de
+relevo** y carga de nuevo los dos maletines. Consulta
+[las reglas de los relevos](conquista-encadenada.md).
 En Descarga de datos, sustituye las ubicaciones de demostración por las del
 evento y desmarca la casilla de demostración. Las plantillas territoriales
 provisionan una misión demostrativa si más adelante cambias a DATA.
@@ -171,7 +178,7 @@ python -m venv .venv-flasher
 El generador usa `.pio/field-flasher` y deja
 el ejecutable, instrucciones, manifest, hash, fuentes y licencias en
 `dist/field-flasher`. Comprueba el programa congelado: dependencias, las cuatro
-imágenes, provisión de las tres plantillas, lectura del firmware con esptool,
+imágenes, provisión de las seis plantillas, lectura del firmware con esptool,
 navegación por la consola y guardado de un perfil DATA. Las comprobaciones no
 abren ni flashean puertos.
 

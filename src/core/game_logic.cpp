@@ -29,21 +29,29 @@ void GameLogic::begin(const uint32_t now_ms, const LocalGameParameters& paramete
   token_system_.begin(local_status_, now_ms);
 
   broadcast_pending_ = true;
+  capture_wait_release_ = false;
   last_event_ = SystemEvent{};
 }
 
-bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons, const uint16_t token_floor) {
+bool GameLogic::update(const uint32_t now_ms, const ButtonSnapshot& buttons, const uint16_t token_floor,
+                       const bool capture_enabled) {
   last_event_ = SystemEvent{};
   bool local_changed = false;
 
-  if (local_status_.state != ControlState::ERROR_OR_DEGRADED_MODE) {
+  if (!capture_enabled || capture_wait_release_) {
+    capture_wait_release_ = buttons.blue_pressed || buttons.red_pressed;
+    if (isProgressState(local_status_.state))
+      local_changed = dispatchEvent(SystemEventType::ButtonReleased, local_status_.active_team, now_ms);
+  } else if (local_status_.state != ControlState::ERROR_OR_DEGRADED_MODE) {
     local_changed = processButtonEvents(buttons, now_ms) || local_changed;
     local_changed = processHoldEvents(buttons, now_ms) || local_changed;
   }
 
   local_changed = applyStateMachineResult(state_machine_.tick(now_ms, local_status_), now_ms) ||
                   local_changed;
-  local_changed = token_system_.update(now_ms, local_status_, token_floor) || local_changed;
+  if (capture_enabled)
+    local_changed = token_system_.update(now_ms, local_status_, token_floor) || local_changed;
+  else token_system_.pause(now_ms);
 
   local_status_.last_update_ms = now_ms;
 

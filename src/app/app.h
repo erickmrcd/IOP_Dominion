@@ -45,6 +45,7 @@ class App {
   void logFieldStatus(uint32_t now_ms);
   void updateBluetooth(uint32_t now_ms);
   void resetRuntimeSession(uint32_t now_ms);
+  bool updateGlobalMatch(uint32_t now_ms);
   void initializeCapture(uint32_t now_ms);
   const char* editSettingsError() const;
 

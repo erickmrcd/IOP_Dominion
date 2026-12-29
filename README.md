@@ -11,10 +11,11 @@ configuracion de ambos maletines y la prueba de bancada.
 
 ## Consola de campo para Windows
 
-El paquete Windows incluye un asistente de instalación por USB, un editor de
-perfiles para **Dominio**, **Escalada** y **Descarga de datos**, un monitor LoRa
-y una pantalla de actualizaciones desde GitHub Releases. Los perfiles se pueden
-guardar, importar y exportar. La carga funciona sin Internet.
+El paquete Windows incluye un asistente de instalación por USB, un monitor LoRa
+y una pantalla de actualizaciones desde GitHub Releases. Su editor permite
+guardar, importar y exportar perfiles de **Dominio**, **Escalada**, **Rey de la
+colina**, **Rush por sectores**, **Descarga de datos** y **Conquista encadenada**.
+La carga funciona sin Internet.
 Consulta la [guía de la consola Windows](docs/windows-flasher.md).
 
 ## Prueba de campo: Dominio con dos nodos LoRa
@@ -203,9 +204,10 @@ de la guionizada. Incluye consulta de estado, pausa y reinicio de sesion.
 
 Guardar desde el movil conserva configuracion y codigo en NVS del ESP32. La
 configuracion guardada prevalece sobre el modo por defecto del perfil. El progreso
-de juego permanece en RAM. Un guardado reinicia el progreso y exige pausar primero
-si hay una descarga activa. KOTH y RUSH aparecen como experimentales porque su
-motor sigue siendo parcial. [Protocolo y limites](docs/bluetooth-control.md).
+de los modos territoriales y DATA reside en RAM. Conquista encadenada guarda el
+progreso en NVS. Un guardado exige pausar primero cualquier descarga activa.
+Dominion Control 1.5 configura los tiempos y muestra el estado de Rey de la
+colina y Rush con el firmware 1.5. [Protocolo y límites](docs/bluetooth-control.md).
 
 La configuracion es por nodo; los parametros nuevos no se sincronizan por LoRa.
 

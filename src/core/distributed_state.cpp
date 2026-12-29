@@ -32,6 +32,7 @@ void DistributedState::begin(const uint8_t local_node_id, const MatchConfig& mat
 
 bool DistributedState::setMatchConfig(const MatchConfig& match_config) {
   match_config_ = match_config;
+  progress_received_ = false;
 
   for (uint8_t i = 0; i < constants::kMaxNetworkNodes; ++i) {
     RemoteNodeStatus& slot = remote_statuses_[i];
@@ -65,6 +66,7 @@ bool DistributedState::applyPacket(const StatePacket& packet, const uint32_t now
   }
 
   const MessageType message_type = static_cast<MessageType>(packet.message_type);
+  if (message_type == MessageType::MODE_PROGRESS) return applyMatchProgress(packet, now_ms);
   const bool state_bearing = isStateBearingMessage(message_type);
   if (state_bearing && !shouldAcceptStateUpdate(packet, *slot)) {
     return false;
@@ -119,6 +121,28 @@ bool DistributedState::applyPacket(const StatePacket& packet, const uint32_t now
                      now_ms, packet.logical_tick);
   refreshSummary();
   return event_type != RemoteEventType::None;
+}
+
+bool DistributedState::applyMatchProgress(const StatePacket& packet, const uint32_t now_ms) {
+  MatchProgress decoded{};
+  if (!readModeProgress(packet, match_config_, decoded)) return false;
+  if (matchProgress(now_ms) != nullptr) {
+    const uint32_t elapsed = packet.uptime_ms - progress_uptime_ms_;
+    const uint16_t advance = static_cast<uint16_t>(packet.sequence - progress_sequence_);
+    if (elapsed >= 0x80000000UL || advance == 0U || advance >= 0x8000U) return false;
+  }
+  match_progress_ = decoded;
+  progress_seen_ms_ = now_ms;
+  progress_uptime_ms_ = packet.uptime_ms;
+  progress_sequence_ = packet.sequence;
+  progress_received_ = true;
+  return true;
+}
+
+const MatchProgress* DistributedState::matchProgress(const uint32_t now_ms) const {
+  return transport_ready_ && progress_received_ &&
+         now_ms - progress_seen_ms_ <= config::node::current().distributed.remote_stale_threshold_ms
+      ? &match_progress_ : nullptr;
 }
 
 bool DistributedState::reviewTimeouts(const uint32_t now_ms) {
@@ -299,7 +323,7 @@ RemoteNodeStatus* DistributedState::remoteSlot(const uint8_t node_id) {
 
 bool DistributedState::shouldAcceptStateUpdate(const StatePacket& packet,
                                                const RemoteNodeStatus& slot) const {
-  if (!slot.ever_seen) {
+  if (!slot.ever_seen || slot.health == NodeConnectivityState::Offline) {
     return true;
   }
 
@@ -311,7 +335,8 @@ bool DistributedState::shouldAcceptStateUpdate(const StatePacket& packet,
     return false;
   }
 
-  return packet.sequence > slot.last_sequence;
+  const uint16_t advance = static_cast<uint16_t>(packet.sequence - slot.last_sequence);
+  return advance != 0U && advance < 0x8000U;
 }
 
 RemoteEventType DistributedState::classifyPacketEvent(const MessageType message_type,

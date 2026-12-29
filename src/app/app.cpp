@@ -217,9 +217,7 @@ void App::initializeRuntime(const uint32_t now_ms, const bool self_test_active) 
     } else if (match_config_.game_mode == GameModeType::LOCAL_RELAY) {
       display_manager_.showRelay(game_logic_.localStatus(), local_relay_, now_ms);
     } else {
-      game_mode_engine_.update(match_config_, game_logic_.localStatus(),
-                               distributed_state_.remoteStatuses(),
-                               distributed_state_.remoteStatusCount(), now_ms);
+      updateGlobalMatch(now_ms);
       display_manager_.update(game_logic_.localStatus(), distributed_state_.networkSummary(),
                               match_config_, game_mode_engine_.state(),
                               distributed_state_.remoteStatuses(),
@@ -280,6 +278,7 @@ void App::updateRuntimeInputs(const uint32_t now_ms) {
 }
 
 void App::runModeSelectorLoop(const uint32_t now_ms) {
+  game_mode_engine_.pauseTimedMatch(now_ms);
   const ScheduleFlags flags = scheduler_.update(now_ms);
 
   if (flags.selector_tick) {
@@ -293,21 +292,14 @@ void App::runModeSelectorLoop(const uint32_t now_ms) {
 
   MatchConfig confirmed_config{};
   if (local_mode_selector_.consumeConfirmedConfig(confirmed_config)) {
-    const bool reset_capture = match_config_.game_mode != confirmed_config.game_mode &&
-        (match_config_.game_mode == GameModeType::LOCAL_RELAY ||
-         confirmed_config.game_mode == GameModeType::LOCAL_RELAY);
     match_config_ = confirmed_config;
     copyMatchToRuntimeSettings(match_config_, runtime_settings_);
-    if (reset_capture) {
-      applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
-      initializeCapture(now_ms);
-    }
+    applyRuntimeSettingsToMatch(runtime_settings_, match_config_);
+    initializeCapture(now_ms);
     settings_persisted_ = false;
     distributed_state_.setMatchConfig(match_config_);
     game_mode_engine_.setMatchConfig(match_config_, now_ms);
-    game_mode_engine_.update(match_config_, game_logic_.localStatus(),
-                             distributed_state_.remoteStatuses(),
-                             distributed_state_.remoteStatusCount(), now_ms);
+    if (match_config_.game_mode != GameModeType::LOCAL_RELAY) updateGlobalMatch(now_ms);
     match_config_broadcast_pending_ = true;
 
     if (display_manager_.available()) {
@@ -369,6 +361,14 @@ void App::resetRuntimeSession(const uint32_t now_ms) {
   match_config_broadcast_pending_ = true;
   outputs_.apply(OutputFrame{}, now_ms);
   buzzer_.setMode(BuzzerMode::Off);
+}
+
+bool App::updateGlobalMatch(const uint32_t now_ms) {
+  const bool changed = game_mode_engine_.update(match_config_, game_logic_.localStatus(),
+      distributed_state_.remoteStatuses(), distributed_state_.remoteStatusCount(), now_ms,
+      distributed_state_.matchProgress(now_ms));
+  match_config_.organizer_present = game_mode_engine_.state().organizer_present;
+  return changed;
 }
 
 void App::updateBluetooth(const uint32_t now_ms) {
@@ -444,6 +444,18 @@ void App::updateBluetooth(const uint32_t now_ms) {
     error = editSettingsError();
     if (error == nullptr && match_config_.game_mode == GameModeType::LOCAL_RELAY)
       error = "CONQUEST_USE_NEW_MATCH";
+    if (error == nullptr && gameModeUsesMatchProgress(match_config_.game_mode)) {
+      auto reset_settings = runtime_settings_;
+      reset_settings.revision = match_config_.config_revision == UINT16_MAX
+                                    ? 1 : match_config_.config_revision + 1U;
+      if (!settings_storage_.save(reset_settings)) {
+        error = "STORAGE";
+      } else {
+        runtime_settings_ = reset_settings;
+        match_config_.config_revision = reset_settings.revision;
+        settings_persisted_ = true;
+      }
+    }
     if (error == nullptr) resetRuntimeSession(now_ms);
   } else if (error == nullptr && operation == BluetoothOperation::ConquestStart) {
     error = editSettingsError();
@@ -474,6 +486,9 @@ void App::updateBluetooth(const uint32_t now_ms) {
   snapshot.locked = match_config_.organizer_present || match_config_.config_locked;
   snapshot.capture_state = game_logic_.localStatus().state;
   snapshot.mission = &download_mission_;
+  if (match_config_.game_mode != GameModeType::DATA_DOWNLOAD &&
+      match_config_.game_mode != GameModeType::LOCAL_RELAY)
+    snapshot.territorial = &game_mode_engine_.state();
   snapshot.now_ms = now_ms;
   snapshot.display_ready = display_manager_.available();
   snapshot.mode = match_config_.game_mode;
@@ -522,10 +537,7 @@ void App::runMissionLoop(const uint32_t now_ms) {
   }
   if (flags.remote_review_tick) distributed_state_.reviewTimeouts(now_ms);
   if (flags.global_match_tick) {
-    game_mode_engine_.update(match_config_, game_logic_.localStatus(),
-                             distributed_state_.remoteStatuses(),
-                             distributed_state_.remoteStatusCount(), now_ms);
-    match_config_.organizer_present = game_mode_engine_.state().organizer_present;
+    updateGlobalMatch(now_ms);
   }
 
   const auto& physical = buttons_.snapshot();
@@ -603,6 +615,12 @@ void App::runNormalLoop(const uint32_t now_ms) {
     remote_changed = distributed_state_.reviewTimeouts(now_ms) || remote_changed;
   }
 
+  const MatchProgress previous_progress = game_mode_engine_.state().progress;
+  const bool timed_mode = gameModeUsesMatchProgress(match_config_.game_mode);
+  bool global_changed = false;
+  if (!relay && (flags.global_match_tick || remote_changed || (timed_mode && flags.logic_tick)))
+    global_changed = updateGlobalMatch(now_ms);
+
   if (flags.input_tick) {
     const ButtonSnapshot& buttons = control_inputs_.snapshot();
     if (!buttons.blue_pressed || !buttons.red_pressed) {
@@ -614,7 +632,7 @@ void App::runNormalLoop(const uint32_t now_ms) {
         game_logic_.localStatus().role != NodeRole::Organizer &&
         !match_config_.organizer_present &&
         (game_logic_.localStatus().state == ControlState::NEUTRAL_IDLE ||
-         (relay && local_relay_.winner() != Team::None));
+         (relay ? local_relay_.winner() != Team::None : !game_mode_engine_.state().local_node_capturable));
     const uint32_t both_held_ms =
         (buttons.blue_held_ms < buttons.red_held_ms) ? buttons.blue_held_ms : buttons.red_held_ms;
 
@@ -641,7 +659,8 @@ void App::runNormalLoop(const uint32_t now_ms) {
     if (!relay || (local_relay_.ready() && !local_relay_.storageError() &&
                    local_relay_.winner() == Team::None)) {
       local_changed = game_logic_.update(now_ms, control_inputs_.snapshot(),
-                                          relay ? config::game::kRelayTokens : 0) || local_changed;
+                        relay ? config::game::kRelayTokens : 0,
+                        relay || game_mode_engine_.state().local_node_capturable) || local_changed;
     }
     if (relay) local_relay_.update(game_logic_.localStatus(), now_ms, ConquestStorage::save);
     if (config::flags::kEnableSerialLog && config::flags::kLogLevel >= 2 &&
@@ -657,16 +676,22 @@ void App::runNormalLoop(const uint32_t now_ms) {
     control_inputs_.clearEdges();
   }
 
-  bool global_changed = false;
-  if (!relay && (flags.global_match_tick || local_changed || remote_changed)) {
-    global_changed = game_mode_engine_.update(match_config_, game_logic_.localStatus(),
-                                              distributed_state_.remoteStatuses(),
-                                              distributed_state_.remoteStatusCount(), now_ms);
-    match_config_.organizer_present = game_mode_engine_.state().organizer_present;
-  }
+  if (!relay && local_changed) global_changed = updateGlobalMatch(now_ms) || global_changed;
 
   auto output = game_logic_.buildOutputFrame();
   buzzer_.setMode(game_logic_.buzzerMode());
+  const auto& global = game_mode_engine_.state();
+  if (!relay && global.winner != Team::None) {
+    output = {};
+    output.blue_area_light_on = global.winner == Team::Blue;
+    output.red_area_light_on = global.winner == Team::Red;
+    buzzer_.setMode(BuzzerMode::Off);
+  } else if (!relay && match_config_.game_mode == GameModeType::ESCALATION &&
+             objectiveAvailabilityForNode(global, game_logic_.localStatus().node_id) ==
+                 ObjectiveAvailability::Disabled) {
+    output = {};
+    buzzer_.setMode(BuzzerMode::Off);
+  }
   const auto signal = relay ? local_relay_.signal(now_ms) : LocalRelay::Signal::None;
   if (signal != LocalRelay::Signal::None && isOwnedState(game_logic_.localStatus().state)) {
     const uint32_t age = local_relay_.signalAge(now_ms);
@@ -713,6 +738,17 @@ void App::runNormalLoop(const uint32_t now_ms) {
         game_logic_.markBroadcastSent();
       }
     }
+  }
+  const auto& progress = global.progress;
+  if (config::flags::kEnableDistributedState && lora_ready && timed_mode &&
+      match_config_.active_node_ids[0] == game_logic_.localStatus().node_id &&
+      (flags.heartbeat_tick || progress.winner != previous_progress.winner ||
+       progress.running != previous_progress.running ||
+       progress.rush_sectors_taken != previous_progress.rush_sectors_taken)) {
+    StatePacket packet = distributed_state_.makePacket(game_logic_.localStatus(), match_config_,
+                                                       MessageType::MODE_PROGRESS, now_ms);
+    writeModeProgress(packet, progress);
+    lora_manager_.sendPacket(packet);
   }
 }
 

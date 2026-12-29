@@ -8,8 +8,8 @@ Ver [guia del segundo maletin](second-case.md).
 ## Principio
 
 `field_dominion` arranca en `CONQUEST_SUPERIORITY` por defecto. El
-[instalador multinodo](windows-flasher.md) puede guardar en NVS un perfil
-de Dominio, Escalada o Descarga de datos junto a la identidad. La prueba
+[instalador multinodo](windows-flasher.md) puede guardar en NVS una variante
+de cualquiera de los seis modos junto a la identidad. La prueba
 de Dominio usa 2 puntos e IDs
 1/2, 100 tickets y drenado de 1 cada 5 s: ambos puntos del mismo equipo dan
 mayoria; un reparto 1-1 no drena. Captura/neutralizacion conservan 8 s. Si falta
@@ -38,11 +38,11 @@ El motor de modos interpreta globalmente:
 ## Modos preparados
 
 `node1_mission` prioriza `DATA_DOWNLOAD` cuando no hay ajustes guardados. La app
-Android lo presenta primero y permite seleccionar todos los modos, indicando
-KOTH/RUSH como experimentales. Un modo guardado en NVS prevalece tras reiniciar.
+Android lo presenta primero y permite seleccionar los seis modos. Rey de la
+colina y Rush requieren firmware 1.5 o posterior. Un modo guardado en NVS
+prevalece tras reiniciar.
 Tiempos locales, superioridad, tickets y credenciales se editan desde el movil;
-guardar reinicia la sesion de juego con los nuevos parametros. Las reglas de cada
-modo conservan el alcance descrito abajo; la app no completa motores parciales.
+guardar reinicia la sesión de juego con los nuevos parámetros.
 Ver [bluetooth-control.md](bluetooth-control.md).
 
 ### `ESCALATION`
@@ -68,17 +68,31 @@ Ver [bluetooth-control.md](bluetooth-control.md).
 
 ### `KING_OF_THE_HILL`
 
-- placeholder estructural funcional
-- el primer nodo activo queda marcado como `hill` por defecto
-- el ownership de ese nodo se usa como ventaja global basica
-- falta endurecimiento de puntuacion sostenida
+- El primer nodo activo es la colina. Los demás son observadores y tienen los
+  controles de captura bloqueados.
+- El equipo que controla la colina acumula tiempo. Al neutralizarla cesa la
+  puntuación, y al recuperarla el equipo retoma lo que ya tenía.
+- Gana el primero que alcanza el tiempo objetivo, 60 segundos por defecto.
+  La colina fija el resultado y lo anuncia a los observadores por LoRa.
+- Con un solo nodo se juega íntegramente en el maletín. Los observadores
+  necesitan un anuncio reciente para mostrar progreso en directo.
 
 ### `RUSH_OR_SECTOR`
 
-- placeholder estructural funcional
-- los nodos activos se encadenan por dependencia simple
-- el motor expone capturabilidad local segun el nodo previo
-- falta la logica completa de sectores y destruccion/avance
+- Azul ataca y rojo defiende. Solo se puede capturar el sector que está abierto.
+- El primer nodo arbitra. Cuando todos los puntos presentan estado fresco y
+  la misma configuración, arranca el límite de tiempo, cinco minutos por defecto.
+- Rojo puede controlar el sector abierto. Azul puede neutralizarlo y tomarlo.
+  Al recibir la captura azul, el árbitro cierra ese sector y habilita el siguiente.
+- Azul gana al completar todos los sectores dentro del plazo. Rojo gana si se
+  agota el tiempo antes de que el árbitro reciba la última captura.
+- La pérdida de estado fresco o un cambio de revisión pausa el reloj y bloquea
+  la captura. El avance confirmado se conserva al restablecer el enlace.
+
+La puntuación de la colina y el avance de Rush viven en la RAM del primer nodo.
+Si ese maletín se reinicia durante una ronda, reinicia la sesión de todos los
+puntos antes de seguir. La pantalla y las luces muestran el equipo ganador y
+se cierran las capturas hasta preparar otra ronda.
 
 ### `DATA_DOWNLOAD` (`DATA`, valor 5)
 
@@ -128,10 +142,9 @@ Estados posibles:
 
 - la seleccion de objetivo a deshabilitar en `ESCALATION` es simple y determinista; hoy usa el primer rival elegible en `active_node_ids`
 - `WARNING_DISABLE` es un overlay derivado para UI; el estado persistente por objetivo hoy solo guarda `ACTIVE` o `DISABLED`
-- aun no existe payload dedicado para sincronizar por radio superioridad, warning o deshabilitacion
+- en Escalada, cada nodo deriva superioridad, aviso y deshabilitación
 - los tickets globales siguen siendo una derivacion local y aun no tienen sincronizacion temporal fuerte comun
 - el organizador futuro podra fijar modo, nodos activos y revision de configuracion
-- `KOTH` y `RUSH` estan preparados en arquitectura, no cerrados en gameplay final
 
 En DATA, la configuracion local tambien conserva nombres operativos USA/ESP de
 hasta 16 caracteres (USOCOM/MOE por defecto). La app puede preparar un ejercito

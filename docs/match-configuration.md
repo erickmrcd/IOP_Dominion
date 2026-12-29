@@ -4,8 +4,9 @@ En `CONQ`, configurar un nodo activo selecciona el maletin local. Para una
 partida individual, se pueden guardar 50 tickets por bando y un descuento
 de 1 cada 18 s desde el servicio Bluetooth.
 
-El modo `RELE` (valor 6) requiere IDs 1 y 2. El operador comparte la misma
-partida mediante [el configurador](conquista-encadenada.md#preparar-ambos-maletines).
+El modo `RELE` (valor 6) requiere IDs 1 y 2. El operador carga la misma
+partida desde el instalador Windows o mediante el configurador Bluetooth.
+Consulta [la preparación de ambos maletines](conquista-encadenada.md#preparar-ambos-maletines).
 El intervalo parte de 18 s. La partida, dueno, puntos y relevos se guardan en
 un registro NVS versionado independiente de los parametros de los demas modos.
 
@@ -24,8 +25,8 @@ Los perfiles normales conservan la prioridad del modo NVS.
 
 En `field_dominion`, la HAL lee antes del bring-up el namespace NVS `iop-device`
 (`schema=1`, `node_id`, `points`, todos u8). El instalador lo genera y sustituye
-la particion NVS completa tras confirmacion. Configura ID, total y defaults de
-Dominio con tickets; no recupera ajustes del dispositivo anterior. La identidad
+la partición NVS completa tras confirmación. Configura identidad y el perfil
+de juego seleccionado. La identidad
 queda separada del documento de juego y no cambia al guardar desde Android.
 Una provision invalida bloquea juego y TX. Los perfiles legacy conservan la
 identidad compilada y la prioridad de sus ajustes NVS. Ver [instalador](windows-flasher.md).
@@ -47,6 +48,7 @@ mismo total en todas las unidades; no existe copia automatica por LoRa.
 - `disable_warning_ms`
 - tickets iniciales
 - drenado por superioridad
+- `hill_hold_ms` y `rush_duration_ms`
 - configuracion local de tokens
 - `config_revision`
 - flags de seleccion local y lock de config
@@ -71,6 +73,8 @@ Los defaults salen de `include/config/node_config.h`:
 - nodos activos por defecto: `3`
 - tickets iniciales de equipo: `100`
 - drenado por superioridad: `1` cada `5000 ms`
+- objetivo de Rey de la colina: `60000 ms`
+- límite de ataque de Rush: `300000 ms`
 
 Notas:
 
@@ -78,6 +82,9 @@ Notas:
 - `superiority_hold_ms` gobierna el tiempo sostenido necesario antes de deshabilitar un objetivo rival en mapas grandes
 - `disable_warning_ms` permite exponer un aviso previo de deshabilitacion sin cambiar aun el estado persistente del objetivo
 - los tickets siguen aplicando solo a `CONQUEST_SUPERIORITY`
+- Los documentos NVS y clientes Bluetooth anteriores pueden omitir
+  `hill_hold_ms` y `rush_duration_ms`. Se conservan los valores existentes o
+  se usan los predeterminados en una instalación anterior al cambio.
 
 ## Configuracion de la mision del maletin
 
@@ -104,6 +111,11 @@ ver [scripted-mission.md](scripted-mission.md).
   y la conserva en NVS; el selector fisico modifica solo RAM (`persisted=false`)
 - esa revision se anuncia por radio
 - si otro nodo reachable anuncia revision o modo distinto, el sistema marca mismatch de configuracion
+
+En Rey de la colina y Rush, **Reiniciar sesión** por Bluetooth conserva los
+ajustes e incrementa la revisión persistida. En una partida de varios nodos,
+repite la acción en todos partiendo de la misma revisión. El primer punto
+arbitra y el progreso solo se acepta cuando coinciden modo, total y revisión.
 
 ## Sin nodo organizador
 

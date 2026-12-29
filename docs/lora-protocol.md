@@ -1,6 +1,6 @@
 # LoRa Protocol
 
-## Diagnostico de campo sin cambio de payload
+## Diagnóstico de campo
 
 `field_dominion` conserva version 1 y `StatePacket` de 27 bytes. Sus lineas
 Serial `[FIELD]` publican recepcion por ID, RSSI/SNR, edad, conectividad y
@@ -25,7 +25,9 @@ por LoRa. Ajustar cada nodo y comprobar coherencia en radio real; igualdad de
 revision por si sola no verifica igualdad de todos los parametros.
 
 - cada nodo publica solo su estado local
-- el estado global de partida se deriva localmente a partir de snapshots replicados
+- Escalada y Dominio derivan localmente sus resultados de los snapshots
+- En Rey de la colina y Rush, el primer punto activo arbitra el progreso y
+  el resultado, y lo replica a los demás puntos con `MODE_PROGRESS`
 - LoRa no gobierna la maquina de estados local
 
 ## Capas
@@ -56,6 +58,7 @@ revision por si sola no verifica igualdad de todos los parametros.
 - `OBJECTIVE_WARNING`
 - `OBJECTIVE_DISABLED`
 - `MATCH_WON`
+- `MODE_PROGRESS`
 
 ## Payload base
 
@@ -131,7 +134,9 @@ Cada nodo guarda por remoto:
 - checksum XOR simple
 - tipo de mensaje conocido
 - `game_mode` conocido
-- orden por `logical_tick`, con desempate por `sequence`
+- Los snapshots se ordenan por `logical_tick`, con desempate por `sequence`
+  modular. Un nodo que vuelve tras pasar a `Offline` puede anunciar su nuevo
+  tick tras reiniciar.
 
 ## Uso actual de configuracion por radio
 
@@ -139,11 +144,27 @@ Cada nodo guarda por remoto:
 - hoy no existe adopcion obligatoria automatica de esa configuracion
 - el sistema detecta mismatch, pero no entra en consenso fuerte
 
-## Reserva para eventos globales derivados
+## Progreso de Rey de la colina y Rush
 
-- `SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`, `OBJECTIVE_DISABLED` y `MATCH_WON` quedan reservados en el enum de protocolo
-- el `StatePacket` actual sigue midiendo `27 bytes` y no lleva aun payload dedicado para disponibilidad de objetivos ni estado global derivado
-- el firmware actual no emite esos mensajes; `ESCALATION` sigue derivando superioridad, warning, deshabilitacion y victoria localmente a partir de snapshots
+`MODE_PROGRESS` tiene tipo 21 y conserva el paquete de 27 bytes y su
+cabecera. Lo emite el primer punto activo junto al heartbeat y al cambiar
+fase, sector o ganador. Los receptores lo guardan aparte de los snapshots.
+Sirve para el marcador y el bloqueo de captura y no refresca el estado físico
+de su emisor. Los participantes de ambos modos deben ejecutar firmware 1.5 o
+posterior. El resto de modos conserva su formato y su contrato con organización.
+
+| Campos | Rey de la colina | Rush |
+| --- | --- | --- |
+| `owner_state` | Ganador (0 pendiente, 1 azul, 2 rojo) | Ganador (mismos valores) |
+| `control_state` | 1 si la colina está puntuando | 1 si la partida está en marcha |
+| `logical_tick` | Milisegundos acumulados por azul | Milisegundos restantes |
+| `token_count`, `capture_progress`, `active_team` | Bits 0–15, 16–23 y 24–31 del tiempo rojo, en ms | Mismo empaquetado para la cantidad de sectores tomados |
+
+Se comprueban origen, rol, modo, total, revisión, checksum y rangos. Secuencia
+y tiempo de actividad permiten descartar repeticiones de informes frescos.
+El informe deja de habilitar captura si supera el umbral `Stale`. Los eventos
+`SUPERIORITY_STARTED`, `SUPERIORITY_LOST`, `OBJECTIVE_WARNING`,
+`OBJECTIVE_DISABLED` y `MATCH_WON` permanecen reservados.
 
 ## Mision local `DATA_DOWNLOAD`
 

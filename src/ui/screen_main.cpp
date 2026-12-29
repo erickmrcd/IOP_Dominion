@@ -23,6 +23,14 @@ void renderMainScreen(U8X8& display, const LocalNodeStatus& status,
     const char* superiority_label = superiorityShortName(global_match_state.superiority);
     snprintf(line2, sizeof(line2), "%-4s S:%s H%03lu", gameModeShortName(match_config.game_mode),
              superiority_label, static_cast<unsigned long>(hold_seconds));
+  } else if (match_config.game_mode == GameModeType::KING_OF_THE_HILL) {
+    snprintf(line2, sizeof(line2), "AZ%05lu RJ%05lu",
+             static_cast<unsigned long>(global_match_state.progress.blue_hold_ms / 1000UL),
+             static_cast<unsigned long>(global_match_state.progress.red_hold_ms / 1000UL));
+  } else if (match_config.game_mode == GameModeType::RUSH_OR_SECTOR) {
+    snprintf(line2, sizeof(line2), "RUSH %u/%u %05lus",
+             global_match_state.progress.rush_sectors_taken, match_config.active_node_count,
+             static_cast<unsigned long>((global_match_state.progress.rush_remaining_ms + 999UL) / 1000UL));
   } else {
     snprintf(line2, sizeof(line2), "%-4s A%u S:%s", gameModeShortName(match_config.game_mode),
              match_config.active_node_count, superiorityShortName(global_match_state.superiority));

@@ -14,7 +14,7 @@ import webbrowser
 
 from desktop_updates import RELEASES_URL, VERSION, check_for_release, stage_release
 from game_profiles import (MODE_DESCRIPTIONS, MODE_NAMES, POINT_IDS, data_home,
-                           preset, read_profile, write_profile)
+                           preset, read_profile, relay_plan, write_profile)
 from profile_editor import ProfileEditor
 
 
@@ -96,6 +96,7 @@ class Desktop:
         self.page = -1
         self.flash_state = "ready"
         self.flash_node = None
+        self.relay_session = None
         self.flash_detail = tk.StringVar()
         self.review_target = tk.StringVar()
         self.release = None
@@ -230,6 +231,8 @@ class Desktop:
         selector.bind("<<ComboboxSelected>>", lambda _: self.select_profile(choices[selector.get()]))
         label(parent, MODE_DESCRIPTIONS[self.profile["mode"]], fg=MUTED, wraplength=370).pack(anchor="w")
         button(parent, "Gestionar modalidades", lambda: self.show_page(1)).pack(anchor="w", pady=(14, 0))
+        if self.profile["mode"] == 6:
+            button(parent, "Generar otra partida de relevo", self.new_relay_session).pack(anchor="w", pady=(8, 0))
         self.wizard_footer(parent, "Continuar", lambda: self.change_step(1))
 
     def choose_port(self, parent):
@@ -290,6 +293,9 @@ class Desktop:
         elif self.profile["mode"] == 5:
             explanation = "Selecciona un bando e inicia una descarga de prueba con las coordenadas y la clave del perfil."
             action = ("Volver a modalidades", lambda: self.show_page(1))
+        elif self.profile["mode"] == 6:
+            explanation = "Comprueba los IDs 1 y 2 y los contadores iniciales de ambos equipos en cada pantalla."
+            action = ("Volver a modalidades", lambda: self.show_page(1))
         elif count > 1:
             explanation = "Enciende los nodos y verifica la recepción LoRa en ambos sentidos con el monitor o en sus LCD."
             action = ("Abrir monitor LoRa", lambda: self.show_page(2))
@@ -301,6 +307,7 @@ class Desktop:
 
     def draw_plan(self, parent):
         count = self.profile["points"]
+        mode = self.profile["mode"]
         label(parent, "Plan de despliegue", bg=NAV, fg=PAPER, size=13, bold=True).pack(anchor="w")
         label(parent, self.profile["name"], bg=NAV, fg="#B3CBCB", wraplength=205).pack(anchor="w", pady=(4, 0))
         canvas = tk.Canvas(parent, width=210, height=155, bg=NAV, highlightthickness=0)
@@ -308,8 +315,10 @@ class Desktop:
         sites = ((104, 78), (104, 25), (167, 47), (167, 109), (104, 131), (41, 109), (41, 47))
         if count == 2:
             sites = ((51, 78), (156, 78))
-        for x, y in sites[1:count]:
-            canvas.create_line(*sites[0], x, y, fill="#628784", dash=(3, 5), width=2)
+        if mode not in (5, 6):
+            origins = sites if mode == 4 else (sites[0],) * count
+            for origin, target in zip(origins, sites[1:count]):
+                canvas.create_line(*origin, *target, fill="#628784", dash=(3, 5), width=2)
         for node, (x, y) in zip(POINT_IDS[:count], sites):
             verified = node in self.completed
             canvas.create_oval(x-18, y-18, x+18, y+18, outline=MINT if verified else "#7FA4A1",
@@ -317,9 +326,15 @@ class Desktop:
             canvas.create_text(x, y, text=str(node), fill=NAV if verified else PAPER, font=(FONT, 11, "bold"))
         label(parent, f"{len(self.completed)} de {count} cargas verificadas", bg=NAV, fg=MINT,
               bold=True, wraplength=205).pack(anchor="w")
-        mode = self.profile["mode"]
-        hint = "Descarga local en cada equipo." if mode == 5 else (
-            "ID 4 reservado al organizador." if count > 3 else "Los enlaces se comprueban en el monitor LoRa.")
+        hints = {
+            3: f"Colina: nodo {POINT_IDS[0]}.",
+            4: "Orden de sectores: " + " → ".join(map(str, POINT_IDS[:count])),
+            5: "Descarga local en cada equipo.",
+            6: (f"Partida compartida {self.relay_session['match_id']}." if self.relay_session
+                else "Los dos maletines recibirán la misma partida."),
+        }
+        hint = hints.get(mode, "ID 4 reservado al organizador." if count > 3
+                         else "Los enlaces se comprueban en el monitor LoRa.")
         label(parent, hint, bg=NAV, fg="#B3CBCB", wraplength=205).pack(anchor="w", pady=(8, 0))
 
     def profile_choices(self):
@@ -330,6 +345,7 @@ class Desktop:
         if key != self.profile_key:
             self.profile_key = key
             self.completed.clear()
+            self.relay_session = None
             self.node.set("1")
             self.flash_state = "ready"
             self.step = 0
@@ -412,14 +428,34 @@ class Desktop:
                                       f"Se restablecerán los ajustes del nodo {node} en {port}. "
                                       "¿Quieres cargar el perfil seleccionado?", parent=self.root):
             return
+        if self.profile["mode"] == 6 and self.relay_session is None:
+            try:
+                self.relay_session = relay_plan(self.home, self.profile, create=True)
+            except (OSError, ValueError) as error:
+                messagebox.showerror("No se pudo preparar la partida", str(error), parent=self.root)
+                return
         self.flash_node = node
         self.flash_state = "writing"
         self.completed.discard(node)
         self.records.clear()
         self.flash_detail.set("Preparando la imagen y la configuración del nodo…")
         self.append(f"\n--- {self.profile['name']} / Nodo {node} / {port} ---\n")
-        self.field.flash(port, node, self.profile)
+        self.field.flash(port, node, self.profile, self.relay_session)
         self.show_page(0)
+
+    def new_relay_session(self):
+        if not messagebox.askokcancel("Nueva partida de relevo",
+                                      "Genera una partida nueva y carga el mismo perfil en ambos maletines.",
+                                      parent=self.root):
+            return
+        try:
+            self.relay_session = relay_plan(self.home, self.profile, create=True, replace=True)
+        except (OSError, ValueError) as error:
+            messagebox.showerror("No se pudo preparar la partida", str(error), parent=self.root)
+            return
+        self.completed.clear()
+        self.node.set("1")
+        self.change_step(0)
 
     def read_library(self):
         try:
@@ -514,6 +550,7 @@ class Desktop:
         self.profiles[target] = profile
         if self.profile_key == target:
             self.completed.clear()
+            self.relay_session = None
             self.flash_state = "ready"
             self.node.set("1")
             self.step = 0
@@ -623,7 +660,9 @@ class Desktop:
         fresh = {key: item for key, item in self.records.items() if now - item["time"] <= 6}
         full = self.link_check(fresh, profile["points"], now, profile["mode"])
         count = len(self.field.monitors)
-        if full:
+        if profile["mode"] == 6:
+            status = "Los jugadores intercambian los relevos entre los dos maletines."
+        elif full:
             status = "Recepción reciente en todos los sentidos esperados."
         elif profile["points"] == 1:
             status = "El perfil seleccionado tiene un único nodo."

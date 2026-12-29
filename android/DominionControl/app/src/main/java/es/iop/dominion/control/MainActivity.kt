@@ -258,7 +258,7 @@ class MainActivity : Activity() {
         mode = Spinner(this)
         mode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Protocol.modes)
         form.addView(mode, LinearLayout.LayoutParams(-1, dp(56)))
-        form.addView(text("Guionizada es el modo principal. KOTH y Rush tienen reglas parciales y se muestran como experimentales.", 13f))
+        form.addView(text("Usa el mismo perfil en todos los puntos de los modos de radio. Rey de la colina y Rush requieren firmware 1.5 o posterior.", 13f))
         mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -302,6 +302,12 @@ class MainActivity : Activity() {
             "superiority_ms" to "Superioridad sostenida (segundos)", "warning_ms" to "Aviso previo (segundos; permite 0)",
             "drain_ms" to "Intervalo de drenado (segundos)")
         for ((key, label) in timeFields) fields[key] = input(territorial, label, decimal = true)
+        val hillOptions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rushOptions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        territorial.addView(hillOptions)
+        territorial.addView(rushOptions)
+        fields["hill_hold_ms"] = input(hillOptions, "Tiempo de control para ganar (segundos)", decimal = true)
+        fields["rush_duration_ms"] = input(rushOptions, "Tiempo límite de Rush (segundos)", decimal = true)
         newPin = input(form, "Nuevo código de administración (vacío = conservar)", password = true, limit = 16)
         feedbackText = text("")
         content.addView(feedbackText)
@@ -332,6 +338,8 @@ class MainActivity : Activity() {
         val selected = (mode.selectedItem as Mode).id
         missionBox.visibility = if (selected == 5) View.VISIBLE else View.GONE
         territorial.visibility = if (selected == 5 || selected == 6) View.GONE else View.VISIBLE
+        fields["hill_hold_ms"]?.let { (it.parent as View).visibility = if (selected == 3) View.VISIBLE else View.GONE }
+        fields["rush_duration_ms"]?.let { (it.parent as View).visibility = if (selected == 4) View.VISIBLE else View.GONE }
         relayHint.visibility = if (selected == 6) View.VISIBLE else View.GONE
         updateMissionActions()
     }
@@ -505,9 +513,9 @@ class MainActivity : Activity() {
 
     private fun renderTelemetry(reply: JSONObject) {
         val status = reply.getJSONObject("status")
-        val sample = Protocol.telemetry(status,
-            reply.optJSONObject("config")?.optJSONObject("mission")?.optJSONArray("points"))
         actualMode = status.optInt("mode", reply.optJSONObject("config")?.optInt("mode", actualMode) ?: actualMode)
+        val sample = if (actualMode == 5) Protocol.telemetry(status,
+            reply.optJSONObject("config")?.optJSONObject("mission")?.optJSONArray("points")) else emptyList()
         downloading = sample.any { it.state == 1 }
         val selected = status.optString("army", "USA")
         val armyName = status.optString("army_name", selected)
@@ -528,6 +536,17 @@ class MainActivity : Activity() {
                     rows += "Victoria de ${if (status.optString("conquest_winner") == "BLUE") "azul" else "rojo"}"
                 if (status.optBoolean("conquest_storage_error")) rows += "Progreso pausado por fallo al guardar"
             }
+        }
+        if (actualMode == 3 && status.has("blue_hold_ms"))
+            rows += "Colina · azul ${status.optLong("blue_hold_ms") / 1000} s · rojo ${status.optLong("red_hold_ms") / 1000} s"
+        if (actualMode == 4 && status.has("rush_remaining_ms")) {
+            rows += "Rush · sectores tomados ${status.optInt("rush_sectors_taken")} · quedan ${(status.optLong("rush_remaining_ms") + 999) / 1000} s"
+            if (!status.optBoolean("mode_running") && status.optString("winner") == "NONE")
+                rows += "Partida en pausa · comprobando nodos"
+        }
+        when (status.optString("winner")) {
+            "BLUE" -> rows += "Victoria de azul"
+            "RED" -> rows += "Victoria de rojo"
         }
         rows += "LoRa: ${if (status.getBoolean("radio_ready")) "disponible" else "no disponible"} · LCD: ${if (status.optBoolean("display_ready")) "disponible" else "no disponible"}"
         if (status.has("sample_ms")) rows += "Tiempo encendido: ${status.getLong("sample_ms") / 1000} s"
@@ -563,7 +582,10 @@ class MainActivity : Activity() {
             mode.setSelection(Protocol.modes.indexOfFirst { it.id == config.getInt("mode") })
             for ((key, view) in fields) {
                 if (key == "duration_ms") continue
-                view.setText(if (key.endsWith("_ms")) Protocol.millisToSeconds(config.getLong(key)) else config.getInt(key).toString())
+                val timedDefault = Protocol.timedModeFields[key]
+                view.setText(if (timedDefault != null) Protocol.millisToSeconds(config.optLong(key, timedDefault))
+                    else if (key.endsWith("_ms")) Protocol.millisToSeconds(config.getLong(key))
+                    else config.getInt(key).toString())
             }
             val mission = config.getJSONObject("mission")
             fields.getValue("duration_ms").setText(Protocol.millisToSeconds(mission.getLong("duration_ms")))
@@ -584,9 +606,14 @@ class MainActivity : Activity() {
 
     private fun collectConfig(): JSONObject {
         val config = JSONObject(latestConfig?.toString() ?: throw IllegalArgumentException("Lee primero la configuración"))
-        config.put("mode", (mode.selectedItem as Mode).id)
+        val selected = (mode.selectedItem as Mode).id
+        require(selected !in listOf(3, 4) || config.has("hill_hold_ms") && config.has("rush_duration_ms")) {
+            "Actualiza el maletín a firmware 1.5 o posterior para jugar este modo."
+        }
+        config.put("mode", selected)
         for ((key, view) in fields) {
             if (key == "duration_ms") continue
+            if (key in Protocol.timedModeFields && !config.has(key)) continue
             val value = view.text.toString()
             config.put(key, if (key.endsWith("_ms")) {
                 if (key == "warning_ms" && value.trim().toBigDecimalOrNull()?.compareTo(java.math.BigDecimal.ZERO) == 0) 0L

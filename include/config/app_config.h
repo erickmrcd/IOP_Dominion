@@ -4,7 +4,7 @@
 
 namespace iop::config::app {
 
-constexpr char kFirmwareBuild[] = "1.4.2";
+constexpr char kFirmwareBuild[] = "1.5.0";
 
 constexpr uint32_t kSerialBaudRate = 115200;
 constexpr uint32_t kBootSplashMs = 1200;

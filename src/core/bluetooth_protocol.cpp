@@ -42,6 +42,10 @@ bool readSettings(JsonObjectConst object, const RuntimeSettings& current, Runtim
       !readNumber(object, "superiority_ms", 100, 86400000, candidate.superiority_hold_ms) ||
       !readNumber(object, "warning_ms", 0, candidate.superiority_hold_ms, candidate.disable_warning_ms) ||
       !readNumber(object, "drain_ms", 100, 86400000, candidate.drain_interval_ms)) return false;
+  if ((object.containsKey("hill_hold_ms") &&
+       !readNumber(object, "hill_hold_ms", 100, 86400000, candidate.hill_hold_ms)) ||
+      (object.containsKey("rush_duration_ms") &&
+       !readNumber(object, "rush_duration_ms", 100, 86400000, candidate.rush_duration_ms))) return false;
   if (!readNumber(object, "tokens", 1, UINT16_MAX, value)) return false;
   candidate.local.total_tokens = value;
   if (!readNumber(object, "tickets", 1, UINT16_MAX, value)) return false;
@@ -99,6 +103,8 @@ void writeSettings(JsonObject object, const RuntimeSettings& settings, bool incl
   object["tickets"] = settings.team_tickets;
   object["drain_step"] = settings.drain_step;
   object["drain_ms"] = settings.drain_interval_ms;
+  object["hill_hold_ms"] = settings.hill_hold_ms;
+  object["rush_duration_ms"] = settings.rush_duration_ms;
   if (include_pin) object["admin_pin"] = settings.admin_pin;
   JsonObject mission = object.createNestedObject("mission");
   mission["duration_ms"] = settings.mission.download_duration_ms;
@@ -229,9 +235,7 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
     document["node_id"] = snapshot->node_id;
     document["revision"] = snapshot->revision;
     document["persisted"] = snapshot->persisted;
-    JsonArray experimental = document.createNestedArray("experimental_modes");
-    experimental.add(3);
-    experimental.add(4);
+    document.createNestedArray("experimental_modes");
     JsonObject status = document.createNestedObject("status");
     status["sample_ms"] = snapshot->now_ms;
     status["mode"] = static_cast<uint8_t>(snapshot->mode);
@@ -240,6 +244,21 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
     status["radio_ready"] = snapshot->radio_ready;
     status["locked"] = snapshot->locked;
     status["capture_state"] = controlStateShortName(snapshot->capture_state);
+    if (snapshot->territorial) {
+      const auto& match = *snapshot->territorial;
+      status["winner"] = teamLongName(match.winner);
+      status["capture_enabled"] = match.local_node_capturable;
+      if (gameModeUsesMatchProgress(match.game_mode)) {
+        status["mode_running"] = match.progress.running;
+        if (match.game_mode == GameModeType::KING_OF_THE_HILL) {
+          status["blue_hold_ms"] = match.progress.blue_hold_ms;
+          status["red_hold_ms"] = match.progress.red_hold_ms;
+        } else {
+          status["rush_remaining_ms"] = match.progress.rush_remaining_ms;
+          status["rush_sectors_taken"] = match.progress.rush_sectors_taken;
+        }
+      }
+    }
     if (snapshot->conquest) {
       const auto& conquest = *snapshot->conquest;
       status["conquest_match"] = conquest.config().match_id;

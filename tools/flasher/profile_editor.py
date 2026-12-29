@@ -75,8 +75,9 @@ class ProfileEditor:
                                  values=list(MODE_NAMES.values()), textvariable=self.mode)
         templates.grid(row=1, column=0, sticky="w", pady=4)
         templates.bind("<<ComboboxSelected>>", self.change_mode)
-        ttk.Combobox(selectors, state="readonly", width=8, values=list(range(1, len(POINT_IDS) + 1)),
-                     textvariable=self.nodes).grid(row=1, column=1, sticky="w", padx=12)
+        self.node_picker = ttk.Combobox(selectors, width=8, values=list(range(1, len(POINT_IDS) + 1)),
+                                        textvariable=self.nodes)
+        self.node_picker.grid(row=1, column=1, sticky="w", padx=12)
         self.rules = tk.Frame(body, bg="white")
         self.rules.pack(fill="x", pady=(5, 0))
         self.build_rules()
@@ -101,6 +102,7 @@ class ProfileEditor:
         self.fields.clear()
         self.locations.clear()
         mode, values = self.profile["mode"], self.profile["rules"]
+        self.node_picker.configure(state="disabled" if mode == 6 else "readonly")
         self.caption(self.rules, MODE_DESCRIPTIONS[mode], bold=False, wraplength=590).pack(anchor="w", pady=(0, 8))
         grid = tk.Frame(self.rules, bg="white")
         grid.pack(fill="x")

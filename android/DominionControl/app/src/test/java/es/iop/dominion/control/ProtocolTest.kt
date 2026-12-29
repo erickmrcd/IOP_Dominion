@@ -129,10 +129,17 @@ class ProtocolTest {
         assertEquals("Oficina", Protocol.telemetry(status, points)[0].location)
     }
 
-    @Test fun partialModesRemainExplicitlyExperimental() {
-        assertFalse(Protocol.modes.first { it.id == 3 }.ready)
-        assertFalse(Protocol.modes.first { it.id == 4 }.ready)
-        assertTrue(Protocol.modes.first { it.id == 1 }.ready)
+    @Test fun hillAndRushExposeTheirTimingRulesAndAcceptLegacySettings() {
+        assertEquals((1..6).toSet(), Protocol.modes.map { it.id }.toSet())
+        assertTrue(Protocol.modes.all { it.ready })
+        val value = config().put("mode", 3)
+        Protocol.validateConfig(value)
+        value.put("hill_hold_ms", 45125).put("rush_duration_ms", 240000)
+        Protocol.validateConfig(value)
+        value.put("hill_hold_ms", "45000")
+        assertThrows(IllegalArgumentException::class.java) { Protocol.validateConfig(value) }
+        value.put("hill_hold_ms", 45000).put("rush_duration_ms", 99)
+        assertThrows(IllegalArgumentException::class.java) { Protocol.validateConfig(value) }
     }
 
     @Test fun framedResponsesAreReadOneAtATimeWithCrLfAndBlankLines() {

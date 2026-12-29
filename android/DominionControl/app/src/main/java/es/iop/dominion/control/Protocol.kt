@@ -17,9 +17,11 @@ object Protocol {
         Mode(1, "Escalation", true),
         Mode(2, "Conquest · superioridad", true),
         Mode(6, "Conquista encadenada · dos maletines", true),
-        Mode(3, "King of the Hill · experimental", false),
-        Mode(4, "Rush / sectores · experimental", false)
+        Mode(3, "Rey de la colina", true),
+        Mode(4, "Rush por sectores", true)
     )
+
+    val timedModeFields = mapOf("hill_hold_ms" to 60000L, "rush_duration_ms" to 300000L)
 
     fun secondsToMillis(text: String): Long {
         val value = text.trim().replace(',', '.').toBigDecimalOrNull()
@@ -39,6 +41,11 @@ object Protocol {
         require(config.getInt("small_map") in 1..8) { "Umbral de mapa: de 1 a 8" }
         for (key in listOf("capture_ms", "neutralize_ms", "token_ms", "superiority_ms", "drain_ms"))
             require(config.getLong(key) in 100..86400000) { "Tiempo fuera de rango: $key" }
+        for ((key, defaultValue) in timedModeFields)
+            require(config.optLong(key, defaultValue) in 100..86400000 &&
+                    (!config.has(key) || config.opt(key) is Int || config.opt(key) is Long)) {
+                "Tiempo fuera de rango: $key"
+            }
         require(config.getLong("warning_ms") in 0..config.getLong("superiority_ms")) {
             "El aviso no puede superar el tiempo de superioridad"
         }

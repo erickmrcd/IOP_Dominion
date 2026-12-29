@@ -17,7 +17,8 @@ class GameLogic {
   void begin(uint32_t now_ms);
   void begin(uint32_t now_ms, const LocalGameParameters& parameters, Team owner = Team::None,
              CaptureControls controls = CaptureControls::Exclusive);
-  bool update(uint32_t now_ms, const ButtonSnapshot& buttons, uint16_t token_floor = 0);
+  bool update(uint32_t now_ms, const ButtonSnapshot& buttons, uint16_t token_floor = 0,
+              bool capture_enabled = true);
   bool setSubsystemHealth(bool display_ready, bool lora_ready, bool degraded_mode,
                           uint32_t now_ms);
   bool setSelfTestActive(bool active, uint32_t now_ms);
@@ -43,6 +44,7 @@ class GameLogic {
   TokenSystem token_system_;
   LocalNodeStatus local_status_;
   bool broadcast_pending_ = false;
+  bool capture_wait_release_ = false;
   SystemEvent last_event_;
 };
 

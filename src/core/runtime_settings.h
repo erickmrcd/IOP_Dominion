@@ -18,6 +18,8 @@ struct RuntimeSettings {
   uint16_t team_tickets = 100;
   uint8_t drain_step = 1;
   uint32_t drain_interval_ms = 5000;
+  uint32_t hill_hold_ms = config::game::kDefaultHillHoldMs;
+  uint32_t rush_duration_ms = config::game::kDefaultRushDurationMs;
   LocalGameParameters local{};
   DownloadMissionConfig mission{};
   char admin_pin[kAdminPinLength + 1]{};

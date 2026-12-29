@@ -81,6 +81,11 @@ void GameModeEngine::resetDerivedState(const MatchConfig& match_config, const ui
     global_state_.blue_tickets_remaining = match_config.current_blue_tickets;
     global_state_.red_tickets_remaining = match_config.current_red_tickets;
   }
+  if (match_config.game_mode == GameModeType::RUSH_OR_SECTOR) {
+    global_state_.progress.rush_remaining_ms = match_config.rush_duration_ms;
+    global_state_.local_node_capturable = false;
+  }
+  last_progress_tick_ms_ = now_ms;
 
   resetEscalationTracking(now_ms);
   last_drain_tick_ms_ = now_ms;
@@ -94,7 +99,9 @@ bool GameModeEngine::matchConfigChanged(const MatchConfig& match_config) const {
       current_config_.local_node_id != match_config.local_node_id ||
       current_config_.small_map_threshold != match_config.small_map_threshold ||
       current_config_.superiority_hold_ms != match_config.superiority_hold_ms ||
-      current_config_.disable_warning_ms != match_config.disable_warning_ms) {
+      current_config_.disable_warning_ms != match_config.disable_warning_ms ||
+      current_config_.hill_hold_ms != match_config.hill_hold_ms ||
+      current_config_.rush_duration_ms != match_config.rush_duration_ms) {
     return true;
   }
 
@@ -373,9 +380,75 @@ void GameModeEngine::applyEscalationMode(const MatchConfig& match_config, const 
   }
 }
 
+void GameModeEngine::applyTimedMode(const MatchConfig& match_config, const LocalNodeStatus& local_status,
+                                    const Team* observed_owners, const MatchProgress* remote_progress,
+                                    GlobalMatchState& next_state, const uint32_t now_ms) {
+  const bool hill = match_config.game_mode == GameModeType::KING_OF_THE_HILL;
+  const uint8_t authority = match_config.active_node_ids[0];
+  const bool local_authority = local_status.node_id == authority;
+  const Team hill_owner = hill ? observed_owners[remoteIndexFromNodeId(authority)] : Team::None;
+  const uint32_t elapsed = now_ms - last_progress_tick_ms_;
+  last_progress_tick_ms_ = now_ms;
+  auto progress = global_state_.progress;
+
+  if (!local_authority) {
+    if (remote_progress) progress = *remote_progress;
+    else progress.running = false;
+  } else if (progress.winner == Team::None && hill) {
+    if (progress.running) {
+      const Team previous_owner = global_state_.superiority_owner;
+      auto& score = previous_owner == Team::Blue ? progress.blue_hold_ms : progress.red_hold_ms;
+      const uint32_t remaining = match_config.hill_hold_ms - score;
+      score += elapsed < remaining ? elapsed : remaining;
+      if (score == match_config.hill_hold_ms) progress.winner = previous_owner;
+    }
+    progress.running = progress.winner == Team::None && hill_owner != Team::None &&
+                       !local_status.self_test_active;
+  } else if (progress.winner == Team::None) {
+    const bool ready = next_state.global_quality == MatchStateQuality::Complete &&
+                       !local_status.self_test_active;
+    if (progress.running && ready) {
+      const uint32_t remaining = progress.rush_remaining_ms;
+      progress.rush_remaining_ms = elapsed < remaining ? remaining - elapsed : 0U;
+      if (progress.rush_remaining_ms == 0U) progress.winner = Team::Red;
+    }
+    if (ready && progress.winner == Team::None) {
+      const uint8_t sector_id = match_config.active_node_ids[progress.rush_sectors_taken];
+      if (observed_owners[remoteIndexFromNodeId(sector_id)] == Team::Blue &&
+          ++progress.rush_sectors_taken == match_config.active_node_count) {
+        progress.winner = Team::Blue;
+      }
+    }
+    progress.running = ready && progress.winner == Team::None;
+  }
+
+  next_state.progress = progress;
+  next_state.winner = progress.winner;
+  if (hill) {
+    next_state.superiority_owner = hill_owner;
+    const bool hill_status_available = local_authority || remote_progress != nullptr;
+    next_state.superiority = superiorityStateFromOwner(
+        hill_owner, hill_status_available ? MatchStateQuality::Complete : MatchStateQuality::Degraded,
+        0, 0);
+    return;
+  }
+
+  next_state.superiority = next_state.degraded ? GlobalSuperiorityState::Degraded
+                                              : GlobalSuperiorityState::None;
+  for (uint8_t index = 0; index < progress.rush_sectors_taken; ++index) {
+    next_state.objective_availability[remoteIndexFromNodeId(match_config.active_node_ids[index])] =
+        ObjectiveAvailability::Disabled;
+  }
+  next_state.disabled_nodes = progress.rush_sectors_taken;
+  next_state.local_node_capturable = progress.running && !next_state.degraded &&
+      progress.rush_sectors_taken < match_config.active_node_count &&
+      match_config.active_node_ids[progress.rush_sectors_taken] == local_status.node_id &&
+      local_status.owner != Team::Blue;
+}
+
 bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStatus& local_status,
                             const RemoteNodeStatus* remote_statuses, const size_t remote_count,
-                            const uint32_t now_ms) {
+                            const uint32_t now_ms, const MatchProgress* remote_progress) {
   const bool config_changed = matchConfigChanged(match_config);
   if (config_changed) {
     resetDerivedState(match_config, now_ms);
@@ -391,8 +464,8 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
   next_state.red_tickets_remaining =
       gameModeUsesTicketDrain(match_config.game_mode) ? global_state_.red_tickets_remaining : 0U;
   next_state.local_node_active = isNodeActiveInMatch(match_config, local_status.node_id);
-  next_state.local_node_capturable = isNodeCapturable(local_status.node_id, match_config, local_status,
-                                                      remote_statuses, remote_count);
+  const auto* local_descriptor = findNodeDescriptor(match_config.topology, local_status.node_id);
+  next_state.local_node_capturable = local_descriptor != nullptr && local_descriptor->capturable;
   next_state.organizer_present = (local_status.role == NodeRole::Organizer);
   next_state.pending_disable_target_node_id = constants::kInvalidNodeId;
   copyObjectiveAvailability(next_state);
@@ -481,27 +554,11 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
         }
         break;
 
-      case GameModeType::KING_OF_THE_HILL: {
-        if (next_state.global_quality != MatchStateQuality::Complete) {
-          next_state.superiority = GlobalSuperiorityState::Degraded;
-        } else {
-          const uint8_t hill_id = match_config.active_node_ids[0];
-          const Team hill_owner = observed_owners[remoteIndexFromNodeId(hill_id)];
-          if (hill_owner == Team::Blue) {
-            next_state.superiority = GlobalSuperiorityState::Blue;
-          } else if (hill_owner == Team::Red) {
-            next_state.superiority = GlobalSuperiorityState::Red;
-          } else {
-            next_state.superiority = GlobalSuperiorityState::None;
-          }
-        }
-        break;
-      }
-
+      case GameModeType::KING_OF_THE_HILL:
       case GameModeType::RUSH_OR_SECTOR:
-        next_state.superiority =
-            next_state.global_quality == MatchStateQuality::Complete ? GlobalSuperiorityState::None
-                                                                     : GlobalSuperiorityState::Degraded;
+        if (match_config.active_node_count != 0U) {
+          applyTimedMode(match_config, local_status, observed_owners, remote_progress, next_state, now_ms);
+        }
         break;
 
       case GameModeType::ESCALATION:
@@ -512,21 +569,22 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
         break;
     }
 
-    applyTicketDrain(match_config, next_state, now_ms);
-
-    if (next_state.blue_tickets_remaining == 0U && next_state.red_tickets_remaining > 0U) {
-      next_state.winner = Team::Red;
-    } else if (next_state.red_tickets_remaining == 0U &&
-               next_state.blue_tickets_remaining > 0U) {
-      next_state.winner = Team::Blue;
-    } else {
-      next_state.winner = Team::None;
+    if (gameModeUsesTicketDrain(match_config.game_mode)) {
+      next_state.winner = global_state_.winner;
+      if (next_state.winner == Team::None) {
+        applyTicketDrain(match_config, next_state, now_ms);
+        if (next_state.blue_tickets_remaining == 0U && next_state.red_tickets_remaining > 0U) {
+          next_state.winner = Team::Red;
+        } else if (next_state.red_tickets_remaining == 0U && next_state.blue_tickets_remaining > 0U) {
+          next_state.winner = Team::Blue;
+        }
+      }
     }
   }
 
-  next_state.local_node_capturable =
-      isNodeCapturable(local_status.node_id, match_config, local_status, remote_statuses,
-                       remote_count);
+  next_state.local_node_capturable = next_state.local_node_capturable &&
+      next_state.winner == Team::None &&
+      objectiveAvailabilityAllowsCapture(objectiveAvailabilityForNode(next_state, local_status.node_id));
 
   bool changed =
       config_changed || next_state.game_mode != global_state_.game_mode ||
@@ -536,6 +594,7 @@ bool GameModeEngine::update(const MatchConfig& match_config, const LocalNodeStat
       next_state.superiority_hold_elapsed_ms != global_state_.superiority_hold_elapsed_ms ||
       next_state.pending_disable_target_node_id != global_state_.pending_disable_target_node_id ||
       next_state.winner != global_state_.winner ||
+      next_state.progress != global_state_.progress ||
       next_state.effective_active_node_count != global_state_.effective_active_node_count ||
       next_state.blue_owned_nodes != global_state_.blue_owned_nodes ||
       next_state.red_owned_nodes != global_state_.red_owned_nodes ||
@@ -597,36 +656,16 @@ Team GameModeEngine::ownerForNode(const uint8_t node_id, const MatchConfig& matc
     return Team::None;
   }
 
+  if (gameModeUsesMatchProgress(match_config.game_mode) &&
+      (remote->role != NodeRole::Point || remote->self_test_active || remote->degraded_mode ||
+       remote->advertised_game_mode != match_config.game_mode ||
+       remote->advertised_active_node_count != match_config.active_node_count ||
+       remote->config_revision != match_config.config_revision)) {
+    connectivity = NodeConnectivityState::Unknown;
+    return Team::None;
+  }
   connectivity = remote->health;
   return remoteNodeIsReachable(remote->health) ? remote->owner : Team::None;
-}
-
-bool GameModeEngine::isNodeCapturable(const uint8_t node_id, const MatchConfig& match_config,
-                                      const LocalNodeStatus& local_status,
-                                      const RemoteNodeStatus* remote_statuses,
-                                      const size_t remote_count) const {
-  const NodeDescriptor* descriptor = findNodeDescriptor(match_config.topology, node_id);
-  if (descriptor == nullptr || !descriptor->enabled_for_mode) {
-    return false;
-  }
-
-  if (match_config.game_mode == GameModeType::ESCALATION &&
-      !objectiveAvailabilityAllowsCapture(
-          objective_availability_by_node_[remoteIndexFromNodeId(node_id)])) {
-    return false;
-  }
-
-  if (match_config.game_mode != GameModeType::RUSH_OR_SECTOR ||
-      descriptor->depends_on_node_id == constants::kInvalidNodeId) {
-    return descriptor->capturable;
-  }
-
-  NodeConnectivityState dependency_connectivity = NodeConnectivityState::Unknown;
-  const Team dependency_owner =
-      ownerForNode(descriptor->depends_on_node_id, match_config, local_status, remote_statuses,
-                   remote_count, dependency_connectivity);
-  return dependency_connectivity == NodeConnectivityState::Fresh &&
-         dependency_owner != Team::None;
 }
 
 bool GameModeEngine::applyTicketDrain(const MatchConfig& match_config, GlobalMatchState& next_state,
@@ -651,30 +690,14 @@ bool GameModeEngine::applyTicketDrain(const MatchConfig& match_config, GlobalMat
     return false;
   }
 
-  bool changed = false;
-  while ((now_ms - last_drain_tick_ms_) >= match_config.superiority_drain_interval_ms) {
-    last_drain_tick_ms_ += match_config.superiority_drain_interval_ms;
-
-    if (next_state.superiority == GlobalSuperiorityState::Blue &&
-        next_state.red_tickets_remaining > 0U) {
-      const uint16_t drain = next_state.red_tickets_remaining >= match_config.superiority_drain_step
-                                 ? match_config.superiority_drain_step
-                                 : next_state.red_tickets_remaining;
-      next_state.red_tickets_remaining =
-          static_cast<uint16_t>(next_state.red_tickets_remaining - drain);
-      changed = true;
-    } else if (next_state.superiority == GlobalSuperiorityState::Red &&
-               next_state.blue_tickets_remaining > 0U) {
-      const uint16_t drain = next_state.blue_tickets_remaining >= match_config.superiority_drain_step
-                                 ? match_config.superiority_drain_step
-                                 : next_state.blue_tickets_remaining;
-      next_state.blue_tickets_remaining =
-          static_cast<uint16_t>(next_state.blue_tickets_remaining - drain);
-      changed = true;
-    }
-  }
-
-  return changed;
+  const uint32_t intervals = (now_ms - last_drain_tick_ms_) / match_config.superiority_drain_interval_ms;
+  last_drain_tick_ms_ += intervals * match_config.superiority_drain_interval_ms;
+  auto& tickets = next_state.superiority == GlobalSuperiorityState::Blue
+                      ? next_state.red_tickets_remaining : next_state.blue_tickets_remaining;
+  const uint64_t drain = static_cast<uint64_t>(intervals) * match_config.superiority_drain_step;
+  const uint16_t previous = tickets;
+  tickets = drain < tickets ? static_cast<uint16_t>(tickets - drain) : 0U;
+  return tickets != previous;
 }
 
 }  // namespace iop

@@ -16,7 +16,7 @@ import time
 from types import SimpleNamespace
 
 from desktop_updates import VERSION
-from game_profiles import POINT_IDS, firmware_settings, preset, validate_profile
+from game_profiles import MODE_NAMES, POINT_IDS, firmware_settings, preset, relay_plan, validate_profile, validate_relay_plan
 
 
 PROFILE = "field_dominion"
@@ -60,7 +60,7 @@ def validate_identity(node_id, point_count):
         raise ValueError("Elige un ID de punto valido para el numero de nodos; ID 4 esta reservado.")
 
 
-def generate_identity(directory, node_id, point_count, profile=None):
+def generate_identity(directory, node_id, point_count, profile=None, relay=None):
     from esp_idf_nvs_partition_gen import nvs_partition_gen
     validate_identity(node_id, point_count)
     directory = directory.resolve()
@@ -77,6 +77,12 @@ def generate_identity(directory, node_id, point_count, profile=None):
         settings.write_bytes(firmware_settings(profile))
         rows.extend([("iop-settings", "namespace", "", ""),
                      ("config", "file", "binary", settings)])
+        if profile["mode"] == 6:
+            validate_relay_plan(relay, profile)
+            rows.extend([("iop-relay", "namespace", "", ""),
+                         ("match_id", "data", "u32", relay["match_id"]),
+                         ("interval_ms", "data", "u32", relay["interval_ms"]),
+                         ("match_key", "data", "hex2bin", relay["match_key"])])
     with source.open("w", encoding="utf-8", newline="") as file:
         csv.writer(file).writerows(rows)
     arguments = SimpleNamespace(input=str(source), output=str(target), size="0x5000",
@@ -181,13 +187,13 @@ class FieldService:
             for item in sorted(list_ports.comports(), key=lambda item: item.device)
         }
 
-    def flash(self, port, node_id, profile):
-        threading.Thread(target=self.worker, args=(port, node_id, profile), daemon=True).start()
+    def flash(self, port, node_id, profile, relay=None):
+        threading.Thread(target=self.worker, args=(port, node_id, profile, relay), daemon=True).start()
 
-    def worker(self, port, node_id, profile):
+    def worker(self, port, node_id, profile, relay):
         try:
             with tempfile.TemporaryDirectory(prefix="IOP-identidad-") as directory:
-                identity = generate_identity(Path(directory), node_id, profile["points"], profile)
+                identity = generate_identity(Path(directory), node_id, profile["points"], profile, relay)
                 arguments = flash_arguments(bundle_dir(), port, identity)
                 descriptor, path = tempfile.mkstemp(prefix="IOP-carga-", suffix=".log")
                 os.close(descriptor)
@@ -266,16 +272,18 @@ def main():
         import esptool
         from serial.tools import list_ports
         manifest = validate_payload(bundle_dir())
-        profiles = {mode: preset(mode) for mode in (2, 1, 5)}
         with tempfile.TemporaryDirectory(prefix="IOP-self-check-") as temporary:
-            for node_id in (1, 2):
-                generate_identity(Path(temporary), node_id, 2, profiles[2])
-            for mode in (1, 5):
-                generate_identity(Path(temporary), 1, profiles[mode]["points"], profiles[mode])
+            directory = Path(temporary)
+            for mode in MODE_NAMES:
+                profile = preset(mode)
+                relay = relay_plan(directory, profile, create=True) if mode == 6 else None
+                generate_identity(directory, 1, profile["points"], profile, relay)
+                if mode in (2, 6):
+                    generate_identity(directory, 2, profile["points"], profile, relay)
         # Listing ports never opens a device or changes its reset lines.
         result = {"profile": manifest["profile"], "images": len(manifest["images"]),
                   "identity_checks": ["1/2", "2/2"], "point_ids": list(POINT_IDS),
-                  "desktop_version": manifest.get("desktop_version", VERSION), "modes": list(profiles),
+                  "desktop_version": manifest.get("desktop_version", VERSION), "modes": list(MODE_NAMES),
                   "esptool": esptool.__version__, "ports": [p.device for p in list_ports.comports()]}
         encoded = json.dumps(result, indent=2)
         if "--report" in sys.argv:

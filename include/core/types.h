@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "config/game_config.h"
 #include "core/constants.h"
 
 namespace iop {
@@ -137,6 +138,8 @@ struct MatchConfig {
   uint16_t current_red_tickets = 0;
   uint8_t superiority_drain_step = 0;
   uint32_t superiority_drain_interval_ms = 0;
+  uint32_t hill_hold_ms = config::game::kDefaultHillHoldMs;
+  uint32_t rush_duration_ms = config::game::kDefaultRushDurationMs;
   uint16_t local_token_count = 0;
   uint32_t local_token_duration_ms = 0;
   uint8_t majority_threshold = 0;
@@ -202,12 +205,29 @@ struct NetworkHealthSummary {
   bool degraded = false;
 };
 
+struct MatchProgress {
+  uint32_t blue_hold_ms = 0;
+  uint32_t red_hold_ms = 0;
+  uint32_t rush_remaining_ms = 0;
+  uint8_t rush_sectors_taken = 0;
+  bool running = false;
+  Team winner = Team::None;
+
+  bool operator!=(const MatchProgress& other) const {
+    return blue_hold_ms != other.blue_hold_ms || red_hold_ms != other.red_hold_ms ||
+           rush_remaining_ms != other.rush_remaining_ms ||
+           rush_sectors_taken != other.rush_sectors_taken ||
+           running != other.running || winner != other.winner;
+  }
+};
+
 struct GlobalMatchState {
   GameModeType game_mode = GameModeType::ESCALATION;
   MatchStateQuality global_quality = MatchStateQuality::Unknown;
   GlobalSuperiorityState superiority = GlobalSuperiorityState::None;
   Team superiority_owner = Team::None;
   Team winner = Team::None;
+  MatchProgress progress{};
   uint32_t superiority_hold_elapsed_ms = 0;
   uint8_t pending_disable_target_node_id = constants::kInvalidNodeId;
   uint8_t active_node_count = 0;
@@ -351,6 +371,10 @@ inline const char* gameModeShortName(const GameModeType mode) {
 
 constexpr bool gameModeUsesTicketDrain(const GameModeType mode) {
   return mode == GameModeType::CONQUEST_SUPERIORITY;
+}
+
+constexpr bool gameModeUsesMatchProgress(const GameModeType mode) {
+  return mode == GameModeType::KING_OF_THE_HILL || mode == GameModeType::RUSH_OR_SECTOR;
 }
 
 inline const char* modeSelectionFieldShortName(const ModeSelectionField field) {

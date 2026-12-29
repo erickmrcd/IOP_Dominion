@@ -16,6 +16,7 @@ import zipfile
 
 from field_flasher import PROFILE, POINT_IDS, SEGMENTS, validate_payload
 from desktop_updates import ARCHIVE, EXECUTABLE, VERSION, version_key
+from game_profiles import MODE_NAMES
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,7 +130,7 @@ def main():
     run(str(executable), "--self-check", "--report", str(report))
     check = json.loads(report.read_text(encoding="utf-8"))
     if (check["profile"] != PROFILE or check["images"] != 4
-            or check["desktop_version"] != args.version or check["modes"] != [2, 1, 5]):
+            or check["desktop_version"] != args.version or check["modes"] != list(MODE_NAMES)):
         raise ValueError("El ejecutable no supera su comprobacion interna.")
     run(str(executable), "--esptool-log", str(WORK / "esptool-image-check.log"),
         "--chip", "esp32", "image_info", str(payload / "firmware.bin"))

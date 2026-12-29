@@ -13,9 +13,11 @@ class GameModeEngine {
   void begin(const MatchConfig& match_config, uint8_t local_node_id, uint32_t now_ms);
   bool setMatchConfig(const MatchConfig& match_config, uint32_t now_ms);
   bool update(const MatchConfig& match_config, const LocalNodeStatus& local_status,
-              const RemoteNodeStatus* remote_statuses, size_t remote_count, uint32_t now_ms);
+              const RemoteNodeStatus* remote_statuses, size_t remote_count, uint32_t now_ms,
+              const MatchProgress* remote_progress = nullptr);
 
   const GlobalMatchState& state() const;
+  void pauseTimedMatch(uint32_t now_ms) { last_progress_tick_ms_ = now_ms; }
 
  private:
   const RemoteNodeStatus* remoteNodeById(const RemoteNodeStatus* remote_statuses, size_t remote_count,
@@ -23,9 +25,9 @@ class GameModeEngine {
   Team ownerForNode(uint8_t node_id, const MatchConfig& match_config, const LocalNodeStatus& local_status,
                     const RemoteNodeStatus* remote_statuses, size_t remote_count,
                     NodeConnectivityState& connectivity) const;
-  bool isNodeCapturable(uint8_t node_id, const MatchConfig& match_config,
-                        const LocalNodeStatus& local_status, const RemoteNodeStatus* remote_statuses,
-                        size_t remote_count) const;
+  void applyTimedMode(const MatchConfig& match_config, const LocalNodeStatus& local_status,
+                      const Team* observed_owners, const MatchProgress* remote_progress,
+                      GlobalMatchState& next_state, uint32_t now_ms);
   void resetDerivedState(const MatchConfig& match_config, uint32_t now_ms);
   bool matchConfigChanged(const MatchConfig& match_config) const;
   void resetEscalationTracking(uint32_t now_ms);
@@ -54,6 +56,7 @@ class GameModeEngine {
   uint32_t last_escalation_tick_ms_ = 0;
   uint32_t last_drain_tick_ms_ = 0;
   GlobalSuperiorityState last_drain_source_ = GlobalSuperiorityState::None;
+  uint32_t last_progress_tick_ms_ = 0;
 };
 
 }  // namespace iop
