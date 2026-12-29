@@ -100,6 +100,28 @@ aplicado el cambio aunque se haya perdido la respuesta.
 DATA y los modos de radio conservan el progreso en RAM. Conquista encadenada
 restaura sus puntos y relevos desde NVS. Cada nodo se configura individualmente.
 
+## Publicar el APK
+
+El workflow [Publicar IOP Dominion](../../.github/workflows/desktop-release.yml)
+comprueba Gradle, las pruebas y lint. Al publicar un tag `desktop-vX.Y.Z`,
+adjunta el APK firmado a la misma release que el ZIP de Windows. Ve a
+**Settings → Secrets and variables → Actions** para configurar los secretos.
+
+- `ANDROID_KEYSTORE_BASE64` contiene el almacén de claves de distribución en Base64.
+- `ANDROID_KEYSTORE_PASSWORD` contiene la contraseña del almacén.
+- `ANDROID_KEY_ALIAS` identifica la clave de firma.
+- `ANDROID_KEY_PASSWORD` contiene la contraseña de esa clave.
+
+El almacén debe mantenerse fuera de Git. Conserva una copia segura y usa la
+misma clave en las siguientes versiones para que Android pueda actualizarlas
+sobre la instalación existente. Si el APK ya instalado se firmó con otra clave
+de pruebas, habrá que desinstalarlo antes de instalar el APK de distribución.
+Al actualizar Android, incrementa `versionCode` en `app/build.gradle.kts`.
+
+Sin los secretos de Android, el flujo publica el ZIP de Windows y deja el APK
+de pruebas en **Artifacts**. La ejecución manual se limita a generar artefactos
+de prueba.
+
 ## Codigo y pruebas
 
 - `MainActivity.kt`: formulario, permisos, seleccion de equipo y confirmaciones.

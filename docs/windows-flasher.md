@@ -81,10 +81,21 @@ SHA-256 publicados por GitHub e iniciar la copia nueva desde
 siguientes arranques. La biblioteca de perfiles se comparte entre versiones.
 La actualización de Windows no flashea los nodos.
 
-El workflow [Publicar consola Windows](../.github/workflows/desktop-release.yml)
-compila y verifica el ZIP en Windows antes de publicarlo. Para iniciar una
-publicación, envía un tag `desktop-vX.Y.Z` del commit elegido. El canal necesita
-que la publicación y el ZIP sean accesibles públicamente desde GitHub.
+## Generar una release en GitHub
+
+El workflow [Publicar IOP Dominion](../.github/workflows/desktop-release.yml)
+compila y verifica Windows y Android. Una vez integrado en la rama
+predeterminada, puedes ejecutarlo manualmente desde **Actions** y descargar
+las compilaciones de prueba en **Artifacts**. Para publicar, envía un tag
+`desktop-vX.Y.Z` del commit elegido. El ZIP de Windows se publica con el nombre
+que reconoce el actualizador. Si el repositorio tiene configurada la firma de
+Android, la misma release incluye el APK firmado. Las dos compilaciones y sus
+pruebas deben terminar correctamente antes de publicar.
+
+El tag indica la versión de la consola Windows. Android conserva el
+`versionName` y `versionCode` de Gradle. El canal del actualizador necesita que
+la publicación y el ZIP sean accesibles públicamente desde GitHub.
+Consulta [la configuración de firma de Android](../android/DominionControl/README.md#publicar-el-apk).
 
 ## Comprobar LoRa en ambos sentidos
 
