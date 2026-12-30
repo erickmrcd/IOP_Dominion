@@ -59,6 +59,12 @@ el monitor Serial del [instalador](windows-flasher.md) registra todos los activo
 - fila 4: mensaje local, warning/deshabilitacion, victoria, tickets o degradacion global segun contexto
 - filas 5-7: resumen remoto
 
+Rey de la colina muestra los segundos acumulados de azul y rojo en la fila 2.
+En la fila 4 aparece el objetivo en la colina o el estado del observador.
+Rush muestra sectores tomados, total y segundos restantes en la fila 2, y en
+la fila 4 indica sector abierto, tomado o espera de red. Tras la victoria,
+la fila 4 anuncia al ganador y se ilumina su grupo de salida.
+
 Controles de captura: mantener `*` para azul o `#` para rojo, con los mismos tiempos que BUTTON_1/BUTTON_2. Soltar antes de completar cancela la accion. El runtime escanea el teclado; las otras diez teclas no tienen funcion de juego.
 
 ### Selector local de modo
@@ -67,7 +73,9 @@ Controles de captura: mantener `*` para azul o `#` para rojo, con los mismos tie
 - nodos activos
 - `node_id` local como referencia
 - confirmacion simple
-- apertura por autostart o manteniendo ambos controles (`*` y `#`, o los botones equivalentes) durante `1500 ms` en `NEUTRAL_IDLE`; soltar ambos antes de navegar
+- apertura por autostart o manteniendo ambos controles (`*` y `#`, o los
+  botones equivalentes) durante `1500 ms` si el nodo está neutral o bloqueado
+  por el modo. Suelta ambos antes de navegar.
 - navegacion:
   - azul o `*` cambia valor
   - rojo o `#` avanza

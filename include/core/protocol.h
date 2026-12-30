@@ -36,6 +36,7 @@ enum class MessageType : uint8_t {
   OBJECTIVE_WARNING = 18,
   OBJECTIVE_DISABLED = 19,
   MATCH_WON = 20,
+  MODE_PROGRESS = 21,
 };
 
 enum ProtocolFlags : uint8_t {
@@ -135,6 +136,7 @@ inline bool isKnownMessageType(const uint8_t raw_message_type) {
     case MessageType::OBJECTIVE_WARNING:
     case MessageType::OBJECTIVE_DISABLED:
     case MessageType::MATCH_WON:
+    case MessageType::MODE_PROGRESS:
       return true;
   }
 
@@ -164,6 +166,7 @@ inline bool isStateBearingMessage(const MessageType message_type) {
     case MessageType::OBJECTIVE_WARNING:
     case MessageType::OBJECTIVE_DISABLED:
     case MessageType::MATCH_WON:
+    case MessageType::MODE_PROGRESS:
       return false;
   }
 
@@ -212,6 +215,8 @@ inline const char* messageTypeShortName(const MessageType message_type) {
       return "DIS";
     case MessageType::MATCH_WON:
       return "WIN";
+    case MessageType::MODE_PROGRESS:
+      return "MODE";
     default:
       return "UNK";
   }
@@ -301,6 +306,56 @@ inline bool validatePacket(const StatePacket& packet) {
   return packet.protocol_version == constants::kProtocolVersion &&
          isKnownMessageType(packet.message_type) && isKnownGameModeValue(packet.match_game_mode) &&
          packet.checksum == computeChecksum(packet);
+}
+
+// MODE_PROGRESS uses the state slots for two counters. Header, sequence, uptime,
+// mode, revision and checksum keep their normal layout.
+inline void writeModeProgress(StatePacket& packet, const MatchProgress& progress) {
+  const bool hill = packet.match_game_mode == static_cast<uint8_t>(GameModeType::KING_OF_THE_HILL);
+  const uint32_t second = hill ? progress.red_hold_ms : progress.rush_sectors_taken;
+  packet.owner_state = static_cast<uint8_t>(progress.winner);
+  packet.control_state = progress.running ? 1U : 0U;
+  packet.logical_tick = hill ? progress.blue_hold_ms : progress.rush_remaining_ms;
+  packet.token_count = static_cast<uint16_t>(second);
+  packet.capture_progress = static_cast<uint8_t>(second >> 16U);
+  packet.active_team = static_cast<uint8_t>(second >> 24U);
+  finalizePacket(packet);
+}
+
+inline bool readModeProgress(const StatePacket& packet, const MatchConfig& config,
+                             MatchProgress& progress) {
+  if (packet.message_type != static_cast<uint8_t>(MessageType::MODE_PROGRESS) ||
+      packet.node_role != static_cast<uint8_t>(NodeRole::Point) ||
+      !gameModeUsesMatchProgress(config.game_mode) || config.active_node_count == 0U ||
+      packet.node_id != config.active_node_ids[0] ||
+      packet.match_game_mode != static_cast<uint8_t>(config.game_mode) ||
+      packet.match_active_node_count != config.active_node_count ||
+      packet.match_config_revision != config.config_revision ||
+      packet.owner_state > static_cast<uint8_t>(Team::Red) || packet.control_state > 1U ||
+      !validatePacket(packet)) return false;
+
+  const uint32_t second = packet.token_count |
+      (static_cast<uint32_t>(packet.capture_progress) << 16U) |
+      (static_cast<uint32_t>(packet.active_team) << 24U);
+  MatchProgress decoded{};
+  decoded.winner = static_cast<Team>(packet.owner_state);
+  decoded.running = packet.control_state == 1U;
+  if (decoded.running && decoded.winner != Team::None) return false;
+  if (config.game_mode == GameModeType::KING_OF_THE_HILL) {
+    if (packet.logical_tick > config.hill_hold_ms || second > config.hill_hold_ms) return false;
+    decoded.blue_hold_ms = packet.logical_tick;
+    decoded.red_hold_ms = second;
+    if ((decoded.blue_hold_ms == config.hill_hold_ms) != (decoded.winner == Team::Blue) ||
+        (decoded.red_hold_ms == config.hill_hold_ms) != (decoded.winner == Team::Red)) return false;
+  } else {
+    if (packet.logical_tick > config.rush_duration_ms || second > config.active_node_count) return false;
+    decoded.rush_remaining_ms = packet.logical_tick;
+    decoded.rush_sectors_taken = static_cast<uint8_t>(second);
+    if ((decoded.rush_remaining_ms == 0U) != (decoded.winner == Team::Red) ||
+        (decoded.rush_sectors_taken == config.active_node_count) != (decoded.winner == Team::Blue)) return false;
+  }
+  progress = decoded;
+  return true;
 }
 
 }  // namespace iop

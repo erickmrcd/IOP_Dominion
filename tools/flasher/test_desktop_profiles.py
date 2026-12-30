@@ -5,11 +5,40 @@ import tempfile
 import unittest
 
 from field_flasher import generate_identity
-from game_profiles import firmware_settings, preset, read_profile, validate_profile, write_profile
+from game_profiles import MODE_NAMES, firmware_settings, preset, read_profile, relay_plan, validate_profile, write_profile
 from profile_editor import read_number
 
 
 class GameProfileTests(unittest.TestCase):
+    def test_six_presets_roundtrip_in_runtime_settings(self):
+        self.assertEqual(set(MODE_NAMES), {1, 2, 3, 4, 5, 6})
+        for mode in MODE_NAMES:
+            data = json.loads(firmware_settings(preset(mode)))["config"]
+            self.assertEqual(data["mode"], mode)
+            self.assertNotIn("relay_interval_ms", data)
+        self.assertEqual(json.loads(firmware_settings(preset(3)))["config"]["hill_hold_ms"], 60000)
+        self.assertEqual(json.loads(firmware_settings(preset(4)))["config"]["rush_duration_ms"], 300000)
+
+    def test_relay_seed_is_reused_and_written_to_both_devices(self):
+        profile = preset(6)
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work)
+            self.assertIsNone(relay_plan(path, profile))
+            first = relay_plan(path, profile, create=True)
+            self.assertEqual(first, relay_plan(path, profile, create=True))
+            with self.assertRaises(ValueError):
+                generate_identity(path, 1, 2, profile)
+            images = [generate_identity(path, node, 2, profile, first).read_bytes() for node in (1, 2)]
+            self.assertNotEqual(images[0], images[1])
+            for image in images:
+                self.assertIn(b"iop-relay", image)
+                self.assertIn(bytes.fromhex(first["match_key"]), image)
+            second = relay_plan(path, profile, create=True, replace=True)
+            self.assertNotEqual(first["match_key"], second["match_key"])
+            self.assertEqual(second, relay_plan(path, profile))
+        with self.assertRaisesRegex(ValueError, "nodos 1 y 2"):
+            validate_profile(dict(profile, points=3))
+
     def test_variant_round_trip_and_firmware_revision(self):
         profile = preset(2)
         profile["name"] = "Dominio nocturno · final"

@@ -2,8 +2,7 @@
 
 ## Modos de juego
 
-- cerrar logica completa de `KING_OF_THE_HILL`
-- cerrar logica completa de `RUSH_OR_SECTOR`
+- validar Rey de la colina y Rush en bancada y con cobertura LoRa real
 - permitir nodos especiales multiples en `KOTH`
 - soportar reglas por sector mas ricas
 

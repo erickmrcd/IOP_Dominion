@@ -75,9 +75,11 @@ la app no lo guarda en el telefono ni el firmware lo devuelve en consultas.
 - **Reiniciar sesion** borra progreso/captura conservando ajustes; pide confirmacion
   y exige descarga pausada. No reinicia el microcontrolador ni borra NVS.
 
-Escalation y Conquest tienen implementacion operativa. KOTH y Rush son modos
-experimentales con reglas parciales, identificados como tales en la app. No se
-presentan como misiones completas.
+Con firmware 1.5 o posterior, Dominion Control permite configurar el objetivo
+de tiempo de Rey de la colina y el límite de ataque de Rush. El estado muestra
+la puntuación acumulada o los sectores tomados, el tiempo restante y el ganador.
+Las partidas de Conquista encadenada se preparan desde la consola Windows o
+mediante el [configurador Bluetooth](../../docs/conquista-encadenada.md).
 
 ## Estado y desconexion
 
@@ -95,9 +97,30 @@ nodo hasta guardar. Un fallo de guardado mantiene ajustes anteriores. Ante un
 timeout despues de guardar, reconectar y leer antes de repetir: puede haberse
 aplicado el cambio aunque se haya perdido la respuesta.
 
-El progreso sigue en RAM, separado de la configuracion persistente. Apagar borra
-los tiempos jugados y mantiene modo, parametros, credenciales y codigo guardados.
-Cada nodo se configura individualmente; la app no replica ajustes por LoRa.
+DATA y los modos de radio conservan el progreso en RAM. Conquista encadenada
+restaura sus puntos y relevos desde NVS. Cada nodo se configura individualmente.
+
+## Publicar el APK
+
+El workflow [Publicar IOP Dominion](../../.github/workflows/desktop-release.yml)
+comprueba Gradle, las pruebas y lint. Al publicar un tag `desktop-vX.Y.Z`,
+adjunta el APK firmado a la misma release que el ZIP de Windows. Ve a
+**Settings → Secrets and variables → Actions** para configurar los secretos.
+
+- `ANDROID_KEYSTORE_BASE64` contiene el almacén de claves de distribución en Base64.
+- `ANDROID_KEYSTORE_PASSWORD` contiene la contraseña del almacén.
+- `ANDROID_KEY_ALIAS` identifica la clave de firma.
+- `ANDROID_KEY_PASSWORD` contiene la contraseña de esa clave.
+
+El almacén debe mantenerse fuera de Git. Conserva una copia segura y usa la
+misma clave en las siguientes versiones para que Android pueda actualizarlas
+sobre la instalación existente. Si el APK ya instalado se firmó con otra clave
+de pruebas, habrá que desinstalarlo antes de instalar el APK de distribución.
+Al actualizar Android, incrementa `versionCode` en `app/build.gradle.kts`.
+
+Sin los secretos de Android, el flujo publica el ZIP de Windows y deja el APK
+de pruebas en **Artifacts**. La ejecución manual se limita a generar artefactos
+de prueba.
 
 ## Codigo y pruebas
 
@@ -107,7 +130,7 @@ Cada nodo se configura individualmente; la app no replica ajustes por LoRa.
   `connectedDevice`, notificacion persistente, abrir app/desconectar y observadores de UI.
 - `Protocol.kt`: contrato v1, validacion y frames NDJSON limitados a 4096 bytes.
 - `ProtocolTest.kt`: tiempos exactos, ceros iniciales, configuracion, fragmentacion,
-  respuestas truncadas y distincion de modos experimentales.
+  respuestas truncadas y validación de los tiempos de Rey de la colina y Rush.
 
 Contrato y limites del firmware: [docs/bluetooth-control.md](../../docs/bluetooth-control.md).
 Validacion local del 2026-10-11: APK debug generado, seis tests JUnit aprobados y

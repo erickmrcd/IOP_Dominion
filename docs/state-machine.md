@@ -1,5 +1,11 @@
 # State Machine
 
+El motor de modo decide si un nodo acepta captura. Al cerrarse un sector,
+deshabilitarse un objetivo, perder la sincronización en Rush o decidirse una
+victoria, el punto cancela el intento local en curso. Los controles que ya
+estaban pulsados deben soltarse para volver a iniciar un intento. La captura
+y neutralización mantienen sus tiempos configurados.
+
 En `RELE` se reutilizan las transiciones territoriales y la senal de captura.
 `core/local_relay` lleva los dos contadores independientes. Congela los puntos
 del dueno en cada umbral hasta validar el relevo. Perder el control conserva el

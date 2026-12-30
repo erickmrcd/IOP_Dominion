@@ -44,6 +44,7 @@ struct BluetoothSnapshot {
   uint8_t input_stage = 0;
   const LocalRelay* conquest = nullptr;
   Team relay_owner = Team::None;
+  const GlobalMatchState* territorial = nullptr;
 };
 
 const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,

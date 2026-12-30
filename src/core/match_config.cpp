@@ -18,21 +18,16 @@ void rebuildTopology(MatchConfig& match_config) {
     node.role = (node.node_id == config::node::kOrganizerNodeId) ? NodeRole::Organizer
                                                                  : NodeRole::Point;
     node.active = isNodeActiveInMatch(match_config, node.node_id);
-    const bool territorial = match_config.game_mode != GameModeType::DATA_DOWNLOAD;
-    node.capturable = node.active && territorial;
-    node.enabled_for_mode = node.active && territorial;
-    node.contributes_to_superiority = node.active && territorial;
-    node.is_hill = false;
+    const bool hill_mode = match_config.game_mode == GameModeType::KING_OF_THE_HILL;
+    node.is_hill = node.active && hill_mode && node.node_id == match_config.active_node_ids[0];
+    node.capturable = node.active && match_config.game_mode != GameModeType::DATA_DOWNLOAD &&
+                      (!hill_mode || node.is_hill);
+    node.enabled_for_mode = node.capturable;
+    node.contributes_to_superiority = node.capturable;
     node.is_base = false;
     node.sector_id = 0;
     node.depends_on_node_id = 0;
     node.linked_node_count = 0;
-
-    if (node.active && match_config.game_mode == GameModeType::KING_OF_THE_HILL &&
-        node.node_id == match_config.active_node_ids[0]) {
-      node.is_hill = true;
-      node.contributes_to_superiority = true;
-    }
   }
 
   if (match_config.game_mode == GameModeType::RUSH_OR_SECTOR) {
@@ -51,14 +46,6 @@ void rebuildTopology(MatchConfig& match_config) {
       if ((i + 1U) < match_config.active_node_count) {
         node->linked_node_ids[0] = match_config.active_node_ids[i + 1U];
         node->linked_node_count = 1;
-      }
-    }
-  } else if (match_config.game_mode == GameModeType::KING_OF_THE_HILL) {
-    for (uint8_t i = 1; i < match_config.active_node_count; ++i) {
-      NodeDescriptor* node =
-          findNodeDescriptor(match_config.topology, match_config.active_node_ids[i]);
-      if (node != nullptr) {
-        node->contributes_to_superiority = false;
       }
     }
   }

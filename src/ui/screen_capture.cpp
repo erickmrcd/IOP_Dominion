@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "core/constants.h"
+#include "core/match_config.h"
 
 namespace iop {
 
@@ -35,14 +36,33 @@ void renderCaptureScreen(U8X8& display, const LocalNodeStatus& status,
 
   buildBar(bar, progress);
 
-  if (status.degraded_mode) {
+  if (global_match_state.winner != Team::None) {
+    snprintf(line4, sizeof(line4), "%s WINS", teamLongName(global_match_state.winner));
+  } else if (match_config.game_mode == GameModeType::KING_OF_THE_HILL) {
+    const auto* node = findNodeDescriptor(match_config.topology, status.node_id);
+    if (node != nullptr && node->is_hill) {
+      snprintf(line4, sizeof(line4), "KOTH META %lus",
+               static_cast<unsigned long>((match_config.hill_hold_ms + 999UL) / 1000UL));
+    } else {
+      snprintf(line4, sizeof(line4), "%s", global_match_state.superiority == GlobalSuperiorityState::Degraded
+                 ? "KOTH SIN ENLACE" : "KOTH OBSERVADOR");
+    }
+  } else if (match_config.game_mode == GameModeType::RUSH_OR_SECTOR) {
+    const auto* node = findNodeDescriptor(match_config.topology, status.node_id);
+    if (local_availability == ObjectiveAvailability::Disabled)
+      snprintf(line4, sizeof(line4), "SECTOR TOMADO");
+    else if (!global_match_state.progress.running || global_match_state.degraded)
+      snprintf(line4, sizeof(line4), "RUSH ESPERA RED");
+    else if (node != nullptr && global_match_state.local_node_capturable)
+      snprintf(line4, sizeof(line4), "SECTOR %u ACTIVO", node->sector_id);
+    else
+      snprintf(line4, sizeof(line4), "ESPERA SECTOR %u", global_match_state.progress.rush_sectors_taken + 1U);
+  } else if (status.degraded_mode) {
     snprintf(line4, sizeof(line4), "LOCAL DEGRADED");
   } else if (!network_summary.local_transport_ready && network_summary.distributed_enabled) {
     snprintf(line4, sizeof(line4), "NET LOCAL FAIL");
   } else if (global_match_state.config_mismatch_detected) {
     snprintf(line4, sizeof(line4), "CFG MISMATCH");
-  } else if (global_match_state.winner != Team::None) {
-    snprintf(line4, sizeof(line4), "%s WINS", teamLongName(global_match_state.winner));
   } else if (local_availability == ObjectiveAvailability::Disabled) {
     snprintf(line4, sizeof(line4), "OBJ DISABLED");
   } else if (local_availability == ObjectiveAvailability::WarningDisable) {

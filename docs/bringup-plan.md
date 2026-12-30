@@ -151,7 +151,7 @@ explicitamente o seleccionar `ESC`. Receptores de mision deben aceptar modo 5.
 1. Con antenas conectadas, arrancar dos nodos en runtime y comprobar `HEARTBEAT` y `STATE_SNAPSHOT` recibidos. Apagar uno y observar `Fresh -> Stale -> Offline`.
 2. Abrir el selector local manteniendo ambos botones en `NEUTRAL_IDLE` o compilando con `IOP_LOCAL_MODE_SELECTOR_AUTOSTART=1`. Elegir modo y numero de nodos activos; comprobar `MATCH_CONFIG_ANNOUNCE` y la deteccion de `CFG MISMATCH` en otro nodo. La adopcion distribuida completa sigue pendiente.
 3. Con tres nodos, probar capturas de dos puntos para un equipo y uno para el otro. En `ESCALATION` debe detectarse la mayoria 2/3. Desconectar un nodo y comprobar que la calidad global degradada detiene el progreso de superioridad.
-4. En mapas mayores, validar la deshabilitacion progresiva y la pausa del temporizador ante datos remotos degradados. `KING_OF_THE_HILL` y `RUSH_OR_SECTOR` siguen siendo modos parciales.
+4. En mapas mayores, validar la deshabilitación progresiva y la pausa del temporizador ante datos remotos degradados. En Rey de la colina, comprobar que solo el primer punto captura y que los observadores reciben su marcador. En Rush, comprobar avance, pausa por pérdida de un nodo y victoria de los dos bandos en rondas distintas.
 
 ### Verificacion de firmware/app en directo
 

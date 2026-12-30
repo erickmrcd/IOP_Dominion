@@ -94,7 +94,7 @@ que recuperan los nombres USOCOM/MOE por defecto.
 }
 ```
 
-Modos: 1 ESC, 2 CONQ, 3 KOTH experimental, 4 RUSH experimental, 5 DATA y
+Modos: 1 ESC, 2 CONQ, 3 KOTH, 4 RUSH, 5 DATA y
 6 Conquista encadenada (IDs 1 y 2, `active_nodes:2`). `conquest_start` requiere
 autenticacion y el modo 6 activo. Campos: `match_id` entero positivo,
 `match_key` con 64 cifras hex minusculas e `interval_ms` en 100..86400000.
@@ -111,7 +111,13 @@ No se aceptan cadenas en lugar de numeros ni conversiones con overflow.
 En `set`, `base_revision` debe coincidir con la revision obtenida por `get`.
 La revision aumenta una vez y se guarda junto con la configuracion; sobrevive
 al reset. La respuesta de `get`/`set` no incluye `admin_pin`. Incluye `revision`,
-`node_id`, `persisted`, `config`, `experimental_modes:[3,4]` y `status`:
+`node_id`, `persisted`, `config`, `experimental_modes:[]` y `status`.
+Desde firmware 1.5, `config` incluye `hill_hold_ms` y `rush_duration_ms`.
+Los modos territoriales añaden `winner` y `capture_enabled`. Rey de la colina
+publica `blue_hold_ms` y `red_hold_ms`. Rush publica `rush_remaining_ms`
+y `rush_sectors_taken`. Ambos indican `mode_running`.
+
+Ejemplo de estado DATA:
 
 ```json
 {

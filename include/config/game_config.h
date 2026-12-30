@@ -27,6 +27,8 @@ constexpr uint32_t kDefaultEscalationWarningMs = 5000;
 constexpr uint16_t kDefaultTeamTickets = 100;
 constexpr uint8_t kDefaultSuperiorityDrainStep = 1;
 constexpr uint32_t kDefaultSuperiorityDrainIntervalMs = 5000;
+constexpr uint32_t kDefaultHillHoldMs = 60000;
+constexpr uint32_t kDefaultRushDurationMs = 300000;
 constexpr uint16_t kRelayTokens = 100;
 constexpr uint32_t kRelayTokenMs = 18000;
 

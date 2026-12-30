@@ -29,12 +29,14 @@ class DistributedState {
   size_t remoteStatusCount() const;
   const NetworkHealthSummary& networkSummary() const;
   const RemoteEvent& lastRemoteEvent() const;
+  const MatchProgress* matchProgress(uint32_t now_ms) const;
 
  private:
   void initializeRemoteTable();
   void refreshSummary();
   RemoteNodeStatus* remoteSlot(uint8_t node_id);
   bool shouldAcceptStateUpdate(const StatePacket& packet, const RemoteNodeStatus& slot) const;
+  bool applyMatchProgress(const StatePacket& packet, uint32_t now_ms);
   RemoteEventType classifyPacketEvent(MessageType message_type,
                                       NodeConnectivityState previous_health,
                                       ControlState previous_state, Team previous_owner,
@@ -52,6 +54,11 @@ class DistributedState {
   RemoteNodeStatus remote_statuses_[constants::kMaxNetworkNodes]{};
   NetworkHealthSummary summary_{};
   RemoteEvent last_remote_event_{};
+  MatchProgress match_progress_{};
+  uint32_t progress_seen_ms_ = 0;
+  uint32_t progress_uptime_ms_ = 0;
+  uint16_t progress_sequence_ = 0;
+  bool progress_received_ = false;
 };
 
 }  // namespace iop

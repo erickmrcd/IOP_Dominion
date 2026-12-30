@@ -12,6 +12,7 @@ class TokenSystem {
   void configure(const LocalGameParameters& parameters) { parameters_ = parameters; }
   void begin(LocalNodeStatus& status, uint32_t now_ms);
   void reset(LocalNodeStatus& status, uint32_t now_ms);
+  void pause(uint32_t now_ms) { last_token_tick_ms_ = now_ms; }
   bool update(uint32_t now_ms, LocalNodeStatus& status, uint16_t floor = 0);
 
  private:

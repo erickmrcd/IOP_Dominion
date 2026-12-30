@@ -16,6 +16,8 @@ import zipfile
 
 from field_flasher import PROFILE, POINT_IDS, SEGMENTS, validate_payload
 from desktop_updates import ARCHIVE, EXECUTABLE, VERSION, version_key
+from desktop_style import wordmark_path
+from game_profiles import MODE_NAMES
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,7 +116,7 @@ def main():
         "--windowed", "--name", NAME, "--distpath", str(OUTPUT),
         "--workpath", str(WORK / "build"), "--specpath", str(WORK),
         "--version-file", str(resource), "--icon", str(TOOLS / "dominion.ico"),
-        "--add-data", f"{TOOLS / 'dominion.ico'};.",
+        "--add-data", f"{TOOLS / 'dominion.ico'};.", "--add-data", f"{wordmark_path()};.",
         "--add-data", f"{payload};payload", "--collect-all", "esptool",
         "--hidden-import", "serial.tools.list_ports_windows",
         "--collect-all", "esp_idf_nvs_partition_gen",
@@ -129,7 +131,7 @@ def main():
     run(str(executable), "--self-check", "--report", str(report))
     check = json.loads(report.read_text(encoding="utf-8"))
     if (check["profile"] != PROFILE or check["images"] != 4
-            or check["desktop_version"] != args.version or check["modes"] != [2, 1, 5]):
+            or check["desktop_version"] != args.version or check["modes"] != list(MODE_NAMES)):
         raise ValueError("El ejecutable no supera su comprobacion interna.")
     run(str(executable), "--esptool-log", str(WORK / "esptool-image-check.log"),
         "--chip", "esp32", "image_info", str(payload / "firmware.bin"))
@@ -142,9 +144,10 @@ def main():
     # licence. Other bundled packages' licence files accompany the ZIP too.
     source_dir = OUTPUT / "source"
     source_dir.mkdir(exist_ok=True)
-    for filename in ("field_flasher.py", "desktop_ui.py", "profile_editor.py", "game_profiles.py",
+    for filename in ("field_flasher.py", "desktop_ui.py", "desktop_style.py", "profile_editor.py", "game_profiles.py",
                      "desktop_updates.py", "dominion.ico", "build_field_flasher.py", "requirements.txt"):
         shutil.copy2(TOOLS / filename, source_dir / filename)
+    shutil.copy2(wordmark_path(), source_dir / "iberian_ops.png")
     import esptool
     shutil.copytree(Path(esptool.__file__).parent, source_dir / "esptool",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)

@@ -6,6 +6,15 @@ con un contador BLUE y otro RED por maletín. El modo Conquista distribuida
 
 ## Preparar ambos maletines
 
+Con la consola Windows 2.1, elige un perfil de **Conquista encadenada** y carga
+dos maletines con los IDs 1 y 2. Usa la misma consola y el mismo perfil para
+ambos. La consola genera la partida compartida al preparar la primera carga y
+la reutiliza en la segunda. Para cambiar de partida, usa **Generar otra partida
+de relevo** y vuelve a cargar ambos. La carga USB restablece los ajustes y el
+progreso guardados. Consulta la [guía de Windows](windows-flasher.md).
+
+En maletines ya instalados, también puedes preparar la partida por Bluetooth:
+
 1. Carga el firmware 1.4.1 en los dos ESP32 y conserva sus identidades 1 y 2.
    Los maletines ya equipados con `field_dominion` pueden recibir el paquete
    firmado con Dominion Control. Para un maletín ya provisionado por USB,

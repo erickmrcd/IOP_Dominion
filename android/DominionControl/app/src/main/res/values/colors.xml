@@ -1,0 +1,16 @@
+<resources>
+    <color name="field_background">#E8E6DA</color>
+    <color name="field_paper">#F8F5EA</color>
+    <color name="field_ink">#272C23</color>
+    <color name="field_muted">#535A4E</color>
+    <color name="field_border">#CBC8B6</color>
+    <color name="field_graphite">#262C24</color>
+    <color name="field_plaque">#000000</color>
+    <color name="field_sand">#E0BE77</color>
+    <color name="field_olive">#425636</color>
+    <color name="field_tint">#ECE9DB</color>
+    <color name="field_disabled">#E2DFD1</color>
+    <color name="field_focus">#745522</color>
+    <color name="field_blue">#2E557C</color>
+    <color name="field_red">#8B4037</color>
+</resources>

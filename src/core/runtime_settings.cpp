@@ -38,7 +38,8 @@ const char* validateRuntimeSettings(const RuntimeSettings& settings) {
   const auto validTime = [](uint32_t value) { return value >= 100 && value <= 86400000UL; };
   if (!validTime(settings.local.capture_hold_ms) || !validTime(settings.local.neutralize_hold_ms) ||
       !validTime(settings.local.token_duration_ms) || !validTime(settings.superiority_hold_ms) ||
-      !validTime(settings.drain_interval_ms) || settings.disable_warning_ms > settings.superiority_hold_ms ||
+      !validTime(settings.drain_interval_ms) || !validTime(settings.hill_hold_ms) ||
+      !validTime(settings.rush_duration_ms) || settings.disable_warning_ms > settings.superiority_hold_ms ||
       settings.local.total_tokens == 0 || settings.team_tickets == 0 || settings.drain_step == 0)
     return "PARAMETERS";
   if (!validTime(settings.mission.download_duration_ms)) return "DURATION";
@@ -64,6 +65,8 @@ void applyRuntimeSettingsToMatch(const RuntimeSettings& settings, MatchConfig& m
   match.current_blue_tickets = match.current_red_tickets = settings.team_tickets;
   match.superiority_drain_step = settings.drain_step;
   match.superiority_drain_interval_ms = settings.drain_interval_ms;
+  match.hill_hold_ms = settings.hill_hold_ms;
+  match.rush_duration_ms = settings.rush_duration_ms;
   const bool relay = settings.mode == GameModeType::LOCAL_RELAY;
   match.local_token_count = relay ? config::game::kRelayTokens : settings.local.total_tokens;
   match.local_token_duration_ms = relay ? config::game::kRelayTokenMs : settings.local.token_duration_ms;
@@ -79,6 +82,8 @@ void copyMatchToRuntimeSettings(const MatchConfig& match, RuntimeSettings& setti
   settings.team_tickets = match.initial_team_tickets;
   settings.drain_step = match.superiority_drain_step;
   settings.drain_interval_ms = match.superiority_drain_interval_ms;
+  settings.hill_hold_ms = match.hill_hold_ms;
+  settings.rush_duration_ms = match.rush_duration_ms;
 }
 
 }  // namespace iop

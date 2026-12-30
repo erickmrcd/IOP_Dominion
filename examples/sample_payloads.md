@@ -100,6 +100,29 @@ capture_progress   = 0
 match_game_mode    = ESCALATION
 ```
 
+Ejemplo de `MODE_PROGRESS` en Rush, con dos de tres sectores tomados:
+
+```text
+protocol_version   = 1
+message_type       = MODE_PROGRESS (21)
+node_id            = 1 (primer punto activo)
+node_role          = Point
+sequence           = 75
+owner_state        = 0 (pendiente)
+control_state      = 1 (en marcha)
+active_team        = 0 (bits 24–31 del segundo contador)
+capture_progress   = 0 (bits 16–23 del segundo contador)
+token_count        = 2 (sectores tomados, bits 0–15)
+logical_tick       = 42000 (milisegundos restantes)
+match_game_mode    = RUSH_OR_SECTOR (4)
+match_active_nodes = 3
+match_config_rev   = 205
+```
+
+En un informe de Rey de la colina, `logical_tick` representa el tiempo
+acumulado por azul y el segundo contador representa el de rojo.
+El paquete lleva uptime, flags y checksum como el heartbeat.
+
 Ejemplo conceptual de heartbeat del maletin, aun durante descarga de P1:
 
 ```text

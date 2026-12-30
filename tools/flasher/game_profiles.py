@@ -1,20 +1,26 @@
 """Editable game presets and serialization for the firmware's v1 settings."""
 
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import tempfile
 import zlib
 
 
 POINT_IDS = (1, 2, 3, 5, 6, 7, 8)
-MODE_NAMES = {2: "Dominio", 1: "Escalada", 5: "Descarga de datos"}
+MODE_NAMES = {2: "Dominio", 1: "Escalada", 3: "Rey de la colina", 4: "Rush por sectores",
+              5: "Descarga de datos", 6: "Conquista encadenada"}
 MODE_DESCRIPTIONS = {
     2: "La mayoría de puntos controlados descuenta tickets al equipo rival.",
     1: "La superioridad decide la partida. En mapas grandes puede deshabilitar objetivos.",
+    3: "El primer equipo en acumular el tiempo objetivo controlando la colina gana.",
+    4: "Azul avanza sector a sector. Rojo defiende hasta agotar el tiempo.",
     5: "Cada bando descarga datos en ubicaciones del plano con coordenadas y claves.",
+    6: "Dos maletines intercambian cuatro códigos de relevo para completar la partida.",
 }
 LOCAL_RULES = {
     "capture_ms": ("Tiempo de captura", 8000, 100, 86400000),
@@ -33,7 +39,10 @@ MODE_RULES = {
         "superiority_ms": ("Tiempo de superioridad", 30000, 100, 86400000),
         "warning_ms": ("Aviso antes del cierre", 5000, 0, 86400000),
     },
+    3: {"hill_hold_ms": ("Tiempo acumulado para ganar", 60000, 100, 86400000)},
+    4: {"rush_duration_ms": ("Tiempo límite del ataque", 300000, 100, 86400000)},
     5: {"duration_ms": ("Duración de cada descarga", 900000, 100, 86400000)},
+    6: {"relay_interval_ms": ("Tiempo por punto", 18000, 100, 86400000)},
 }
 DEMO_MISSION = {
     "duration_ms": 900000,
@@ -49,7 +58,10 @@ MAX_PROFILE_FILE = 16_384
 
 
 def rule_fields(mode):
-    return (LOCAL_RULES if mode != 5 else {}) | MODE_RULES[mode]
+    fields = LOCAL_RULES if mode in (1, 2) else {}
+    if mode in (3, 4, 6):
+        fields = {key: LOCAL_RULES[key] for key in ("capture_ms", "neutralize_ms")}
+    return fields | MODE_RULES[mode]
 
 
 def preset(mode):
@@ -57,7 +69,7 @@ def preset(mode):
     if mode == 5:
         rules = copy.deepcopy(DEMO_MISSION)
     return {"version": 1, "name": MODE_NAMES[mode], "mode": mode,
-            "points": {1: 3, 2: 2, 5: 1}[mode], "rules": rules}
+            "points": {1: 3, 2: 2, 3: 1, 4: 3, 5: 1, 6: 2}[mode], "rules": rules}
 
 
 def display_name(value):
@@ -77,6 +89,8 @@ def validate_profile(profile):
         raise ValueError("Introduce un nombre de perfil de 1 a 56 caracteres visibles.")
     if type(count) is not int or count not in range(1, len(POINT_IDS) + 1):
         raise ValueError("La partida debe tener entre 1 y 7 nodos.")
+    if mode == 6 and count != 2:
+        raise ValueError("Conquista encadenada requiere los nodos 1 y 2.")
     fields = rule_fields(mode)
     expected = set(DEMO_MISSION) if mode == 5 else set(fields)
     if not isinstance(rules, dict) or set(rules) != expected:
@@ -118,7 +132,7 @@ def firmware_settings(profile):
         config.update({key: field[1] for key, field in fields.items()})
     config["mission"] = profile["rules"] if mode == 5 else DEMO_MISSION
     if mode != 5:
-        config.update(profile["rules"])
+        config.update({key: value for key, value in profile["rules"].items() if key != "relay_interval_ms"})
     serialized = json.dumps(config, separators=(",", ":"), sort_keys=True).encode("ascii")
     revision = 2 + zlib.crc32(serialized) % 65534
     return json.dumps({"v": 1, "revision": revision, "config": config},
@@ -137,14 +151,55 @@ def read_profile(path):
     return validate_profile(json.loads(contents.decode("utf-8-sig")))
 
 
-def write_profile(path, profile):
-    validate_profile(profile)
+def write_json(path, value, *, replace=True):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as target:
         temporary = Path(target.name)
         try:
             with target:
-                target.write((json.dumps(profile, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-            temporary.replace(path)
+                target.write((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            if replace:
+                temporary.replace(path)
+            else:
+                os.link(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def write_profile(path, profile):
+    write_json(path, validate_profile(profile))
+
+
+def validate_relay_plan(plan, profile):
+    if not isinstance(plan, dict) or set(plan) != {"match_id", "interval_ms", "match_key"}:
+        raise ValueError("La partida de relevo guardada tiene un formato inválido.")
+    key = plan["match_key"]
+    if (type(plan["match_id"]) is not int or not 1 <= plan["match_id"] <= 0xFFFFFFFF
+            or type(plan["interval_ms"]) is not int
+            or plan["interval_ms"] != profile["rules"]["relay_interval_ms"]
+            or not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key)
+            or key == "0" * 64):
+        raise ValueError("La partida de relevo guardada contiene datos inválidos.")
+    return plan
+
+
+def relay_plan(home, profile, *, create=False, replace=False):
+    validate_profile(profile)
+    if profile["mode"] != 6:
+        raise ValueError("El perfil no es de Conquista encadenada.")
+    profile_key = json.dumps(profile, sort_keys=True).encode("utf-8")
+    path = home / "relevos" / (hashlib.sha256(profile_key).hexdigest() + ".json")
+    if create:
+        plan = {"match_id": 1 + secrets.randbelow(0xFFFFFFFF),
+                "interval_ms": profile["rules"]["relay_interval_ms"], "match_key": secrets.token_hex(32)}
+        try:
+            write_json(path, plan, replace=replace)
+        except FileExistsError:
+            pass
+        else:
+            return plan
+    try:
+        with path.open(encoding="utf-8") as file:
+            return validate_relay_plan(json.load(file), profile)
+    except FileNotFoundError:
+        return None

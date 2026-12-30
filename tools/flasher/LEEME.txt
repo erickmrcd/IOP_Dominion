@@ -22,13 +22,23 @@ USB de la placa, normalmente un CP2102. La carga funciona sin Internet.
 
 MODALIDADES
 
-Crea perfiles de Dominio, Escalada y Descarga de datos con tus parámetros.
+Crea perfiles de Dominio, Escalada, Rey de la colina, Rush por sectores,
+Descarga de datos y Conquista encadenada con tus parámetros.
 Puedes guardar, importar y exportar perfiles JSON. Un perfil de Descarga de
 datos guarda las coordenadas y claves de sus ubicaciones. Sustituye las
 credenciales de demostración por las del evento antes de cargar una misión.
 Para una partida territorial, selecciona el mismo perfil en todos los nodos.
 Se admiten hasta siete puntos con IDs 1, 2, 3, 5, 6, 7 y 8. El ID 4 está
 reservado al organizador. El PIN de servicio tras la carga es 246810.
+
+En Rey de la colina, el primer nodo es la colina y acumula tiempo para cada
+equipo. En Rush, el primer nodo lleva el tiempo y habilita un sector cada vez.
+Azul avanza y rojo gana si el tiempo se agota. Instala la misma variante en
+todos los nodos de Rush para que el árbitro pueda empezar.
+
+Conquista encadenada usa exactamente los IDs 1 y 2. Carga ambos con el
+mismo perfil para compartir la partida. Genera otra partida de relevo cuando
+quieras empezar de cero y vuelve a cargar los dos maletines con ese perfil.
 
 COMPROBAR LORA
 

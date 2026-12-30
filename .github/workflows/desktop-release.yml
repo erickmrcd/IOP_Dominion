@@ -1,6 +1,7 @@
-name: Publicar consola Windows
+name: Publicar IOP Dominion
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - desktop-v*
@@ -9,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  windows:
     runs-on: windows-2022
     env:
       PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
@@ -27,27 +28,106 @@ jobs:
         run: python -m unittest discover -s tools/flasher -p "test_*.py" -v
       - name: Compilar y verificar ejecutable Windows
         run: |
-          $version = $env:GITHUB_REF_NAME -creplace '^desktop-v', ''
-          python tools/flasher/build_field_flasher.py --version $version
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $version = $env:GITHUB_REF_NAME -creplace '^desktop-v', ''
+            python tools/flasher/build_field_flasher.py --version $version
+          } else {
+            python tools/flasher/build_field_flasher.py
+          }
       - uses: actions/upload-artifact@v6
         with:
           name: consola-windows
           path: dist/IOP-Dominio-Windows-x64.zip
           if-no-files-found: error
 
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+        working-directory: android/DominionControl
+    outputs:
+      signed: ${{ steps.package.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compilar y verificar Dominion Control
+        run: bash ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Preparar APK para distribución
+        id: package
+        env:
+          KEYSTORE_B64: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          output="$RUNNER_TEMP/dominion-apk"
+          mkdir -p "$output"
+          version=$(jq -er '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          if [[ -z "$KEYSTORE_B64" && -z "$KEYSTORE_PASSWORD" && -z "$KEY_ALIAS" && -z "$KEY_PASSWORD" ]]; then
+            cp app/build/outputs/apk/debug/app-debug.apk "$output/Dominion-Control-$version-debug.apk"
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
+            echo 'Android de pruebas disponible en Artifacts. La release distribuye el APK cuando se configura su firma.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          : "${KEYSTORE_B64:?Falta ANDROID_KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?Falta ANDROID_KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?Falta ANDROID_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Falta ANDROID_KEY_PASSWORD}"
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/dominion-keystore.XXXXXX")
+          aligned=$(mktemp "$RUNNER_TEMP/dominion-aligned.XXXXXX")
+          trap 'rm -f -- "$keystore" "$aligned"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="$output/Dominion-Control-$version.apk"
+          "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$aligned"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" "$aligned"
+          "$tools/apksigner" verify --min-sdk-version 26 "$apk"
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.package.outputs.signed == 'true' && 'android-distribucion' || 'android-pruebas' }}
+          path: ${{ runner.temp }}/dominion-apk/*.apk
+          if-no-files-found: error
+
   publish:
-    needs: build
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: [windows, android]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
           name: consola-windows
+      - uses: actions/download-artifact@v7
+        if: needs.android.outputs.signed == 'true'
+        with:
+          name: android-distribucion
+          path: android-release
       - name: Publicar en GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          ANDROID_SIGNED: ${{ needs.android.outputs.signed }}
         run: |
-          gh release create "$GITHUB_REF_NAME" IOP-Dominio-Windows-x64.zip \
-            --verify-tag --title "IOP Dominion Windows ${GITHUB_REF_NAME#desktop-v}" --generate-notes
+          assets=(IOP-Dominio-Windows-x64.zip)
+          title="IOP Dominion · Windows ${GITHUB_REF_NAME#desktop-v}"
+          if [[ "$ANDROID_SIGNED" == 'true' ]]; then
+            apk=(android-release/Dominion-Control-*.apk)
+            [[ "${#apk[@]}" -eq 1 && -f "${apk[0]}" ]]
+            assets+=("${apk[0]}")
+            title+=" y Android"
+          fi
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --verify-tag --title "$title" --generate-notes

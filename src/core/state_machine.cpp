@@ -208,8 +208,8 @@ uint8_t StateMachine::progressPercent(const uint32_t elapsed_ms, const uint32_t 
     return 100U;
   }
 
-  const uint32_t ratio = (elapsed_ms * 100UL) / total_ms;
-  return ratio > 100UL ? 100U : static_cast<uint8_t>(ratio);
+  if (elapsed_ms >= total_ms) return 100U;
+  return static_cast<uint8_t>((static_cast<uint64_t>(elapsed_ms) * 100U) / total_ms);
 }
 
 }  // namespace iop

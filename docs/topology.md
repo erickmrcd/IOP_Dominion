@@ -33,8 +33,9 @@ Identidad y total se eligen con el [instalador multinodo](windows-flasher.md).
 En la prueba de dos nodos se usan `1,2`; ambos deben recibir el mismo perfil
 y total. El selector y la validacion de ajustes aplican el limite de 7 en ese
 perfil. Los perfiles legacy conservan `1..N` y el limite previo de 8: no mezclar
-ambas topologias en mapas de mas de tres puntos. El contrato con organizador
-y los bytes del protocolo no cambian.
+ambas topologias en mapas de mas de tres puntos. El contrato con organización y
+el tamaño de 27 bytes se mantienen. El nuevo informe de partida se usa para la
+colina y Rush. Consulta el [protocolo LoRa](lora-protocol.md).
 
 El movil permite configurar 1..8 nodos activos usando la topologia por defecto
 del modo. No cambia identidad ni rol del dispositivo ni edita enlaces arbitrarios.
@@ -72,14 +73,17 @@ Campos relevantes:
 
 ### `KING_OF_THE_HILL`
 
-- el primer nodo activo queda marcado como `is_hill`
-- el resto queda activo, pero no contribuye a superioridad global basica
+- El primer nodo activo es la colina, el único capturable y el árbitro
+  de la puntuación. El resto recibe el progreso como observador.
 
 ### `RUSH_OR_SECTOR`
 
-- los nodos activos forman una cadena simple
-- cada nodo depende del anterior mediante `depends_on_node_id`
-- queda como base para sectores reales futuros
+- Los nodos activos forman una cadena en el orden de `active_node_ids`.
+  En el perfil de campo, cuatro sectores siguen la ruta `1 → 2 → 3 → 5`.
+- Cada nodo depende del anterior mediante `depends_on_node_id`. El primer
+  punto publica el frente de avance y solo habilita el sector abierto.
+- El primero arbitra también el reloj. Un nodo incomunicado o con distinta
+  configuración impide abrir sectores o consumir tiempo hasta recuperar la red.
 
 ### `DATA_DOWNLOAD`
 
