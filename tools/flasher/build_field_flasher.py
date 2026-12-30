@@ -16,6 +16,7 @@ import zipfile
 
 from field_flasher import PROFILE, POINT_IDS, SEGMENTS, validate_payload
 from desktop_updates import ARCHIVE, EXECUTABLE, VERSION, version_key
+from desktop_style import wordmark_path
 from game_profiles import MODE_NAMES
 
 
@@ -115,7 +116,7 @@ def main():
         "--windowed", "--name", NAME, "--distpath", str(OUTPUT),
         "--workpath", str(WORK / "build"), "--specpath", str(WORK),
         "--version-file", str(resource), "--icon", str(TOOLS / "dominion.ico"),
-        "--add-data", f"{TOOLS / 'dominion.ico'};.",
+        "--add-data", f"{TOOLS / 'dominion.ico'};.", "--add-data", f"{wordmark_path()};.",
         "--add-data", f"{payload};payload", "--collect-all", "esptool",
         "--hidden-import", "serial.tools.list_ports_windows",
         "--collect-all", "esp_idf_nvs_partition_gen",
@@ -143,9 +144,10 @@ def main():
     # licence. Other bundled packages' licence files accompany the ZIP too.
     source_dir = OUTPUT / "source"
     source_dir.mkdir(exist_ok=True)
-    for filename in ("field_flasher.py", "desktop_ui.py", "profile_editor.py", "game_profiles.py",
+    for filename in ("field_flasher.py", "desktop_ui.py", "desktop_style.py", "profile_editor.py", "game_profiles.py",
                      "desktop_updates.py", "dominion.ico", "build_field_flasher.py", "requirements.txt"):
         shutil.copy2(TOOLS / filename, source_dir / filename)
+    shutil.copy2(wordmark_path(), source_dir / "iberian_ops.png")
     import esptool
     shutil.copytree(Path(esptool.__file__).parent, source_dir / "esptool",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)

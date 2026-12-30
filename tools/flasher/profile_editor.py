@@ -6,6 +6,7 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+from desktop_style import BG, ERROR, PAPER, label
 from game_profiles import (MODE_DESCRIPTIONS, MODE_NAMES, POINT_IDS, preset,
                            rule_fields, validate_profile)
 
@@ -26,7 +27,7 @@ class ProfileEditor:
     def __init__(self, owner, profile, new, save):
         self.window = tk.Toplevel(owner)
         self.window.title("IOP Dominion · " + ("Nuevo perfil" if new else "Editar perfil"))
-        self.window.configure(bg="white")
+        self.window.configure(bg=PAPER)
         self.window.transient(owner)
         self.window.geometry(f"700x{min(740, owner.winfo_screenheight() - 115)}")
         self.window.minsize(630, 510)
@@ -40,20 +41,19 @@ class ProfileEditor:
         self.fields = {}
         self.locations = []
 
-        footer = tk.Frame(self.window, bg="#EFF2EF", padx=18, pady=12)
+        footer = tk.Frame(self.window, bg=BG, padx=18, pady=12)
         footer.pack(side="bottom", fill="x")
-        tk.Label(footer, textvariable=self.error, bg="#EFF2EF", fg="#8F3C20", justify="left",
-                 wraplength=565).pack(anchor="w", fill="x")
+        label(footer, textvariable=self.error, bg=BG, fg=ERROR, wraplength=565).pack(anchor="w", fill="x")
         ttk.Button(footer, text="Guardar perfil", command=self.submit,
                    style="Primary.TButton").pack(side="right", pady=(5, 0))
         ttk.Button(footer, text="Cancelar", command=self.window.destroy).pack(side="right", padx=8, pady=(5, 0))
 
         scroll = ttk.Scrollbar(self.window)
         scroll.pack(side="right", fill="y")
-        self.canvas = tk.Canvas(self.window, bg="white", highlightthickness=0, yscrollcommand=scroll.set)
+        self.canvas = tk.Canvas(self.window, bg=PAPER, highlightthickness=0, yscrollcommand=scroll.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         scroll.configure(command=self.canvas.yview)
-        body = tk.Frame(self.canvas, bg="white", padx=23, pady=18)
+        body = tk.Frame(self.canvas, bg=PAPER, padx=23, pady=18)
         frame_id = self.canvas.create_window((0, 0), window=body, anchor="nw")
         self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(frame_id, width=event.width))
         body.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
@@ -67,7 +67,7 @@ class ProfileEditor:
         name.focus_set()
         if new:
             name.selection_range(0, "end")
-        selectors = tk.Frame(body, bg="white")
+        selectors = tk.Frame(body, bg=PAPER)
         selectors.pack(fill="x", pady=(15, 8))
         self.caption(selectors, "Plantilla").grid(row=0, column=0, sticky="w")
         self.caption(selectors, "Nodos físicos").grid(row=0, column=1, sticky="w", padx=12)
@@ -78,14 +78,13 @@ class ProfileEditor:
         self.node_picker = ttk.Combobox(selectors, width=8, values=list(range(1, len(POINT_IDS) + 1)),
                                         textvariable=self.nodes)
         self.node_picker.grid(row=1, column=1, sticky="w", padx=12)
-        self.rules = tk.Frame(body, bg="white")
+        self.rules = tk.Frame(body, bg=PAPER)
         self.rules.pack(fill="x", pady=(5, 0))
         self.build_rules()
 
     @staticmethod
     def caption(parent, text, size=10, *, bold=True, **kwargs):
-        return tk.Label(parent, text=text, bg="white", fg="#162C33", justify="left",
-                        font=("Segoe UI", size, "bold" if bold else "normal"), **kwargs)
+        return label(parent, text, size=size, bold=bold, **kwargs)
 
     def change_mode(self, _):
         mode = next(code for code, name in MODE_NAMES.items() if name == self.mode.get())
@@ -104,7 +103,7 @@ class ProfileEditor:
         mode, values = self.profile["mode"], self.profile["rules"]
         self.node_picker.configure(state="disabled" if mode == 6 else "readonly")
         self.caption(self.rules, MODE_DESCRIPTIONS[mode], bold=False, wraplength=590).pack(anchor="w", pady=(0, 8))
-        grid = tk.Frame(self.rules, bg="white")
+        grid = tk.Frame(self.rules, bg=PAPER)
         grid.pack(fill="x")
         grid.columnconfigure((0, 1), weight=1, uniform="fields")
         for index, (key, (title, _, _, _)) in enumerate(rule_fields(mode).items()):
@@ -121,7 +120,7 @@ class ProfileEditor:
 
     def mission_rules(self, values):
         self.caption(self.rules, "Nombres de los bandos").pack(anchor="w", pady=(12, 4))
-        armies = tk.Frame(self.rules, bg="white")
+        armies = tk.Frame(self.rules, bg=PAPER)
         armies.pack(fill="x")
         self.armies = [tk.StringVar(value=name) for name in values["army_names"]]
         for index, (name, value) in enumerate(zip(("USA (azul)", "ESP (rojo)"), self.armies)):
@@ -133,11 +132,11 @@ class ProfileEditor:
         self.caption(self.rules, "Ubicaciones de la misión").pack(anchor="w", pady=(12, 3))
         self.caption(self.rules, "Nombres ASCII de hasta 16 caracteres. Las claves y coordenadas admiten ceros iniciales.",
                      bold=False, wraplength=565).pack(anchor="w", pady=(0, 5))
-        self.rows = tk.Frame(self.rules, bg="white")
+        self.rows = tk.Frame(self.rules, bg=PAPER)
         self.rows.pack(fill="x")
         for column, title in enumerate(("Nombre", "Coordenadas", "Clave"), 1):
             self.caption(self.rows, title, size=9).grid(row=0, column=column, sticky="w", padx=(0, 8))
-        actions = tk.Frame(self.rules, bg="white")
+        actions = tk.Frame(self.rules, bg=PAPER)
         actions.pack(fill="x", pady=(8, 1))
         self.add = ttk.Button(actions, text="Añadir ubicación", command=self.add_location)
         self.add.pack(side="left")

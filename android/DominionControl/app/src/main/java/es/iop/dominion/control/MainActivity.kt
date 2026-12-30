@@ -12,9 +12,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -33,6 +35,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
+    private enum class ButtonStyle { Standard, Primary, Blue, Red }
+
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var client: BluetoothSessionService
     private var bound = false
@@ -147,10 +151,17 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun surface(fill: Int, stroke: Int? = null, radius: Int = 6) = GradientDrawable().apply {
+        setColor(getColor(fill))
+        cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1), getColor(stroke))
+    }
+
     private fun text(value: String, size: Float = 15f, bold: Boolean = false) = TextView(this).apply {
         this.text = value
         textSize = size
-        setTextColor(Color.rgb(20, 41, 56))
+        setTextColor(getColor(R.color.field_ink))
         if (bold) setTypeface(typeface, Typeface.BOLD)
         setPadding(0, dp(5), 0, dp(5))
     }
@@ -159,21 +170,65 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(16))
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = dp(16).toFloat()
-            }
+            background = surface(R.color.field_paper, R.color.field_border, 8)
         }
         parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        panel.addView(text(title, 19f, true))
+        panel.addView(text(title, 20f, true).apply {
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        })
+        panel.addView(View(this).apply { setBackgroundResource(R.color.field_sand) },
+            LinearLayout.LayoutParams(dp(26), dp(2)).apply { bottomMargin = dp(7) })
         return panel
     }
 
-    private fun button(parent: LinearLayout, label: String, action: () -> Unit) = Button(this).apply {
+    private fun button(parent: LinearLayout, label: String, style: ButtonStyle = ButtonStyle.Standard,
+                       action: () -> Unit) = Button(this).apply {
+        val fill = when (style) {
+            ButtonStyle.Primary -> R.color.field_olive
+            ButtonStyle.Blue -> R.color.field_blue
+            ButtonStyle.Red -> R.color.field_red
+            ButtonStyle.Standard -> R.color.field_tint
+        }
+        val standard = style == ButtonStyle.Standard
+        val border = if (standard) R.color.field_border else fill
+        val disabled = intArrayOf(-android.R.attr.state_enabled)
+        val content = StateListDrawable().apply {
+            addState(disabled, surface(R.color.field_disabled, R.color.field_border))
+            addState(intArrayOf(android.R.attr.state_focused), surface(fill, R.color.field_focus))
+            addState(intArrayOf(), surface(fill, border))
+        }
+        backgroundTintList = null
+        background = RippleDrawable(
+            ColorStateList.valueOf(if (standard) 0x25425636 else 0x38E0BE77),
+            content, surface(R.color.field_paper)
+        )
+        stateListAnimator = null
+        setTextColor(ColorStateList(arrayOf(disabled, intArrayOf()), intArrayOf(
+            getColor(R.color.field_muted), getColor(if (standard) R.color.field_ink else R.color.field_paper)
+        )))
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         text = label
         isAllCaps = false
         minHeight = dp(48)
+        setPadding(dp(13), dp(9), dp(13), dp(9))
         setOnClickListener { action() }
-        parent.addView(this, LinearLayout.LayoutParams(-1, -2))
+        parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
+
+    private fun header(parent: LinearLayout) {
+        val masthead = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = surface(R.color.field_graphite, radius = 8)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+        masthead.addView(IberianWordmarkView(this), LinearLayout.LayoutParams(-1, dp(56)))
+        masthead.addView(text("Dominion Control", 30f, true).apply {
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            setTextColor(getColor(R.color.field_paper))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        masthead.addView(View(this).apply { setBackgroundResource(R.color.field_sand) },
+            LinearLayout.LayoutParams(dp(36), dp(3)))
+        parent.addView(masthead, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(13) })
     }
 
     private fun input(parent: LinearLayout, label: String, password: Boolean = false,
@@ -201,7 +256,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(237, 243, 246))
+            setBackgroundColor(getColor(R.color.field_graphite))
         }
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -214,20 +269,19 @@ class MainActivity : Activity() {
             }
             insets
         }
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply { setBackgroundResource(R.color.field_background) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(16))
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         scroll.addView(content)
-        content.addView(text("DOMINION CONTROL", 26f, true))
-        content.addView(text("Configuración de campo · sin ordenador"))
+        header(content)
         val connection = panel(content, "Conectar al maletín")
         connectionText = text("Empareja IOP-Dominion en los ajustes de Bluetooth")
         connection.addView(connectionText)
         pin = input(connection, "Código de administración", password = true, limit = 16)
         pin.setText(Protocol.DEFAULT_PIN)
-        button(connection, "Conectar a un equipo emparejado") { chooseDevice() }
+        button(connection, "Conectar a un equipo emparejado", ButtonStyle.Primary) { chooseDevice() }
         button(connection, "Abrir ajustes Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         button(connection, "Desconectar") { if (bound) client.disconnect() }
         updateButton = button(connection, "Actualizar firmware del maletín") {
@@ -244,8 +298,8 @@ class MainActivity : Activity() {
         freshnessText = text("Sin telemetría", 13f)
         status.addView(freshnessText)
         telemetryContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        usaButton = button(status, "Seleccionar USA · azul") { command("select_army", JSONObject().put("army", "USA")) }
-        espButton = button(status, "Seleccionar ESP · rojo") { command("select_army", JSONObject().put("army", "ESP")) }
+        usaButton = button(status, "Seleccionar USA · azul", ButtonStyle.Blue) { command("select_army", JSONObject().put("army", "USA")) }
+        espButton = button(status, "Seleccionar ESP · rojo", ButtonStyle.Red) { command("select_army", JSONObject().put("army", "ESP")) }
         status.addView(text("Selecciona primero el bando; después introduce coordenadas y clave en el teclado del maletín. Si hay una descarga, pausa antes de cambiar de bando.", 13f))
         pauseButton = button(status, "Pausar descarga") { command("pause") }
         resetButton = button(status, "Reiniciar sesión") {
@@ -315,7 +369,7 @@ class MainActivity : Activity() {
             if (dirty) confirm("Descartar cambios", "Se sustituirán los campos por la configuración actual del maletín.") { readConfig(true) }
             else readConfig(true)
         }
-        saveButton = button(content, "Guardar en ESP32 y reiniciar sesión") { saveConfig() }
+        saveButton = button(content, "Guardar en ESP32 y reiniciar sesión", ButtonStyle.Primary) { saveConfig() }
         content.addView(text("Se guarda el modo elegido y sus parámetros al apagar. El progreso de la partida se borra al reiniciar. Cambiar ajustes no los replica a otros nodos LoRa.", 13f))
         setContentView(root)
         setFormEnabled(false)
@@ -359,7 +413,7 @@ class MainActivity : Activity() {
 
     private fun showMessage(message: String, error: Boolean = false) {
         feedbackText.text = message
-        feedbackText.setTextColor(if (error) Color.rgb(170, 43, 43) else Color.rgb(0, 110, 90))
+        feedbackText.setTextColor(getColor(if (error) R.color.field_red else R.color.field_olive))
     }
 
     private fun confirm(title: String, message: String, action: () -> Unit) {
@@ -507,7 +561,12 @@ class MainActivity : Activity() {
             age >= 2000 -> "TELEMETRÍA SIN ACTUALIZAR · última muestra hace ${age / 1000} s"
             else -> "EN DIRECTO · actualización cada 0,5 s · última muestra hace ${age / 1000.0} s"
         }
-        freshnessText.setTextColor(if (age >= 2000 || !liveSupported) Color.rgb(170, 43, 43) else Color.rgb(0, 110, 90))
+        val freshnessColor = when {
+            !authenticated || age == Long.MAX_VALUE -> R.color.field_muted
+            age >= 2000 || !liveSupported -> R.color.field_red
+            else -> R.color.field_olive
+        }
+        freshnessText.setTextColor(getColor(freshnessColor))
         updateMissionActions()
     }
 
@@ -569,6 +628,9 @@ class MainActivity : Activity() {
                     point.name, point.army, point.location, Protocol.pointState(point.state),
                     seconds / 60, seconds % 60, point.percent)
                 telemetryRows[index].second.progress = point.percent
+                telemetryRows[index].second.progressTintList = ColorStateList.valueOf(
+                    getColor(if (point.army == "USA") R.color.field_blue else R.color.field_red)
+                )
             }
         } else { telemetryContainer.removeAllViews(); telemetryRows.clear() }
         lastTelemetryAt = SystemClock.elapsedRealtime()

@@ -13,64 +13,16 @@ import uuid
 import webbrowser
 
 from desktop_updates import RELEASES_URL, VERSION, check_for_release, stage_release
+from desktop_style import (BG, BORDER, FONT, INK, MONO, MUTED, NAV, NAV_ACTIVE, NAV_LIGHT,
+                           NAV_MUTED, OLIVE, PAPER, SAND, SELECTION, TINT, WARNING, WARNING_INK,
+                           button, card, label, style, wordmark)
 from game_profiles import (MODE_DESCRIPTIONS, MODE_NAMES, POINT_IDS, data_home,
                            preset, read_profile, relay_plan, write_profile)
 from profile_editor import ProfileEditor
 
 
-BG = "#EFF2EF"
-PAPER = "#FFFFFF"
-INK = "#162C33"
-MUTED = "#496168"
-BORDER = "#CFDAD5"
-NAV = "#102A32"
-NAV_ACTIVE = "#21434A"
-MINT = "#B1F5CA"
-GREEN = "#1C604C"
-FONT = "Segoe UI"
 STEPS = ("Modalidad", "Conexión USB", "Instalación", "Comprobación")
 PAGES = ("Instalación", "Modalidades", "Monitor LoRa", "Actualizaciones")
-
-
-def style(root):
-    root.configure(background=BG)
-    root.option_add("*Font", (FONT, 10))
-    theme = ttk.Style(root)
-    theme.theme_use("clam")
-    theme.configure(".", font=(FONT, 10), background=PAPER, foreground=INK)
-    theme.configure("TButton", padding=(12, 8), borderwidth=1, relief="flat",
-                    background="#E7EFEB", foreground=INK, bordercolor=BORDER)
-    theme.map("TButton", background=[("pressed", BORDER), ("active", "#D7E7DF")],
-              foreground=[("disabled", "#627A73")])
-    theme.configure("Primary.TButton", background=GREEN, foreground=PAPER, bordercolor=GREEN,
-                    font=(FONT, 10, "bold"))
-    theme.map("Primary.TButton", background=[("disabled", "#E0EAE5"), ("active", "#124A3C")],
-              foreground=[("disabled", "#627A73")])
-    theme.configure("TCombobox", padding=6, fieldbackground=PAPER, arrowcolor=GREEN, bordercolor=BORDER)
-    theme.map("TCombobox", fieldbackground=[("readonly", PAPER)], foreground=[("readonly", INK)],
-              selectbackground=[("readonly", PAPER)], selectforeground=[("readonly", INK)])
-    theme.configure("TEntry", padding=5, bordercolor=BORDER, fieldbackground=PAPER)
-    theme.configure("Treeview", rowheight=31, fieldbackground=PAPER, borderwidth=0)
-    theme.configure("Treeview.Heading", padding=(7, 6), font=(FONT, 9, "bold"),
-                    background="#E7EFEB", borderwidth=0)
-    theme.map("Treeview", background=[("selected", "#D9F3E4")], foreground=[("selected", INK)])
-    theme.configure("Horizontal.TProgressbar", background=GREEN, troughcolor="#DDE9E1",
-                    bordercolor="#DDE9E1", lightcolor=GREEN, darkcolor=GREEN)
-
-
-def label(parent, text="", *, bg=PAPER, fg=INK, size=10, bold=False, **options):
-    return tk.Label(parent, text=text, background=bg, foreground=fg,
-                    font=(FONT, size, "bold" if bold else "normal"), justify="left", **options)
-
-
-def card(parent, bg=PAPER, padding=23):
-    return tk.Frame(parent, bg=bg, padx=padding, pady=padding,
-                    highlightthickness=1, highlightbackground=BORDER if bg == PAPER else bg)
-
-
-def button(parent, text, command, primary=False, **options):
-    return ttk.Button(parent, text=text, command=command,
-                      style="Primary.TButton" if primary else "TButton", **options)
 
 
 class Desktop:
@@ -134,35 +86,38 @@ class Desktop:
         rail = tk.Frame(self.root, width=220, background=NAV)
         rail.pack(side="left", fill="y")
         rail.pack_propagate(False)
-        brand = tk.Frame(rail, background=NAV, padx=20, pady=28)
+        brand = tk.Frame(rail, background=NAV, padx=18, pady=22)
         brand.pack(fill="x")
-        logo = tk.Canvas(brand, width=32, height=34, bg=NAV, highlightthickness=0)
-        logo.pack(side="left")
-        logo.create_rectangle(1, 5, 28, 29, fill=MINT, width=0)
-        logo.create_rectangle(8, 11, 21, 14, fill=NAV, width=0)
-        logo.create_rectangle(8, 18, 17, 21, fill=NAV, width=0)
-        label(brand, "IOP DOMINION", bg=NAV, fg=PAPER, size=13, bold=True).pack(side="left", padx=(5, 0))
+        wordmark(brand).pack(anchor="w", fill="x")
+        label(brand, "DOMINION", bg=NAV, fg=PAPER, size=19, bold=True).pack(anchor="w", pady=(11, 0))
+        tk.Frame(brand, bg=SAND, height=2, width=32).pack(anchor="w", pady=(5, 0))
         group = tk.Frame(rail, bg=NAV, padx=13)
         group.pack(fill="x", pady=(5, 0))
         self.nav = []
         for index, name in enumerate(PAGES):
-            item = tk.Button(group, text=name, command=lambda page=index: self.show_page(page), anchor="w",
+            row = tk.Frame(group, bg=NAV)
+            row.pack(fill="x", pady=2)
+            marker = tk.Frame(row, bg=NAV, width=3)
+            marker.pack(side="left", fill="y")
+            item = tk.Button(row, text=name, command=lambda page=index: self.show_page(page), anchor="w",
                              relief="flat", borderwidth=0, cursor="hand2", padx=13, pady=11,
                              takefocus=True, activebackground=NAV_ACTIVE, activeforeground=PAPER,
-                             highlightthickness=1, highlightbackground=NAV, highlightcolor=MINT)
-            item.pack(fill="x", pady=2)
-            self.nav.append(item)
+                             highlightthickness=1, highlightbackground=NAV, highlightcolor=SAND)
+            item.pack(side="left", fill="x", expand=True)
+            self.nav.append((item, marker))
         footer = tk.Frame(rail, bg=NAV, padx=23, pady=22)
         footer.pack(side="bottom", fill="x")
         label(footer, "ESP32 DevKit", bg=NAV, fg=PAPER, bold=True).pack(anchor="w")
-        label(footer, f"USB  /  LoRa 433 MHz\nWindows · {self.version}", bg=NAV,
-              fg="#B3CBCB", size=9).pack(anchor="w", pady=(4, 0))
+        label(footer, f"USB / LoRa 433 MHz\nWindows · {self.version}", bg=NAV,
+              fg=NAV_MUTED, size=9, family=MONO).pack(anchor="w", pady=(4, 0))
         workspace = tk.Frame(self.root, bg=BG, padx=30, pady=22)
         workspace.pack(side="left", fill="both", expand=True)
         header = tk.Frame(workspace, bg=BG)
         header.pack(fill="x")
         label(header, "Consola de campo", bg=BG, fg=MUTED, bold=True).pack(side="left")
-        label(header, bg=BG, fg=GREEN, bold=True, textvariable=self.usb_summary).pack(side="right")
+        label(header, bg=TINT, fg=OLIVE, bold=True, family=MONO, padx=10, pady=4,
+              textvariable=self.usb_summary).pack(side="right")
+        tk.Frame(workspace, bg=BORDER, height=1).pack(fill="x", pady=(9, 0))
         self.content = tk.Frame(workspace, bg=BG)
         self.content.pack(fill="both", expand=True, pady=(16, 0))
 
@@ -174,9 +129,10 @@ class Desktop:
         for child in self.content.winfo_children():
             child.destroy()
         self.page = page
-        for index, item in enumerate(self.nav):
+        for index, (item, marker) in enumerate(self.nav):
             active = index == page
-            item.configure(bg=NAV_ACTIVE if active else NAV, fg=MINT if active else "#D5E4E3",
+            marker.configure(bg=SAND if active else NAV)
+            item.configure(bg=NAV_ACTIVE if active else NAV, fg=SAND if active else NAV_LIGHT,
                            font=(FONT, 11, "bold" if active else "normal"))
         (self.install_page, self.library_page, self.monitor_page, self.updates_page)[page]()
 
@@ -196,7 +152,7 @@ class Desktop:
         for index, name in enumerate(STEPS):
             current = index == self.step
             text = f"{'✓' if index < self.step else index + 1}   {name}"
-            label(steps, text, bg=GREEN if current else "#DCE7E1", fg=PAPER if current else INK,
+            label(steps, text, bg=SAND if current else SELECTION, fg=INK,
                   bold=current, padx=6, pady=9).pack(side="left", fill="x", expand=True, padx=(0, 4))
 
         columns = tk.Frame(self.content, bg=BG)
@@ -272,12 +228,12 @@ class Desktop:
                   fg=MUTED, wraplength=420).pack(anchor="w")
             button(parent, "Ver registro de carga", lambda: self.show_page(2)).pack(anchor="w", pady=(10, 0))
         else:
-            warning = tk.Frame(parent, bg="#FCF2D9", padx=13, pady=12)
+            warning = tk.Frame(parent, bg=WARNING, padx=13, pady=12)
             warning.pack(fill="x")
-            label(warning, "La instalación restablece los ajustes del nodo", bg="#FCF2D9", bold=True,
+            label(warning, "La instalación restablece los ajustes del nodo", bg=WARNING, bold=True,
                   wraplength=400).pack(anchor="w")
             label(warning, "Se sustituyen la configuración, el PIN de servicio y los emparejamientos Bluetooth.",
-                  bg="#FCF2D9", fg="#5C5134", wraplength=400).pack(anchor="w", pady=(4, 0))
+                  bg=WARNING, fg=WARNING_INK, wraplength=400).pack(anchor="w", pady=(4, 0))
         self.wizard_footer(parent, "Reintentar" if failed else "Instalar en este nodo", self.start_flash)
         self.port_changed()
 
@@ -309,22 +265,33 @@ class Desktop:
         count = self.profile["points"]
         mode = self.profile["mode"]
         label(parent, "Plan de despliegue", bg=NAV, fg=PAPER, size=13, bold=True).pack(anchor="w")
-        label(parent, self.profile["name"], bg=NAV, fg="#B3CBCB", wraplength=205).pack(anchor="w", pady=(4, 0))
-        canvas = tk.Canvas(parent, width=210, height=155, bg=NAV, highlightthickness=0)
-        canvas.pack(pady=(12, 8))
-        sites = ((104, 78), (104, 25), (167, 47), (167, 109), (104, 131), (41, 109), (41, 47))
+        label(parent, self.profile["name"], bg=NAV, fg=NAV_MUTED, wraplength=205).pack(anchor="w", pady=(4, 0))
+        canvas = tk.Canvas(parent, width=210, height=180, bg="#30382D", highlightthickness=1,
+                           highlightbackground="#606954")
+        canvas.pack(pady=(14, 11))
+        for x in range(20, 210, 24):
+            canvas.create_line(x, 0, x, 180, fill="#3C4738")
+        for y in range(18, 180, 24):
+            canvas.create_line(0, y, 210, y, fill="#3C4738")
+        for index in range(5):
+            shift = 13 * index
+            canvas.create_line(0, 71 + shift, 34, 65 + shift, 67, 25 + shift,
+                               103, 27 + shift, 139, 62 + shift, 173, 64 + shift,
+                               210, 39 + shift, fill="#53634C", smooth=True)
+        sites = ((105, 88), (105, 28), (167, 53), (167, 121), (105, 150), (42, 121), (42, 53))
         if count == 2:
-            sites = ((51, 78), (156, 78))
+            sites = ((51, 88), (156, 88))
         if mode not in (5, 6):
             origins = sites if mode == 4 else (sites[0],) * count
             for origin, target in zip(origins, sites[1:count]):
-                canvas.create_line(*origin, *target, fill="#628784", dash=(3, 5), width=2)
+                canvas.create_line(*origin, *target, fill=SAND, dash=(3, 5), width=2)
         for node, (x, y) in zip(POINT_IDS[:count], sites):
             verified = node in self.completed
-            canvas.create_oval(x-18, y-18, x+18, y+18, outline=MINT if verified else "#7FA4A1",
-                               fill=MINT if verified else NAV_ACTIVE, width=2)
-            canvas.create_text(x, y, text=str(node), fill=NAV if verified else PAPER, font=(FONT, 11, "bold"))
-        label(parent, f"{len(self.completed)} de {count} cargas verificadas", bg=NAV, fg=MINT,
+            edge = SAND if verified or (self.step == 2 and str(node) == self.node.get()) else NAV_MUTED
+            canvas.create_rectangle(x-16, y-14, x+16, y+14, outline=edge,
+                                    fill=SAND if verified else NAV, width=2)
+            canvas.create_text(x, y, text=f"N{node}", fill=NAV if verified else PAPER, font=(MONO, 11, "bold"))
+        label(parent, f"{len(self.completed)} de {count} cargas verificadas", bg=NAV, fg=SAND,
               bold=True, wraplength=205).pack(anchor="w")
         hints = {
             3: f"Colina: nodo {POINT_IDS[0]}.",
@@ -335,7 +302,7 @@ class Desktop:
         }
         hint = hints.get(mode, "ID 4 reservado al organizador." if count > 3
                          else "Los enlaces se comprueban en el monitor LoRa.")
-        label(parent, hint, bg=NAV, fg="#B3CBCB", wraplength=205).pack(anchor="w", pady=(8, 0))
+        label(parent, hint, bg=NAV, fg=NAV_MUTED, wraplength=205).pack(anchor="w", pady=(8, 0))
 
     def profile_choices(self):
         return {f"{value['name']}  ·  {'Plantilla' if isinstance(key, int) else 'Personalizado'}": key
@@ -605,7 +572,7 @@ class Desktop:
         self.monitor_add = button(controls, "Abrir puerto", self.start_monitor, primary=True)
         self.monitor_add.pack(side="left", padx=(0, 8))
         button(controls, "Detener monitores", self.stop_monitors).pack(side="left")
-        label(panel, textvariable=self.monitor_summary, fg=GREEN, bold=True,
+        label(panel, textvariable=self.monitor_summary, fg=OLIVE, bold=True,
               wraplength=660).pack(anchor="w", pady=(10, 6))
         links = tk.Frame(panel, bg=PAPER)
         links.pack(fill="x")
@@ -627,7 +594,7 @@ class Desktop:
         button(header, "Guardar registro", self.save_log).pack(side="right")
         log = tk.Frame(console, bg=NAV)
         log.pack(fill="both", expand=True)
-        self.output = tk.Text(log, bg="#0B2028", fg="#D0E6DF", font=("Consolas", 9),
+        self.output = tk.Text(log, bg="#1C231B", fg=NAV_LIGHT, font=(MONO, 9),
                               relief="flat", height=4, wrap="word", padx=8, pady=8,
                               highlightthickness=0)
         scroll_log = ttk.Scrollbar(log, command=self.output.yview)
@@ -731,7 +698,7 @@ class Desktop:
             label(panel, f"Disponible · {self.release.version}", size=14, bold=True).pack(anchor="w", pady=(5, 7))
             if self.update_state == "downloading":
                 ttk.Progressbar(panel, variable=self.download_percent, maximum=100).pack(fill="x", pady=(0, 8))
-            notes = tk.Text(panel, height=7, wrap="word", relief="flat", background="#F0F5F1",
+            notes = tk.Text(panel, height=7, wrap="word", relief="flat", background=TINT,
                             foreground=INK, padx=10, pady=7, font=(FONT, 10))
             notes.insert("1.0", self.release.notes or "Consulta la publicación para ver los cambios.")
             notes.configure(state="disabled")

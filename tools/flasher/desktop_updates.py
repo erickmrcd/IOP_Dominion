@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import zipfile
 
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 REPOSITORY = "erickmrcd/IOP_Dominion"
 RELEASES_URL = f"https://github.com/{REPOSITORY}/releases"
 ARCHIVE = "IOP-Dominio-Windows-x64.zip"
