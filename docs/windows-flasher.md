@@ -26,7 +26,7 @@ durante la carga; instalar el controlador puede requerir Internet y permisos.
    `IOP-Dominion-1` / `IOP-Dominion-2`.
 
 **Instalar sustituye la particion NVS completa**: ajustes, PIN de servicio y
-emparejamientos Bluetooth anteriores. El PIN de servicio vuelve a `246810`.
+emparejamientos Bluetooth anteriores. Tras la carga se aplica el PIN inicial del firmware.
 La identidad sobrevive a reinicios y a guardar ajustes desde Android.
 La comprobación del asistente confirma la escritura. Comprueba el arranque en
 la pantalla de cada maletín y valida la recepción LoRa en campo.

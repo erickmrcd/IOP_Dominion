@@ -39,7 +39,7 @@ antes de conectar, sin realizar una busqueda propia.
 1. Cargar el perfil de firmware `node1_mission`. Sigue siendo el predeterminado.
 2. En ajustes Bluetooth del telefono, emparejar **IOP-Dominion-1**. El sufijo es
    el ID fisico del nodo (`-2`, `-3` para los otros perfiles).
-3. Abrir Dominion Control e introducir el codigo de administracion **246810**
+3. Abrir Dominion Control e introducir el codigo de administracion de este nodo
    (valor inicial ya rellenado; si lo cambiaste, escribir el nuevo antes de conectar).
 4. Pulsar **Conectar a un equipo emparejado**, permitir Dispositivos cercanos y
    seleccionar el nodo. La app autentica y lee sus ajustes automaticamente.
