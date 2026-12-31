@@ -1,0 +1,145 @@
+name: Wiki
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'ROADMAP.md'
+      - 'CONTRIBUTING.md'
+      - 'AGENTS.md'
+      - 'android/DominionControl/README.md'
+      - 'test/README.md'
+      - 'tools/wiki/**'
+      - '.github/workflows/wiki.yml'
+  pull_request:
+    branches: [dev, master]
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'ROADMAP.md'
+      - 'CONTRIBUTING.md'
+      - 'AGENTS.md'
+      - 'android/DominionControl/README.md'
+      - 'test/README.md'
+      - 'tools/wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar la Wiki desde master
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Validar y generar vista previa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Ejecutar pruebas
+        run: python -m unittest discover -s tools/wiki -v
+      - name: Generar y validar páginas
+        shell: bash
+        run: python tools/wiki/generate_wiki.py --preview --output "$RUNNER_TEMP/wiki-preview" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: wiki-preview
+          path: ${{ runner.temp }}/wiki-preview/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Sincronizar la Wiki oficial
+    needs: preview
+    if: >-
+      github.repository == 'erickmrcd/IOP_Dominion' &&
+      github.ref == 'refs/heads/master' &&
+      vars.WIKI_PUBLISH_ENABLED == 'true' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: iop-dominion-wiki-publication
+      cancel-in-progress: false
+    environment: wiki-publication
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # A queued deployment always uses the current reviewed documentation.
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Clonar Wiki y preparar los cambios
+        id: prepare
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          wiki="$RUNNER_TEMP/iop-dominion-wiki"
+          if ! git clone https://github.com/erickmrcd/IOP_Dominion.wiki.git "$wiki"; then
+            echo "::error::Comprueba que la Wiki está habilitada y que su primera página se creó en GitHub."
+            exit 1
+          fi
+          git -C "$wiki" rev-parse --verify HEAD
+          branch=$(git -C "$wiki" symbolic-ref --short HEAD)
+          source=$(git rev-parse HEAD)
+          printf 'Fuente %s · rama Wiki %s\n\n' "$source" "$branch" >> "$GITHUB_STEP_SUMMARY"
+          python tools/wiki/generate_wiki.py --output "$wiki" | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C "$wiki" add -A -- .
+          if git -C "$wiki" diff --cached --quiet; then
+            echo 'La Wiki ya está sincronizada.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -C "$wiki" -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs: sincronizar Wiki desde ${source:0:12}"
+          printf 'branch=%s\n' "$branch" >> "$GITHUB_OUTPUT"
+      - name: Verificar acceso y publicar
+        if: steps.prepare.outputs.branch != ''
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_PUBLISH_TOKEN }}
+          WIKI_BRANCH: ${{ steps.prepare.outputs.branch }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ -z "$WIKI_TOKEN" ]]; then
+            echo "::error::Configura WIKI_PUBLISH_TOKEN en el entorno wiki-publication."
+            exit 1
+          fi
+          wiki="$RUNNER_TEMP/iop-dominion-wiki"
+          export GIT_ASKPASS="$RUNNER_TEMP/iop-wiki-askpass"
+          umask 077
+          trap 'rm -f -- "$GIT_ASKPASS"' EXIT
+          cat > "$GIT_ASKPASS" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*github.com*) printf '%s\n' x-access-token ;;
+            *Password*github.com*) printf '%s\n' "$WIKI_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$GIT_ASKPASS"
+          if ! git -C "$wiki" -c credential.helper= push --dry-run origin "HEAD:refs/heads/$WIKI_BRANCH"; then
+            echo "::error::GitHub no aceptó la prueba de escritura. Revisa el token, su vigencia y el acceso a la Wiki."
+            exit 1
+          fi
+          git -C "$wiki" -c credential.helper= push origin "HEAD:refs/heads/$WIKI_BRANCH"
+          printf '\nWiki publicada en el commit `%s`.\n' "$(git -C "$wiki" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

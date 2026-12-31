@@ -1,0 +1,61 @@
+{
+  "categories": [
+    {
+      "title": "Empezar",
+      "pages": [
+        {"slug": "Instalacion", "title": "Instalación y primera puesta en marcha", "path": "docs/bringup-plan.md", "sections": ["Preparacion electrica", "Self-test manual", "Comprobacion de pulsadores por USB"]},
+        {"slug": "Instalacion-del-segundo-nodo", "title": "Instalación del segundo nodo", "path": "docs/second-case.md", "sections": ["Placa de reemplazo: carga autonoma en Windows", "Comprobar el montaje antes de alimentar"]},
+        {"slug": "Organizacion", "title": "Manual del organizador", "path": "docs/wiki-organizer.md"},
+        {"slug": "Android", "title": "Dominion Control para Android", "path": "android/DominionControl/README.md", "sections": ["Abrir y cargar en el telefono", "Primera conexion", "Configurar", "Estado y desconexion", "Referencias oficiales", "Seleccion y telemetria en directo", "Nombres de lugares"], "intro": true},
+        {"slug": "Windows", "title": "Consola Windows", "path": "docs/windows-flasher.md", "sections": ["Preparar dos puntos de Dominio", "Crear modalidades", "Actualizar el ejecutable", "Comprobar LoRa en ambos sentidos", "Mas puntos e identidad", "Imagenes y provision", "Generar y verificar"], "intro": true}
+      ]
+    },
+    {
+      "title": "Partidas",
+      "pages": [
+        {"slug": "Modos-de-juego", "title": "Modos de juego", "path": "docs/game-modes.md"},
+        {"slug": "Configuracion-de-partida", "title": "Configuración de partida", "path": "docs/match-configuration.md"},
+        {"slug": "Topologia", "title": "Topología de red", "path": "docs/topology.md"},
+        {"slug": "Conquista-encadenada", "title": "Conquista encadenada", "path": "docs/conquista-encadenada.md", "sections": ["Preparar ambos maletines", "Jugar"]},
+        {"slug": "Mision-de-descarga", "title": "Misión de descarga", "path": "docs/scripted-mission.md", "sections": ["Perfil de firmware", "Tiempo y radio"]}
+      ]
+    },
+    {
+      "title": "Hardware y firmware",
+      "pages": [
+        {"slug": "Hardware", "title": "Hardware de campo", "path": "docs/hardware-final.md"},
+        {"slug": "Pinout", "title": "Pinout", "path": "docs/pinout.md"},
+        {"slug": "Cableado", "title": "Cableado de referencia", "path": "docs/wiring-final.md"},
+        {"slug": "Montaje", "title": "Montaje y diagramas", "path": "docs/wiring-node-assembly.md"},
+        {"slug": "Alimentacion", "title": "Alimentación", "path": "docs/power.md"},
+        {"slug": "Firmware", "title": "Firmware y compilación", "path": "README.md", "sections": ["Compilacion", "Estado real de implementacion", "Validaciones fisicas pendientes"]}
+      ]
+    },
+    {
+      "title": "Arquitectura y protocolos",
+      "pages": [
+        {"slug": "Arquitectura", "title": "Arquitectura", "path": "docs/architecture.md"},
+        {"slug": "LoRa", "title": "Protocolo LoRa", "path": "docs/lora-protocol.md"},
+        {"slug": "Bluetooth", "title": "Configuración Bluetooth y OTA", "path": "docs/bluetooth-control.md", "sections": ["Arquitectura", "Aplicacion y persistencia", "Telemetria y nombres operativos (`scripted-live-2`)", "Nombres de posiciones (extension aditiva `mission_ui:3`)", "Conexion Android con pantalla bloqueada (app 1.1.0)", "Firmware por Bluetooth con Dominion Control 1.2"]}
+      ]
+    },
+    {
+      "title": "Desarrollo y soporte",
+      "pages": [
+        {"slug": "Desarrollo", "title": "Desarrollo y contribución", "path": "CONTRIBUTING.md"},
+        {"slug": "Pruebas", "title": "Pruebas de software y bancada", "path": "test/README.md", "sections": ["Perfil multinodo Dominio/LoRa", "Lo que no cubre `native_test`"]},
+        {"slug": "Versionado", "title": "Versionado y madurez", "path": "docs/versioning.md"},
+        {"slug": "Compatibilidad", "title": "Compatibilidad", "path": "docs/compatibility.md"},
+        {"slug": "Cambios", "title": "Registro de cambios", "path": "CHANGELOG.md"},
+        {"slug": "Roadmap", "title": "Roadmap", "path": "ROADMAP.md"},
+        {"slug": "Resolucion-de-problemas", "title": "Resolución de problemas", "path": "docs/troubleshooting.md", "sections": ["Tension superior a 3.3 V en teclado o pull-ups", "USB alimenta, pero no aparece puerto serie", "No arranca el ESP32", "Conflicto SPI o red degradada", "Nodo remoto `UNKNOWN`, `STALE` u `OFFLINE`", "`CFG MISMATCH`", "No se puede editar el nombre del lugar", "Bluetooth se corta al bloquear el telefono"]}
+      ]
+    }
+  ],
+  "references": [
+    "AGENTS.md",
+    "docs/diagrams/node-peripherals.svg",
+    "docs/diagrams/node-power-inputs.svg",
+    "docs/diagrams/node-wiring-2026-10-12.pdf"
+  ]
+}

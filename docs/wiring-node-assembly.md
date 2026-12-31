@@ -153,7 +153,7 @@ Antes de cablear IN, verificar que el módulo se controla con 3,3 V y no devuelv
 1. Sin USB ni batería, montar masas, cuatro pull-ups, contactos NO, teclado y señales LCD/LoRa conforme a las dos láminas. Dejar X y potencia de cargas aislados.
 2. Instalar y ajustar el buck a 3,3 V **con OUT+ desconectado de toda la electrónica**. Medir entre OUT+ y OUT-, comprobar polaridad y luego validar tensión con carga. Confirmar el método de alimentación del DevKit concreto.
 3. Comprobar continuidad de las cuatro resistencias y de los contactos NO; comprobar ausencia de cortos. En prueba USB, aislar OUT+ del buck y mantener batería/cargas desconectadas.
-4. Seguir [bringup-plan.md](bringup-plan.md) y [wiring-bench.md](wiring-bench.md): validar ambos botones, doce teclas, arranque con LCD y alimentación de radio durante TX con antena instalada. Esta guía no sustituye ni cambia los comandos de self-test existentes.
+4. Seguir la [guía de puesta en marcha](bringup-plan.md): validar ambos botones, doce teclas, arranque con LCD y alimentación de radio durante TX con antena instalada. Esta guía no sustituye ni cambia los comandos de self-test existentes.
 5. Identificar tensiones de lámparas/buzzer, circuito VCC/IN de módulos de relé, corrientes y polaridad. Solo entonces completar las ramas de potencia, fusible y protección de descarga.
 6. Repetir comprobaciones eléctricas por nodo antes de copiar el montaje. Todos usan el mismo pinout; cargar su entorno PlatformIO e identidad propios. La validación anterior de un nodo no certifica los demás ni la sincronización por radio real.
 
