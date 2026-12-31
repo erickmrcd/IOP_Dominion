@@ -1,7 +1,14 @@
 name: Publicar IOP Dominion
 
 on:
+  pull_request_target:
+    types: [closed]
+    branches: [master]
   workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Número de PR aprobado y fusionado en master (opcional)
+        type: string
   push:
     tags:
       - desktop-v*
@@ -10,14 +17,109 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    name: Comprobar la aprobación y seleccionar la revisión
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ref: ${{ steps.source.outputs.ref }}
+      tag: ${{ steps.source.outputs.tag }}
+      pull_request: ${{ steps.source.outputs.pull_request }}
+    steps:
+      - name: Resolver la revisión a publicar
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+        run: |
+          if [[ -z "$PR_NUMBER" ]]; then
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            if [[ "$GITHUB_EVENT_NAME" == 'push' ]]; then
+              echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          if [[ "$GITHUB_REF" != 'refs/heads/master' || ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Selecciona master e indica un número de PR válido."
+            exit 1
+          fi
+
+          pages=$(gh api graphql --paginate --slurp -F owner="${GH_REPO%/*}" \
+            -F repo="${GH_REPO#*/}" -F number="$PR_NUMBER" -f query='
+            query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $repo) {
+                pullRequest(number: $number) {
+                  baseRefName
+                  mergedAt
+                  mergeCommit { oid }
+                  latestOpinionatedReviews(first: 100, after: $endCursor, writersOnly: true) {
+                    nodes { state submittedAt }
+                    pageInfo { hasNextPage endCursor }
+                  }
+                }
+              }
+            }')
+          commit=$(jq -er '
+            .[0].data.repository.pullRequest
+            | select(.baseRefName == "master" and .mergedAt != null)
+            | .mergeCommit.oid | strings | select(test("^[a-f0-9]{40}$"))
+          ' <<< "$pages") || {
+            echo "::error::La PR #$PR_NUMBER debe estar fusionada en master."
+            exit 1
+          }
+          approved=$(jq -r '
+            [.[].data.repository.pullRequest
+              | .mergedAt as $merged
+              | .latestOpinionatedReviews.nodes[]
+              | select(.submittedAt != null and .submittedAt <= $merged)
+              | .state]
+            | any(. == "APPROVED") and all(. != "CHANGES_REQUESTED")
+          ' <<< "$pages")
+          if [[ "$approved" != 'true' ]]; then
+            echo "::notice::La PR #$PR_NUMBER no tenía una aprobación vigente sin solicitudes de cambios al fusionarse."
+            echo "Publicación omitida para la PR #$PR_NUMBER por el estado de la revisión." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Verificar la pertenencia a master antes de compilar con secretos de distribución.
+          status=$(gh api "repos/$GH_REPO/compare/$commit...master" --jq '.status')
+          if [[ "$status" != 'ahead' && "$status" != 'identical' ]]; then
+            echo "::error::El commit de fusión ya no pertenece al historial de master."
+            exit 1
+          fi
+          {
+            echo "ref=$commit"
+            echo "tag=pr-$PR_NUMBER"
+            echo "pull_request=$PR_NUMBER"
+          } >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: prepare
+    if: needs.prepare.outputs.ref != ''
     runs-on: windows-2022
     env:
       PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.prepare.outputs.pull_request != '' && 'refs/heads/master' || needs.prepare.outputs.ref }}
+          fetch-depth: ${{ needs.prepare.outputs.pull_request != '' && '0' || '1' }}
           persist-credentials: false
+      - name: Seleccionar el commit fusionado
+        if: needs.prepare.outputs.pull_request != ''
+        shell: bash
+        env:
+          MERGE_SHA: ${{ needs.prepare.outputs.ref }}
+        run: |
+          git merge-base --is-ancestor "$MERGE_SHA" HEAD
+          git switch --detach "$MERGE_SHA"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -41,6 +143,8 @@ jobs:
           if-no-files-found: error
 
   android:
+    needs: prepare
+    if: needs.prepare.outputs.ref != ''
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -51,7 +155,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.prepare.outputs.pull_request != '' && 'refs/heads/master' || needs.prepare.outputs.ref }}
+          fetch-depth: ${{ needs.prepare.outputs.pull_request != '' && '0' || '1' }}
           persist-credentials: false
+      - name: Seleccionar el commit fusionado
+        if: needs.prepare.outputs.pull_request != ''
+        env:
+          MERGE_SHA: ${{ needs.prepare.outputs.ref }}
+        run: |
+          git merge-base --is-ancestor "$MERGE_SHA" HEAD
+          git switch --detach "$MERGE_SHA"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -61,10 +174,10 @@ jobs:
       - name: Preparar APK para distribución
         id: package
         env:
-          KEYSTORE_B64: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
-          KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || '' }}
-          KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_PASSWORD || '' }}
+          KEYSTORE_B64: ${{ needs.prepare.outputs.tag != '' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ needs.prepare.outputs.tag != '' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ needs.prepare.outputs.tag != '' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ needs.prepare.outputs.tag != '' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           output="$RUNNER_TEMP/dominion-apk"
           mkdir -p "$output"
@@ -101,11 +214,14 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: [windows, android]
+    if: needs.prepare.outputs.tag != ''
+    needs: [prepare, windows, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    concurrency:
+      group: iop-dominion-release-${{ needs.prepare.outputs.tag }}
+      queue: max
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -117,17 +233,59 @@ jobs:
           path: android-release
       - name: Publicar en GitHub Releases
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ (needs.prepare.outputs.pull_request != '' && secrets.RELEASE_PUBLISH_TOKEN) || github.token }}
           GH_REPO: ${{ github.repository }}
           ANDROID_SIGNED: ${{ needs.android.outputs.signed }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.ref }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pull_request }}
+        shell: bash
         run: |
           assets=(IOP-Dominio-Windows-x64.zip)
-          title="IOP Dominion · Windows ${GITHUB_REF_NAME#desktop-v}"
           if [[ "$ANDROID_SIGNED" == 'true' ]]; then
             apk=(android-release/Dominion-Control-*.apk)
             [[ "${#apk[@]}" -eq 1 && -f "${apk[0]}" ]]
             assets+=("${apk[0]}")
-            title+=" y Android"
           fi
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
-            --verify-tag --title "$title" --generate-notes
+
+          if [[ -z "$PR_NUMBER" ]]; then
+            title="IOP Dominion · Windows ${RELEASE_TAG#desktop-v}"
+            if [[ "$ANDROID_SIGNED" == 'true' ]]; then
+              title+=" y Android"
+            fi
+            gh release create "$RELEASE_TAG" "${assets[@]}" \
+              --verify-tag --title "$title" --generate-notes
+            exit 0
+          fi
+
+          tagged_commit=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
+            | jq -r --arg ref "refs/tags/$RELEASE_TAG" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -n "$tagged_commit" && "$tagged_commit" != "$RELEASE_SHA" ]]; then
+            echo "::error::El tag $RELEASE_TAG apunta a otro commit."
+            exit 1
+          fi
+
+          if release=$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,targetCommitish,url); then
+            if jq -e '.isDraft' <<< "$release" > /dev/null; then
+              [[ "$(jq -r '.targetCommitish' <<< "$release")" == "$RELEASE_SHA" ]]
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+              gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+            else
+              [[ "$tagged_commit" == "$RELEASE_SHA" ]]
+              jq -er 'select(.isPrerelease) | .url' <<< "$release"
+            fi
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" --target "$RELEASE_SHA" \
+              --title "IOP Dominion · PR #$PR_NUMBER" --prerelease --latest=false \
+              --notes "Cambios de la [PR #$PR_NUMBER]($GITHUB_SERVER_URL/$GH_REPO/pull/$PR_NUMBER)."
+          fi
+
+  wiki:
+    name: Generar y actualizar la Wiki
+    if: needs.prepare.outputs.pull_request != ''
+    needs: prepare
+    uses: ./.github/workflows/wiki.yml
+    with:
+      publish: true
+    secrets:
+      WIKI_PUBLISH_TOKEN: ${{ secrets.WIKI_PUBLISH_TOKEN }}

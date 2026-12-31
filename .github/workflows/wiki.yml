@@ -33,6 +33,14 @@ on:
         description: Publicar la Wiki desde master
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        required: true
+    secrets:
+      WIKI_PUBLISH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -69,12 +77,12 @@ jobs:
       github.repository == 'erickmrcd/IOP_Dominion' &&
       github.ref == 'refs/heads/master' &&
       vars.WIKI_PUBLISH_ENABLED == 'true' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+      inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
       group: iop-dominion-wiki-publication
-      cancel-in-progress: false
+      queue: max
     environment: wiki-publication
     defaults:
       run:

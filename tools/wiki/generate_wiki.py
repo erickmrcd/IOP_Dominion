@@ -273,6 +273,13 @@ def synchronize(destination, pages):
     for path in existing.values():
         name = planned.get(path.stem.replace(" ", "-").casefold())
         if name and (path.name != name or path.name not in managed):
+            if (
+                path.name == name == "Home.md"
+                and not path.is_symlink()
+                and path.is_file()
+                and path.read_bytes().rstrip(b"\r\n") == b"Welcome to the IOP_Dominion wiki!"
+            ):
+                continue
             raise WikiError(f"Colisión con una página no gestionada o de nombre ambiguo ({name}).")
 
     deleted = sorted(managed.keys() - pages.keys())
