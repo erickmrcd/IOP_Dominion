@@ -33,6 +33,14 @@ class DesktopUpdateTests(unittest.TestCase):
         self.assertEqual(find_release(releases, "2.0.0").version, "2.10.0")
         self.assertIsNone(find_release(releases, "2.10.0"))
 
+    def test_requires_explicit_stable_metadata_and_rejects_experimental_tags(self):
+        releases = [published(f"3.0.0-{stage}.1") for stage in ("alpha", "beta", "rc")]
+        for flag in ("draft", "prerelease"):
+            missing_flag = published("3.0.0")
+            del missing_flag[flag]
+            releases.append(missing_flag)
+        self.assertIsNone(find_release(releases, "2.2.0"))
+
     def test_stages_verified_package_and_can_retry(self):
         package = archive_with({EXECUTABLE: b"exe", "source/desktop_ui.py": b"source"})
         release = Release("2.0.1", "desktop-v2.0.1", hashlib.sha256(package).hexdigest(), len(package), "")
