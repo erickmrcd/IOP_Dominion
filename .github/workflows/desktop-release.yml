@@ -223,10 +223,10 @@ jobs:
       group: iop-dominion-release-${{ needs.prepare.outputs.tag }}
       queue: max
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: consola-windows
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: needs.android.outputs.signed == 'true'
         with:
           name: android-distribucion
