@@ -49,7 +49,7 @@ jobs:
             args+=(-e "$profile")
           done < ci-reports/esp32-profiles.txt
           python -m platformio run "${args[@]}" 2>&1 | tee ci-reports/esp32.log
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: firmware-informes-ci
@@ -101,7 +101,7 @@ jobs:
               print(f"ZIP verificado por el actualizador: {unpack_release(package, Path(work)).name}")
           '@ | python -
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: windows-informes-ci
@@ -112,7 +112,7 @@ jobs:
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: warn
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-paquete-ci
           path: dist/IOP-Dominio-Windows-x64.zip
@@ -145,7 +145,7 @@ jobs:
           bash ./gradlew --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug \
             2>&1 | tee ci-reports/gradle.log
           exit "$contract_status"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: android-informes-ci
@@ -156,7 +156,7 @@ jobs:
             android/DominionControl/app/build/reports/lint-results-debug.*
           retention-days: 14
           if-no-files-found: warn
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-apk-ci
           path: android/DominionControl/app/build/outputs/apk/debug/app-debug.apk
