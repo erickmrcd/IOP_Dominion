@@ -1,0 +1,164 @@
+name: Integración continua
+
+on:
+  pull_request:
+    branches: [dev, master]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Instalar y comprobar dependencias
+        id: setup
+        run: |
+          mkdir -p ci-reports
+          python -m pip install -r requirements-dev.txt 2>&1 | tee ci-reports/dependencies.log
+          python -m pip check 2>&1 | tee -a ci-reports/dependencies.log
+          python tools/ci_checks.py esp32-profiles | tee ci-reports/esp32-profiles.txt
+      - name: Ejecutar pruebas nativas
+        run: |
+          python -m platformio test -e native_test -e native_field_test \
+            --junit-output-path ci-reports/native.xml 2>&1 | tee ci-reports/native.log
+      - name: Compilar los perfiles ESP32
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          args=()
+          while IFS= read -r profile; do
+            args+=(-e "$profile")
+          done < ci-reports/esp32-profiles.txt
+          python -m platformio run "${args[@]}" 2>&1 | tee ci-reports/esp32.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: firmware-informes-ci
+          path: ci-reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+  windows:
+    name: Consola Windows
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PLATFORMIO_SETTING_ENABLE_TELEMETRY: 'no'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Instalar y comprobar dependencias
+        id: setup
+        run: |
+          python -m pip install -r requirements-dev.txt -r tools/flasher/requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip check
+      - name: Probar instalador, editor de perfiles y actualizador
+        run: |
+          New-Item ci-reports -ItemType Directory -Force | Out-Null
+          python -m unittest discover -s tools/flasher -p "test_*.py" -v 2>&1 |
+            Tee-Object ci-reports/windows-tests.log
+          exit $LASTEXITCODE
+      - name: Compilar y verificar ejecutable y ZIP
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          python tools/flasher/build_field_flasher.py 2>&1 | Tee-Object ci-reports/windows-build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = 'tools/flasher'
+          @'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from desktop_updates import ARCHIVE, MAX_PACKAGE, unpack_release
+
+          package = Path("dist") / ARCHIVE
+          if not 1 <= package.stat().st_size <= MAX_PACKAGE:
+              raise SystemExit("El ZIP supera los límites del actualizador.")
+          with TemporaryDirectory() as work:
+              print(f"ZIP verificado por el actualizador: {unpack_release(package, Path(work)).name}")
+          '@ | python -
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-informes-ci
+          path: |
+            ci-reports/
+            .pio/field-flasher/self-check.json
+            .pio/field-flasher/esptool-image-check.log
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-paquete-ci
+          path: dist/IOP-Dominio-Windows-x64.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  android:
+    name: Dominion Control Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Instalar SDK Android
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Verificar contrato Bluetooth y compilar Android
+        working-directory: android/DominionControl
+        run: |
+          mkdir -p ci-reports
+          contract_status=0
+          python3 ../../tools/ci_checks.py bluetooth 2>&1 | tee ci-reports/bluetooth.log || contract_status=$?
+          bash ./gradlew --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug \
+            2>&1 | tee ci-reports/gradle.log
+          exit "$contract_status"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: android-informes-ci
+          path: |
+            android/DominionControl/ci-reports/
+            android/DominionControl/app/build/test-results/testDebugUnitTest/*.xml
+            android/DominionControl/app/build/reports/tests/testDebugUnitTest/
+            android/DominionControl/app/build/reports/lint-results-debug.*
+          retention-days: 14
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: android-apk-ci
+          path: android/DominionControl/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
