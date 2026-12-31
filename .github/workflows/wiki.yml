@@ -33,6 +33,14 @@ on:
         description: Publicar la Wiki desde master
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        required: true
+    secrets:
+      WIKI_PUBLISH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -43,11 +51,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
       - name: Ejecutar pruebas
@@ -55,7 +63,7 @@ jobs:
       - name: Generar y validar páginas
         shell: bash
         run: python tools/wiki/generate_wiki.py --preview --output "$RUNNER_TEMP/wiki-preview" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wiki-preview
           path: ${{ runner.temp }}/wiki-preview/
@@ -69,24 +77,24 @@ jobs:
       github.repository == 'erickmrcd/IOP_Dominion' &&
       github.ref == 'refs/heads/master' &&
       vars.WIKI_PUBLISH_ENABLED == 'true' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+      inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
       group: iop-dominion-wiki-publication
-      cancel-in-progress: false
+      queue: max
     environment: wiki-publication
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A queued deployment always uses the current reviewed documentation.
           ref: master
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
       - name: Clonar Wiki y preparar los cambios

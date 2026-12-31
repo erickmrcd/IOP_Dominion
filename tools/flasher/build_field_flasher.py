@@ -156,7 +156,10 @@ def main():
     for name in ("esptool", "pyserial", "pyinstaller", "cryptography", "cffi", "ecdsa",
                  "reedsolo", "bitstring", "tibs", "intelhex", "PyYAML", "pycparser",
                  "esp-idf-nvs-partition-gen"):
-        distribution = importlib.metadata.distribution(name)
+        try:
+            distribution = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue
         for item in distribution.files or []:
             if any(word in str(item).lower() for word in ("license", "copying", "notice")):
                 path = Path(distribution.locate_file(item))

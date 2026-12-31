@@ -145,6 +145,17 @@ Público.
         self.assertIn("escrito a mano", (self.output / "Inicio-original.markdown").read_text(encoding="utf-8"))
         self.assertIn("ejemplo", (self.output / "Manual.md").read_text(encoding="utf-8"))
 
+    def test_replaces_only_the_unedited_default_home(self):
+        welcome = "Welcome to the IOP_Dominion wiki!\n\n"
+        self.write("output/Home.md", welcome + "Nota del equipo.\n")
+        with self.assertRaisesRegex(WikiError, "Home.md"):
+            synchronize(self.output, self.pages())
+
+        self.write("output/Home.md", welcome)
+        self.assertIn("Home.md", synchronize(self.output, self.pages()))
+        self.assertTrue(managed_page(self.output / "Home.md"))
+        self.assertEqual(synchronize(self.output, self.pages()), [])
+
     def test_is_deterministic_and_leaves_existing_files_when_content_is_identical(self):
         self.assertEqual(self.pages(), self.pages())
         synchronize(self.output, self.pages())

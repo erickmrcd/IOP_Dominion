@@ -22,17 +22,19 @@ carpeta y omite `--preview`.
 
 El workflow [Wiki](../.github/workflows/wiki.yml) sube el artefacto
 `wiki-preview` en pushes documentales, en pull requests documentales hacia
-`dev` y `master`, y en ejecuciones manuales. Los informes aparecen en el
-resumen del workflow y la vista previa dura siete días.
+`dev` y `master`, y en ejecuciones manuales. El workflow
+[Publicar IOP Dominion](../.github/workflows/desktop-release.yml) también
+genera la Wiki tras cada fusión aprobada en `master`. Los informes aparecen
+en el resumen de Actions y la vista previa dura siete días.
 
 ## Inicializar y activar la publicación
 
 1. Habilita **Wikis** en los ajustes del repositorio y restringe su edición
    a colaboradores. En la pestaña **Wiki**, crea la primera página para
-   inicializar el repositorio Git. Si `Home` se va a gestionar desde Git,
-   usa como primera línea el marcador de adopción indicado abajo. Si ya hay
-   contenido manual en esa página, consérvalo con otro nombre o incorpóralo
-   a la fuente tras revisarlo antes de adoptar el nombre.
+   inicializar el repositorio Git. El generador sustituye la bienvenida
+   predeterminada de GitHub si sigue intacta. Si ya hay contenido manual
+   en `Home`, consérvalo con otro nombre o incorpóralo a la fuente tras
+   revisarlo antes de añadir a `Home` el marcador de adopción indicado abajo.
 2. Crea el entorno de Actions `wiki-publication`. Configura **Deployment
    branches and tags** para permitir solo la rama `master`. Guarda allí
    `WIKI_PUBLISH_TOKEN` como secreto. Usa un PAT de alcance fino, de duración
@@ -45,8 +47,8 @@ resumen del workflow y la vista previa dura siete días.
    master** activado. El workflow detecta la rama predeterminada de la Wiki
    a partir del clon y comprueba el push con la credencial configurada antes
    del envío. Revisa el resumen y abre la Wiki para confirmar la publicación.
-   Después, los cambios documentales que lleguen a `master` activarán la
-   sincronización automática.
+   Después, cada PR aprobada y fusionada en `master` activa la sincronización
+   automática. Cada ejecución toma la documentación vigente en `master`.
 
 ```text
 <!-- iop-dominion-wiki: managed -->
@@ -58,7 +60,7 @@ sincronización crea un commit únicamente cuando hay cambios de contenido,
 enlaces o páginas. Un nuevo SHA de origen por sí solo conserva el pie de la
 última publicación. La publicación normal usa un push sin forzar.
 
-El `GITHUB_TOKEN` de Actions se usa en lectura para el proyecto. El acceso
+El `GITHUB_TOKEN` del workflow de Wiki se usa en lectura para el proyecto. El acceso
 de escritura se comprueba por separado en `.wiki.git` con el secreto del
 entorno. Las vistas previas, incluidos los pull requests, carecen de ese
 secreto. Consulta las guías de [edición de Wikis de GitHub](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages)
