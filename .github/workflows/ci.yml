@@ -134,8 +134,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Instalar SDK Android
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Comprobar SDK Android preinstalado
+        run: ls "$ANDROID_HOME/platforms/android-35/android.jar" "$ANDROID_HOME/build-tools/35.0.0/aapt2"
       - name: Verificar contrato Bluetooth y compilar Android
         working-directory: android/DominionControl
         run: |
