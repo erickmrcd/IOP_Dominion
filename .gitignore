@@ -23,4 +23,7 @@ __pycache__/
 *.pyd
 *.egg-info/
 /dist/
+.vscode/.history/
+.vscode/*
+*.vscode/
 

@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "config/app_config.h"
+#include "config/bluetooth_config.h"
 #include "config/node_config.h"
 
 namespace iop {
@@ -161,7 +162,8 @@ const char* decodeBluetoothCommand(char* frame, const RuntimeSettings& current,
   JsonObjectConst object = document.as<JsonObjectConst>();
   uint32_t value;
   if (!readNumber(object, "id", 1, UINT32_MAX, command.id)) return "ID";
-  if (!readNumber(object, "v", 1, 1, value)) return "VERSION";
+  if (!readNumber(object, "v", config::bluetooth::kProtocolVersion,
+                  config::bluetooth::kProtocolVersion, value)) return "VERSION";
   const char* op = object["op"] | "";
   if (strcmp(op, "auth") == 0) {
     command.operation = BluetoothOperation::Auth;
@@ -220,7 +222,7 @@ size_t encodeBluetoothReply(char* output, const size_t capacity, const Bluetooth
                             const char* error, const RuntimeSettings* settings,
                             const BluetoothSnapshot* snapshot) {
   StaticJsonDocument<4096> document;
-  document["v"] = 1;
+  document["v"] = config::bluetooth::kProtocolVersion;
   document["id"] = command.id;
   document["ok"] = error == nullptr;
   document["op"] = operationName(command.operation);
