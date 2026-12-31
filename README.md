@@ -2,6 +2,16 @@
 
 `feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
+IOP Dominion está en desarrollo y validación. El firmware, Dominion Control
+para Android y la consola Windows disponen de compilaciones de prueba.
+La [matriz de compatibilidad](docs/compatibility.md) indica qué funciones
+requieren comprobación física y el [roadmap](ROADMAP.md) recoge los módulos
+planificados. Las contribuciones pasan por [CI](CONTRIBUTING.md) y siguen una
+[política de versionado independiente](docs/versioning.md) por componente.
+La [Wiki oficial](https://github.com/erickmrcd/IOP_Dominion/wiki) organiza las
+guías públicas generadas desde este repositorio. Consulta la
+[guía de mantenimiento de la Wiki](docs/wiki.md) para revisar la vista previa.
+
 ## Conquista encadenada
 
 Dos maletines pueden jugar en modo `RELE` sin enlace entre ellos. Los equipos
@@ -252,7 +262,9 @@ Entornos operativos de la rama:
 - `node2_selftest` (diagnostico del segundo maletin)
 - `node3`
 - `node1_selftest`
+- `field_dominion` (provisión de identidad por USB)
 - `native_test`
+- `native_field_test`
 
 Comandos habituales:
 
@@ -265,7 +277,8 @@ pio run -e node2_mission_usb
 pio run -e node2_selftest
 pio run -e node3
 pio run -e node1_selftest
-pio test -e native_test
+pio run -e field_dominion
+pio test -e native_test -e native_field_test
 ```
 
 ## Estado real de implementacion
@@ -286,8 +299,7 @@ Implementado:
 
 Estado parcial:
 
-- logica completa de `KING_OF_THE_HILL`
-- logica completa de `RUSH_OR_SECTOR`
+- validación de campo de `KING_OF_THE_HILL` y `RUSH_OR_SECTOR`
 - emision y adopcion distribuida de mensajes globales de superioridad o deshabilitacion
 - sincronizacion endurecida de configuracion con el nodo de organizacion
 - diagnostico de red con metricas ampliadas

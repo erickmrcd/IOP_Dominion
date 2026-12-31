@@ -51,7 +51,7 @@ def find_release(releases, current):
     result = None
     for item in releases:
         tag = item.get("tag_name", "")
-        if (item.get("draft") or item.get("prerelease") or not isinstance(tag, str)
+        if (item.get("draft") is not False or item.get("prerelease") is not False or not isinstance(tag, str)
                 or not re.fullmatch(f"desktop-v{VERSION_PATTERN}", tag)):
             continue
         version = tag.removeprefix("desktop-v")

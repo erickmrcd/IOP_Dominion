@@ -272,9 +272,8 @@ python tools/ota_package.py .pio/build/field_dominion/firmware.bin field_dominio
 ```
 
 El empaquetador usa Python con `cryptography`, lee el perfil incrustado al
-compilar y acepta `--key ruta.pem`. La clave privada local de esta instalacion
-esta en `.ota-keys/release.pem`, excluida de Git. Conservar una copia privada
-para poder firmar futuras versiones. El firmware verifica con la clave publica
+compilar y acepta `--key ruta.pem`. Custodia la clave privada fuera de Git y
+conserva una copia privada para futuras versiones. El firmware verifica con la clave publica
 de `include/config/ota_public_key.h`. Para recuperar un equipo sin la clave
 privada se puede instalar por USB una version con una nueva clave publica.
 
@@ -300,7 +299,7 @@ anterior. La recuperacion de una imagen firmada que arranca con fallos funcional
 puede requerir USB. La app conserva el envio en el servicio de conexion mientras
 la pantalla esta cerrada.
 
-### Prueba de bancada del 2026-12-26
+## Registro de bancada OTA del 2026-12-26
 
 En el nodo 2 con perfil `field_dominion` se comprobo la tabla de particiones,
 se guardo una copia de flash y se hizo la primera carga USB de la aplicacion en

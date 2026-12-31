@@ -26,7 +26,7 @@ durante la carga; instalar el controlador puede requerir Internet y permisos.
    `IOP-Dominion-1` / `IOP-Dominion-2`.
 
 **Instalar sustituye la particion NVS completa**: ajustes, PIN de servicio y
-emparejamientos Bluetooth anteriores. El PIN de servicio vuelve a `246810`.
+emparejamientos Bluetooth anteriores. Tras la carga se aplica el PIN inicial del firmware.
 La identidad sobrevive a reinicios y a guardar ajustes desde Android.
 La comprobación del asistente confirma la escritura. Comprueba el arranque en
 la pantalla de cada maletín y valida la recepción LoRa en campo.
@@ -82,6 +82,9 @@ siguientes arranques. La biblioteca de perfiles se comparte entre versiones.
 La actualización de Windows no flashea los nodos.
 
 ## Generar una release en GitHub
+
+Para una compilación destinada a distribución, aplica el criterio de
+madurez y de canal de la [política de versionado](versioning.md).
 
 El workflow [Publicar IOP Dominion](../.github/workflows/desktop-release.yml)
 compila y verifica Windows y Android. Una vez integrado en la rama

@@ -110,3 +110,23 @@ ubicaciones del plano no son replicas de nodos de radio.
 - la disponibilidad de objetivo se deriva globalmente y se mantiene separada de owner y conectividad
 - degradacion explicita cuando faltan snapshots de nodos activos
 - configuracion de partida anunciada por radio como resumen, no aun como sincronizacion obligatoria
+
+## Componentes de la plataforma
+
+| Componente | Estado | Responsabilidad e interfaz |
+| --- | --- | --- |
+| IOP Dominion Core | Implementado, con validación física parcial | Firmware de campo, captura local y motor de modos. LoRa replica estado entre nodos. Bluetooth SPP ofrece configuración y diagnóstico en proximidad. |
+| IOP Dominion Control | Implementado, con validación física parcial | Cliente Android de configuración, telemetría y OTA firmada por Bluetooth. Se adapta a las capacidades que anuncia el firmware. |
+| IOP Dominion Console | Implementado, con validación física parcial | Instalación y provisión USB, perfiles, diagnóstico y distribución para Windows. La actualización desde GitHub es opcional para usar la consola. |
+| IOP Dominion Command Center | Planificado | Monitorización y gestión de partidas desde la red local del evento. Consumiría telemetría mediante un adaptador del nodo organizador y enviaría comandos explícitos y autorizados. |
+| IOP Dominion Studio | Planificado | Edición visual de misiones, condiciones, eventos, acciones y objetivos. Exportaría archivos de misión versionados para validarlos, simularlos y desplegarlos. |
+| IOP Dominion Simulator | Planificado | Ejecutaría la lógica portable del Core con reloj y red controlados para reproducir partidas, pérdida de paquetes, desconexiones y reinicios. |
+| IOP Dominion Analytics | Planificado | Importaría registros locales para reconstruir cronologías, estadísticas e informes por partida. |
+
+El Core conserva la autoridad sobre la captura física y ejecuta la partida
+sin Internet. El nodo organizador y la futura red local de gestión deben
+conservar esa propiedad cuando un servicio quede fuera de alcance. Las
+estaciones de trabajo intercambiarían perfiles, misiones y registros mediante
+archivos versionados. Las operaciones de actualización y exportación
+permitirían almacenamiento local y transferencia manual. Los contratos de
+misión, comandos y eventos se definirán antes de implementar estos módulos.
