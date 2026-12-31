@@ -4,6 +4,8 @@
 
 - CI para firmware ESP32, consola Windows y Dominion Control, con informes y
   paquetes de prueba en GitHub Actions.
+- PlatformIO usa Espressif32 6.13.0 para conservar el entorno de compilación
+  compatible con los perfiles existentes.
 - El canal estable de Windows exige metadatos de publicación explícitos y
   descarta los tags de pre-release.
 - Se documentan el modelo de ramas, la compatibilidad y las pruebas de campo
