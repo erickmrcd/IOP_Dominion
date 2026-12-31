@@ -83,6 +83,9 @@ La actualización de Windows no flashea los nodos.
 
 ## Generar una release en GitHub
 
+Para una compilación destinada a distribución, aplica el criterio de
+madurez y de canal de la [política de versionado](versioning.md).
+
 El workflow [Publicar IOP Dominion](../.github/workflows/desktop-release.yml)
 compila y verifica Windows y Android. Una vez integrado en la rama
 predeterminada, puedes ejecutarlo manualmente desde **Actions** y descargar

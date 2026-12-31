@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## En desarrollo
+
+- CI para firmware ESP32, consola Windows y Dominion Control, con informes y
+  paquetes de prueba en GitHub Actions.
+- El canal estable de Windows exige metadatos de publicación explícitos y
+  descarta los tags de pre-release.
+- Se documentan el modelo de ramas, la compatibilidad y las pruebas de campo
+  pendientes.
+
 ## 1.5.0
 
 - Rey de la colina acumula control por equipo y fija la victoria en la colina.

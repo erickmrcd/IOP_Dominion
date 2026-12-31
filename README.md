@@ -2,6 +2,13 @@
 
 `feature/game-nodes-core` documenta y desarrolla el firmware de los nodos de campo. La rama cubre captura local, estado distribuido, UI de punto e integracion con el modelo comun del sistema.
 
+IOP Dominion está en desarrollo y validación. El firmware, Dominion Control
+para Android y la consola Windows disponen de compilaciones de prueba.
+La [matriz de compatibilidad](docs/compatibility.md) indica qué funciones
+requieren comprobación física y el [roadmap](ROADMAP.md) recoge los módulos
+planificados. Las contribuciones pasan por [CI](CONTRIBUTING.md) y siguen una
+[política de versionado independiente](docs/versioning.md) por componente.
+
 ## Conquista encadenada
 
 Dos maletines pueden jugar en modo `RELE` sin enlace entre ellos. Los equipos
