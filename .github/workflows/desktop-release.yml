@@ -34,7 +34,7 @@ jobs:
           } else {
             python tools/flasher/build_field_flasher.py
           }
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: consola-windows
           path: dist/IOP-Dominio-Windows-x64.zip
@@ -94,7 +94,7 @@ jobs:
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" "$aligned"
           "$tools/apksigner" verify --min-sdk-version 26 "$apk"
           echo 'signed=true' >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ steps.package.outputs.signed == 'true' && 'android-distribucion' || 'android-pruebas' }}
           path: ${{ runner.temp }}/dominion-apk/*.apk
